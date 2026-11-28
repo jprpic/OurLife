@@ -103,4 +103,22 @@ describe('TodoService todo steps', () => {
         expect((await service.getTodos())[0].completedAt).toBeNull();
         expect((await service.getTodoSteps(todos[0].id))[0].completed).toBe(false);
     });
+
+    it('removes a deleted todo and its steps without affecting other todos', async () => {
+        const store = createStore(`todo-steps-${crypto.randomUUID()}`, 'test-store');
+        const service = new TodoService(store);
+        const deletedTodo = (await service.addTodo('Delete parent'))[0];
+        const retainedTodo = (await service.addTodo('Keep parent'))[0];
+        await service.addTodoStep(deletedTodo.id, 'remove this step');
+        const retainedStep = await service.addTodoStep(retainedTodo.id, 'keep this step');
+
+        await service.deleteTodo(deletedTodo.id);
+
+        const reloaded = new TodoService(store);
+        expect((await reloaded.getTodos()).map(({ id }) => id)).toEqual([retainedTodo.id]);
+        expect(await reloaded.getTodoSteps(deletedTodo.id)).toEqual([]);
+        expect(await reloaded.getTodoSteps(retainedTodo.id)).toMatchObject([
+            { id: retainedStep!.id, title: 'Keep this step', position: 0 },
+        ]);
+    });
 });

@@ -12,6 +12,7 @@ import { TodoDetailPageComponent } from './todo-detail-page';
 describe('TodoDetailPageComponent step checklist', () => {
     let fixture: ComponentFixture<TodoDetailPageComponent>;
     let routeParams: BehaviorSubject<ParamMap>;
+    let router: { navigateByUrl: ReturnType<typeof vi.fn> };
     let service: {
         getTodos: ReturnType<typeof vi.fn>;
         getTodoSteps: ReturnType<typeof vi.fn>;
@@ -21,6 +22,7 @@ describe('TodoDetailPageComponent step checklist', () => {
         deleteTodoStep: ReturnType<typeof vi.fn>;
         reorderTodoSteps: ReturnType<typeof vi.fn>;
         updateTodo: ReturnType<typeof vi.fn>;
+        deleteTodo: ReturnType<typeof vi.fn>;
     };
 
     const todo: TodoItem = {
@@ -56,6 +58,7 @@ describe('TodoDetailPageComponent step checklist', () => {
 
     beforeEach(async () => {
         routeParams = new BehaviorSubject(convertToParamMap({ id: todo.id }));
+        router = { navigateByUrl: vi.fn() };
         service = {
             getTodos: vi.fn().mockResolvedValue([todo]),
             getTodoSteps: vi.fn().mockResolvedValue([firstStep]),
@@ -65,13 +68,14 @@ describe('TodoDetailPageComponent step checklist', () => {
             deleteTodoStep: vi.fn(),
             reorderTodoSteps: vi.fn().mockResolvedValue([firstStep]),
             updateTodo: vi.fn().mockResolvedValue([todo]),
+            deleteTodo: vi.fn().mockResolvedValue([]),
         };
 
         await TestBed.configureTestingModule({
             imports: [TodoDetailPageComponent],
             providers: [
                 { provide: ActivatedRoute, useValue: { paramMap: routeParams } },
-                { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+                { provide: Router, useValue: router },
                 { provide: TodoService, useValue: service },
             ],
         }).compileComponents();
@@ -100,6 +104,55 @@ describe('TodoDetailPageComponent step checklist', () => {
 
         expect(fixture.nativeElement.querySelectorAll('.step-row')).toHaveLength(0);
         expect(fixture.nativeElement.querySelector('.steps-progress')).toBeNull();
+    });
+
+    it('asks before removing a todo with steps and cancellation preserves it', () => {
+        const removeButton = fixture.nativeElement.querySelector('.delete-button') as HTMLButtonElement;
+        removeButton.click();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain('also remove 1 step');
+        expect(service.deleteTodo).not.toHaveBeenCalled();
+
+        const cancelButton = fixture.nativeElement.querySelector('[aria-label="Cancel removing Meal prep"]') as HTMLButtonElement;
+        cancelButton.click();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('#todo-detail-title')).not.toBeNull();
+        expect(fixture.nativeElement.textContent).toContain('Prepare ingredients');
+        expect(service.deleteTodo).not.toHaveBeenCalled();
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('removes a todo and its steps after inline confirmation', async () => {
+        const removeButton = fixture.nativeElement.querySelector('.delete-button') as HTMLButtonElement;
+        removeButton.click();
+        fixture.detectChanges();
+
+        const confirmButton = fixture.nativeElement.querySelector('[aria-label="Confirm removing Meal prep"]') as HTMLButtonElement;
+        confirmButton.click();
+        await fixture.whenStable();
+
+        expect(service.deleteTodo).toHaveBeenCalledWith(todo.id);
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/todo');
+    });
+
+    it('removes a todo directly when it has no steps', async () => {
+        service.getTodoSteps.mockResolvedValue([]);
+        fixture.destroy();
+        fixture = TestBed.createComponent(TodoDetailPageComponent);
+        fixture.detectChanges();
+        await vi.waitFor(() => expect(service.getTodoSteps).toHaveBeenCalledTimes(2));
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const removeButton = fixture.nativeElement.querySelector('.delete-button') as HTMLButtonElement;
+        removeButton.click();
+        await fixture.whenStable();
+
+        expect(service.deleteTodo).toHaveBeenCalledWith(todo.id);
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/todo');
+        expect(fixture.nativeElement.querySelector('[aria-label="Confirm removing Meal prep"]')).toBeNull();
     });
 
     it('ignores a blank submission without changing the checklist', async () => {
@@ -376,7 +429,7 @@ describe('TodoDetailPageComponent step checklist', () => {
             { ...firstStep, position: 1 },
         ]);
 
-        const handle = fixture.nativeElement.querySelector('[aria-label="Reorder Prepare ingredients"]' ) as HTMLButtonElement;
+        const handle = fixture.nativeElement.querySelector('[aria-label="Reorder Prepare ingredients"]') as HTMLButtonElement;
         expect(handle).not.toBeNull();
         handle.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
         fixture.detectChanges();

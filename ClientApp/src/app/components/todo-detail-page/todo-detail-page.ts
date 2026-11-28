@@ -25,6 +25,7 @@ export class TodoDetailPageComponent {
     protected readonly isSaving = signal(false);
     protected readonly note = signal('');
     protected readonly stepDraft = signal('');
+    protected readonly confirmingTodoDeletion = signal(false);
     protected readonly editingStepId = signal<string | null>(null);
     protected readonly stepEditDraft = signal('');
     protected readonly deletingStepId = signal<string | null>(null);
@@ -52,6 +53,7 @@ export class TodoDetailPageComponent {
             this.todo.set(item);
             this.note.set(item?.note ?? '');
             this.steps.set(steps);
+            this.confirmingTodoDeletion.set(false);
             this.stepDraft.set('');
             this.editingStepId.set(null);
             this.stepEditDraft.set('');
@@ -144,8 +146,17 @@ export class TodoDetailPageComponent {
         const current = this.todo();
         if (!current) return;
 
+        if (this.steps().length > 0 && !this.confirmingTodoDeletion()) {
+            this.confirmingTodoDeletion.set(true);
+            return;
+        }
+
         await this.todoService.deleteTodo(current.id);
         await this.router.navigateByUrl('/todo');
+    }
+
+    protected cancelRemovingTodo(): void {
+        this.confirmingTodoDeletion.set(false);
     }
 
     protected startEditingStep(step: TodoStep): void {

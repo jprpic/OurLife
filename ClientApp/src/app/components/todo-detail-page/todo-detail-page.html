@@ -2,8 +2,22 @@
     @if (todo(); as currentTodo) {
     <header class="detail-header">
         <button class="back-button" type="button" (click)="router.navigateByUrl('/todo')">← Back</button>
+        @if (!confirmingTodoDeletion()) {
         <button class="delete-button" type="button" (click)="removeTodo()">Remove</button>
+        }
     </header>
+
+    @if (confirmingTodoDeletion()) {
+    <div class="step-delete-confirmation todo-delete-confirmation" role="group"
+        [attr.aria-label]="'Deletion confirmation for ' + currentTodo.title">
+        <span>Removing {{ currentTodo.title }} will also remove {{ steps().length }}
+            {{ steps().length === 1 ? 'step' : 'steps' }}.</span>
+        <button class="step-confirm-delete-button" type="button"
+            [attr.aria-label]="'Confirm removing ' + currentTodo.title" (click)="removeTodo()">Remove</button>
+        <button class="step-cancel-delete-button" type="button"
+            [attr.aria-label]="'Cancel removing ' + currentTodo.title" (click)="cancelRemovingTodo()">Cancel</button>
+    </div>
+    }
 
     <div class="detail-card">
         <div class="checkbox-row">

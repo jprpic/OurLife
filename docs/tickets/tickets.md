@@ -85,12 +85,12 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Add Todo Step Model and Persistence Contract.
 
-- [ ] Deleting a todo removes every step linked to that todo.
-- [ ] Cascade deletion is verified through persisted reload data and leaves no orphaned steps.
-- [ ] A todo without steps retains the current direct delete flow.
-- [ ] A todo with steps shows inline parent-delete confirmation explaining that its steps will also be removed.
-- [ ] Confirming parent deletion removes the todo and all of its steps.
-- [ ] Cancelling parent deletion leaves the todo and all of its steps unchanged.
+- [x] Deleting a todo removes every step linked to that todo.
+- [x] Cascade deletion is verified through persisted reload data and leaves no orphaned steps.
+- [x] A todo without steps retains the current direct delete flow.
+- [x] A todo with steps shows inline parent-delete confirmation explaining that its steps will also be removed.
+- [x] Confirming parent deletion removes the todo and all of its steps.
+- [x] Cancelling parent deletion leaves the todo and all of its steps unchanged.
 
 ## Add Todo Step UI and Persistence Tests
 

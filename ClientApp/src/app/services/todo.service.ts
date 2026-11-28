@@ -117,6 +117,10 @@ export class TodoService {
 
     async deleteTodo(id: string): Promise<TodoItem[]> {
         const todos = await this.getTodos();
+        const steps = await this.getAllTodoSteps();
+        await Promise.all(steps
+            .filter((step) => step.todoId === id)
+            .map((step) => del(`${todoStepKeyPrefix}${step.id}`, this.store)));
         return this.saveTodos(todos.filter((todo) => todo.id !== id));
     }
 
