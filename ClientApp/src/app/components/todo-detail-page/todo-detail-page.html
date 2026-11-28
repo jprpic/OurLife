@@ -31,6 +31,35 @@
                 placeholder="Optional note for this task..."></textarea>
         </div>
 
+        <section class="steps-section" aria-labelledby="todo-steps-title">
+            <div class="steps-heading">
+                <h2 id="todo-steps-title">Steps</h2>
+                @if (steps().length > 0) {
+                <span class="steps-progress" aria-live="polite">{{ completedStepCount() }} / {{ steps().length }} complete</span>
+                }
+            </div>
+
+            <ul class="steps-list">
+                @for (step of steps(); track step.id) {
+                <li class="step-row">
+                    <button class="step-toggle" type="button" [attr.aria-pressed]="step.completed"
+                        [attr.aria-label]="step.completed ? 'Reopen ' + step.title : 'Complete ' + step.title"
+                        (click)="toggleStep(step.id)">
+                        @if (step.completed) { <app-todo-control-icon name="check" /> }
+                    </button>
+                    <span class="step-title" [class.completed]="step.completed">{{ step.title }}</span>
+                </li>
+                }
+            </ul>
+
+            <form class="add-step-form" (submit)="$event.preventDefault(); addStep(stepInput)">
+                <label class="sr-only" for="todo-step-title">Add a step</label>
+                <input #stepInput id="todo-step-title" type="text" autocomplete="off" placeholder="Add a step..."
+                    [value]="stepDraft()" (input)="updateStepDraft($any($event.target).value)" />
+                <button class="add-step-button" type="submit" [disabled]="!stepDraft().trim()" aria-label="Add step">Add</button>
+            </form>
+        </section>
+
         <div class="meta-row">
             <span>Created</span>
             <time>{{ currentTodo.createdAt | date:'mediumDate' }}</time>

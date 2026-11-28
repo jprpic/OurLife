@@ -30,16 +30,16 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Add Todo Step Model and Persistence Contract.
 
-- [ ] The existing todo detail route renders the step checklist in the parent detail view without a separate step route.
-- [ ] The add-step field appears at the bottom of the checklist and submits a non-empty title.
-- [ ] Successful additions append the step, capitalize its title, clear the field, and dismiss the mobile keyboard.
-- [ ] Blank submissions are ignored and leave the checklist unchanged.
-- [ ] Each row has a dedicated completion control on the left.
-- [ ] Checking or reopening a step updates only that step and persists immediately.
-- [ ] Completing a step never completes or reopens the parent todo.
-- [ ] Completing or reopening the parent todo never changes any step completion state.
-- [ ] A completed/total count appears in the detail view only when the todo has at least one step.
-- [ ] The overview list and todos with no steps show no step progress indicator.
+- [x] The existing todo detail route renders the step checklist in the parent detail view without a separate step route.
+- [x] The add-step field appears at the bottom of the checklist and submits a non-empty title.
+- [x] Successful additions append the step, capitalize its title, clear the field, and dismiss the mobile keyboard.
+- [x] Blank submissions are ignored and leave the checklist unchanged.
+- [x] Each row has a dedicated completion control on the left.
+- [x] Checking or reopening a step updates only that step and persists immediately.
+- [x] Completing a step never completes or reopens the parent todo.
+- [x] Completing or reopening the parent todo never changes any step completion state.
+- [x] A completed/total count appears in the detail view only when the todo has at least one step.
+- [x] The overview list and todos with no steps show no step progress indicator.
 
 ## Add Inline Step Editing and Deletion
 
