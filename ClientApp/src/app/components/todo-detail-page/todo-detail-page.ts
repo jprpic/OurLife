@@ -4,12 +4,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { TodoItem } from '../../models/todo.model';
 import { TodoService } from '../../services/todo.service';
+import { TodoControlIconComponent } from '../todo-control-icon/todo-control-icon';
 import { isTodoDone, toggleTodoCompletion } from '../todo-page/todo-page';
 
 @Component({
     selector: 'app-todo-detail-page',
     standalone: true,
-    imports: [DatePipe],
+    imports: [DatePipe, TodoControlIconComponent],
     templateUrl: './todo-detail-page.html',
     styleUrl: './todo-detail-page.css',
 })

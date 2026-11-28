@@ -10,19 +10,19 @@
             <button class="todo-toggle" type="button" [attr.aria-pressed]="!!currentTodo.completedAt"
                 [attr.aria-label]="currentTodo.completedAt ? 'Mark ' + currentTodo.title + ' active' : 'Complete ' + currentTodo.title"
                 (click)="toggleComplete()">
-                @if (currentTodo.completedAt) { <span aria-hidden="true">✓</span> }
+                @if (currentTodo.completedAt) { <app-todo-control-icon name="check" /> }
             </button>
+            <label class="sr-only" for="todo-detail-title">Task title</label>
+            <input id="todo-detail-title" type="text" [value]="currentTodo.title"
+                (input)="updateTitle($any($event.target).value)" />
             @if (!currentTodo.completedAt || !isTodoDone(currentTodo)) {
             <button class="favorite-toggle" type="button"
                 [attr.aria-label]="currentTodo.favorite ? 'Remove favorite from ' + currentTodo.title : 'Mark ' + currentTodo.title + ' favorite'"
                 [attr.aria-pressed]="currentTodo.favorite" (click)="toggleFavorite()"
                 [disabled]="!!currentTodo.completedAt">
-                <span aria-hidden="true">{{ currentTodo.favorite ? '&#9733;' : '&#9734;' }}</span>
+                <app-todo-control-icon name="star" />
             </button>
             }
-            <label class="sr-only" for="todo-detail-title">Task title</label>
-            <input id="todo-detail-title" type="text" [value]="currentTodo.title"
-                (input)="updateTitle($any($event.target).value)" />
         </div>
 
         <div class="field-group">

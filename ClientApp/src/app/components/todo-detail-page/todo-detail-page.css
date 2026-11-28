@@ -51,32 +51,71 @@
     gap: 14px;
 }
 
+.checkbox-row #todo-detail-title {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
 .todo-toggle,
 .favorite-toggle {
     display: grid;
-    width: 28px;
-    height: 28px;
+    width: 44px;
+    height: 44px;
+    position: relative;
     place-items: center;
-    border: 2px solid #9aa99d;
+    padding: 0;
+    border: 0;
     border-radius: 50%;
-    color: #fff;
     background: transparent;
-    font-size: 1.1rem;
+    font-size: 16px;
+    cursor: pointer;
 }
 
-.todo-toggle[aria-pressed='true'] {
-    border-color: var(--accent);
-    background: var(--accent);
+.todo-toggle::before {
+    position: absolute;
+    inset: 10px;
+    border: 1.5px solid #17211b;
+    border-radius: 5px;
+    content: '';
+    transition: background-color 140ms ease;
+}
+
+.todo-toggle app-todo-control-icon,
+.favorite-toggle app-todo-control-icon {
+    position: relative;
+    z-index: 1;
+}
+
+.todo-toggle {
+    color: #fff;
+}
+
+.todo-toggle::before {
+    background: transparent;
+}
+
+.todo-toggle[aria-pressed='true']::before {
+    background: #17211b;
 }
 
 .favorite-toggle {
-    border-color: #f0bd59;
-    background: #fff7e1;
-    color: #f0bd59;
+    color: #c9c4b8;
+    transition: color 140ms ease;
+}
+
+.favorite-toggle app-todo-control-icon {
+    width: 20px;
+    height: 20px;
 }
 
 .favorite-toggle[aria-pressed='true'] {
-    background: #fbe5a6;
+    color: #d95d39;
+}
+
+.todo-toggle:focus-visible,
+.favorite-toggle:focus-visible {
+    outline: 3px solid #d95d3966;
+    outline-offset: 2px;
 }
 
 .favorite-toggle:disabled {

@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { createStore, get, set } from 'idb-keyval';
 
 import { TodoItem } from '../models/todo.model';
+import { capitalizeTodoTitle } from '../utils/todo-title.utils';
 
 const todoStore = createStore('our-life-db', 'todo-store');
 const todosKey = 'todos';
@@ -17,7 +18,7 @@ export class TodoService {
         const todos = await this.getTodos();
         const todo: TodoItem = {
             id: crypto.randomUUID(),
-            title,
+            title: capitalizeTodoTitle(title),
             note: null,
             createdAt: new Date().toISOString(),
             completedAt: null,
@@ -28,7 +29,8 @@ export class TodoService {
 
     async updateTodo(todo: TodoItem): Promise<TodoItem[]> {
         const todos = await this.getTodos();
-        const updated = todos.map((item) => item.id === todo.id ? { ...item, ...todo } : item);
+        const updatedTodo = { ...todo, title: capitalizeTodoTitle(todo.title) };
+        const updated = todos.map((item) => item.id === todo.id ? { ...item, ...updatedTodo } : item);
         return this.saveTodos(updated);
     }
 

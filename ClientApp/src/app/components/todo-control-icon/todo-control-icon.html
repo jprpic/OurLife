@@ -1,0 +1,11 @@
+<svg [attr.viewBox]="name() === 'star' ? '2 1 20 20' : '0 0 24 24'" fill="none"
+    stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+    [attr.stroke-width]="2.6" aria-hidden="true" focusable="false">
+    @if (name() === 'star') {
+    <path
+        d="m12 2.5 2.9 6 6.6.7-4.9 4.4 1.3 6.5-5.9-3.3-5.9 3.3 1.3-6.5-4.9-4.4 6.6-.7z"
+        fill="currentColor" />
+    } @else {
+    <path d="m5.5 12.5 4 4 9-9" />
+    }
+</svg>
