@@ -17,6 +17,8 @@ describe('TodoDetailPageComponent step checklist', () => {
         getTodoSteps: ReturnType<typeof vi.fn>;
         addTodoStep: ReturnType<typeof vi.fn>;
         toggleTodoStep: ReturnType<typeof vi.fn>;
+        updateTodoStepTitle: ReturnType<typeof vi.fn>;
+        deleteTodoStep: ReturnType<typeof vi.fn>;
         updateTodo: ReturnType<typeof vi.fn>;
     };
 
@@ -50,6 +52,8 @@ describe('TodoDetailPageComponent step checklist', () => {
             getTodoSteps: vi.fn().mockResolvedValue([firstStep]),
             addTodoStep: vi.fn(),
             toggleTodoStep: vi.fn(),
+            updateTodoStepTitle: vi.fn(),
+            deleteTodoStep: vi.fn(),
             updateTodo: vi.fn().mockResolvedValue([todo]),
         };
 
@@ -213,5 +217,86 @@ describe('TodoDetailPageComponent step checklist', () => {
         expect((fixture.nativeElement.querySelector('#todo-detail-title') as HTMLInputElement).value).toBe(secondTodo.title);
         expect(fixture.nativeElement.querySelectorAll('.step-row')).toHaveLength(0);
         expect(fixture.nativeElement.querySelector('.steps-progress')).toBeNull();
+    });
+
+    it('edits a step inline and saves only through an explicit valid Save', async () => {
+        service.updateTodoStepTitle.mockResolvedValue({ ...firstStep, title: 'Chop vegetables' });
+
+        const title = fixture.nativeElement.querySelector('.step-title') as HTMLButtonElement;
+        title.click();
+        fixture.detectChanges();
+
+        const editInput = fixture.nativeElement.querySelector('.step-edit-input') as HTMLInputElement;
+        editInput.value = '   ';
+        editInput.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+
+        const save = fixture.nativeElement.querySelector('[aria-label="Save step title"]') as HTMLButtonElement;
+        expect(save.disabled).toBe(true);
+
+        editInput.value = 'chop vegetables';
+        editInput.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+
+        expect(save.disabled).toBe(false);
+        save.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(service.updateTodoStepTitle).toHaveBeenCalledWith(firstStep.id, 'chop vegetables');
+        expect(fixture.nativeElement.textContent).toContain('Chop vegetables');
+
+        const editedTitle = fixture.nativeElement.querySelector('.step-title') as HTMLButtonElement;
+        editedTitle.click();
+        fixture.detectChanges();
+        const cancelInput = fixture.nativeElement.querySelector('.step-edit-input') as HTMLInputElement;
+        cancelInput.value = 'Unsaved change';
+        cancelInput.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+
+        const cancel = fixture.nativeElement.querySelector('[aria-label="Cancel step title edit"]') as HTMLButtonElement;
+        cancel.click();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain('Chop vegetables');
+        expect(fixture.nativeElement.querySelector('.step-edit-input')).toBeNull();
+    });
+
+    it('saves a step title with Keyboard Done and confirms deletion inline', async () => {
+        service.updateTodoStepTitle.mockResolvedValue({ ...firstStep, title: 'Prepare tools' });
+
+        const title = fixture.nativeElement.querySelector('.step-title') as HTMLButtonElement;
+        title.click();
+        fixture.detectChanges();
+
+        const editInput = fixture.nativeElement.querySelector('.step-edit-input') as HTMLInputElement;
+        editInput.value = 'prepare tools';
+        editInput.dispatchEvent(new Event('input'));
+        editInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(service.updateTodoStepTitle).toHaveBeenCalledWith(firstStep.id, 'prepare tools');
+
+        service.deleteTodoStep.mockResolvedValue([]);
+        const deleteButton = fixture.nativeElement.querySelector('[aria-label="Delete Prepare tools"]') as HTMLButtonElement;
+        deleteButton.click();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.step-delete-confirmation')).not.toBeNull();
+        expect(fixture.nativeElement.textContent).toContain('Delete Prepare tools?');
+
+        const cancelDelete = fixture.nativeElement.querySelector('[aria-label="Cancel deleting Prepare tools"]') as HTMLButtonElement;
+        cancelDelete.click();
+        fixture.detectChanges();
+
+        expect(service.deleteTodoStep).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.textContent).toContain('Prepare tools');
+
+        const deleteAgain = fixture.nativeElement.querySelector('[aria-label="Delete Prepare tools"]') as HTMLButtonElement;
+        deleteAgain.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.step-delete-confirmation')).not.toBeNull();
     });
 });

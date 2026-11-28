@@ -225,9 +225,15 @@
 
 .step-title {
     min-width: 0;
+    flex: 1 1 auto;
     overflow-wrap: anywhere;
+    border: 0;
+    padding: 8px 0;
+    background: transparent;
     color: var(--ink);
+    text-align: left;
     font: 400 .95rem/1.4 Arial, sans-serif;
+    cursor: text;
 }
 
 .step-title.completed {
@@ -235,65 +241,56 @@
     text-decoration: line-through;
 }
 
-.add-step-form {
-    display: flex;
-    gap: 8px;
+.step-toggle:disabled {
+    opacity: .55;
+    cursor: default;
 }
 
-.add-step-form input {
+.step-edit-input {
     flex: 1 1 0;
     min-width: 0;
 }
 
-.add-step-button {
-    min-width: 56px;
+.step-edit-actions,
+.step-row-actions,
+.step-delete-confirmation {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.step-save-button,
+.step-cancel-button,
+.step-delete-button,
+.step-confirm-delete-button,
+.step-cancel-delete-button {
     border: 0;
-    border-radius: 10px;
-    padding: 0 14px;
-    background: var(--accent);
-    color: #fff;
-    font: 700 .9rem Arial, sans-serif;
+    border-radius: 8px;
+    padding: 8px;
+    background: transparent;
+    color: var(--ink);
+    font: 700 .78rem Arial, sans-serif;
     cursor: pointer;
 }
 
-.add-step-button:disabled {
+.step-save-button {
+    background: var(--accent);
+    color: #fff;
+}
+
+.step-save-button:disabled {
     opacity: .55;
     cursor: not-allowed;
 }
 
-#todo-note {
-    resize: vertical;
-    min-height: 120px;
-}
-
-.meta-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 6px;
-    letter-spacing: .08em;
-}
-
-.meta-row time {
-    color: var(--ink);
-    letter-spacing: 0;
-    text-transform: none;
-}
-
-.save-button {
-    display: block;
-    width: 100%;
-    border: 0;
-    border-radius: 12px;
-    padding: 14px 16px;
-    background: var(--accent);
+.step-confirm-delete-button {
+    background: #b84b35;
     color: #fff;
-    font: 700 1rem Arial, sans-serif;
 }
 
-.save-button:disabled {
-    opacity: .7;
-    cursor: progress;
+.step-delete-confirmation {
+    flex-wrap: wrap;
+    font: 700 .78rem Arial, sans-serif;
 }
 
 .empty-state {

@@ -35,7 +35,8 @@
             <div class="steps-heading">
                 <h2 id="todo-steps-title">Steps</h2>
                 @if (steps().length > 0) {
-                <span class="steps-progress" aria-live="polite">{{ completedStepCount() }} / {{ steps().length }} complete</span>
+                <span class="steps-progress" aria-live="polite">{{ completedStepCount() }} / {{ steps().length }}
+                    complete</span>
                 }
             </div>
 
@@ -44,10 +45,44 @@
                 <li class="step-row">
                     <button class="step-toggle" type="button" [attr.aria-pressed]="step.completed"
                         [attr.aria-label]="step.completed ? 'Reopen ' + step.title : 'Complete ' + step.title"
+                        [disabled]="editingStepId() === step.id || deletingStepId() === step.id"
                         (click)="toggleStep(step.id)">
                         @if (step.completed) { <app-todo-control-icon name="check" /> }
                     </button>
-                    <span class="step-title" [class.completed]="step.completed">{{ step.title }}</span>
+
+                    @if (editingStepId() === step.id) {
+                    <input class="step-edit-input" type="text" autocomplete="off"
+                        [value]="stepEditDraft()" (input)="updateStepEditDraft($any($event.target).value)"
+                        (keydown)="handleStepEditKeydown($event, step.id)"
+                        [attr.aria-label]="'Edit title for ' + step.title" />
+                    <div class="step-edit-actions">
+                        <button class="step-save-button" type="button" aria-label="Save step title"
+                            [disabled]="!stepEditDraft().trim()" (click)="saveStepTitle(step.id)">Save</button>
+                        <button class="step-cancel-button" type="button" aria-label="Cancel step title edit"
+                            (click)="cancelEditingStep()">Cancel</button>
+                    </div>
+                    } @else {
+                    <button class="step-title" type="button" [class.completed]="step.completed"
+                        [attr.aria-label]="'Edit ' + step.title" (click)="startEditingStep(step)">{{ step.title }}</button>
+                    <div class="step-row-actions">
+                        @if (deletingStepId() === step.id) {
+                        <div class="step-delete-confirmation" role="group"
+                            [attr.aria-label]="'Confirm deleting ' + step.title">
+                            <span>Delete {{ step.title }}?</span>
+                            <button class="step-confirm-delete-button" type="button"
+                                [attr.aria-label]="'Confirm deleting ' + step.title"
+                                (click)="confirmDeletingStep(step.id)">Delete</button>
+                            <button class="step-cancel-delete-button" type="button"
+                                [attr.aria-label]="'Cancel deleting ' + step.title"
+                                (click)="cancelDeletingStep()">Cancel</button>
+                        </div>
+                        } @else {
+                        <button class="step-delete-button" type="button"
+                            [attr.aria-label]="'Delete ' + step.title"
+                            (click)="startDeletingStep(step.id)">Delete</button>
+                        }
+                    </div>
+                    }
                 </li>
                 }
             </ul>
@@ -56,7 +91,8 @@
                 <label class="sr-only" for="todo-step-title">Add a step</label>
                 <input #stepInput id="todo-step-title" type="text" autocomplete="off" placeholder="Add a step..."
                     [value]="stepDraft()" (input)="updateStepDraft($any($event.target).value)" />
-                <button class="add-step-button" type="submit" [disabled]="!stepDraft().trim()" aria-label="Add step">Add</button>
+                <button class="add-step-button" type="submit" [disabled]="!stepDraft().trim()"
+                    aria-label="Add step">Add</button>
             </form>
         </section>
 

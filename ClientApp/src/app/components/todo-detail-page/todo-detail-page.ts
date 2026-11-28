@@ -25,6 +25,9 @@ export class TodoDetailPageComponent {
     protected readonly isSaving = signal(false);
     protected readonly note = signal('');
     protected readonly stepDraft = signal('');
+    protected readonly editingStepId = signal<string | null>(null);
+    protected readonly stepEditDraft = signal('');
+    protected readonly deletingStepId = signal<string | null>(null);
 
     constructor() {
         this.route.paramMap.subscribe(async (params) => {
@@ -46,6 +49,9 @@ export class TodoDetailPageComponent {
             this.note.set(item?.note ?? '');
             this.steps.set(steps);
             this.stepDraft.set('');
+            this.editingStepId.set(null);
+            this.stepEditDraft.set('');
+            this.deletingStepId.set(null);
         });
     }
 
@@ -132,5 +138,57 @@ export class TodoDetailPageComponent {
 
         await this.todoService.deleteTodo(current.id);
         await this.router.navigateByUrl('/todo');
+    }
+
+    protected startEditingStep(step: TodoStep): void {
+        this.deletingStepId.set(null);
+        this.editingStepId.set(step.id);
+        this.stepEditDraft.set(step.title);
+    }
+
+    protected updateStepEditDraft(value: string): void {
+        this.stepEditDraft.set(value);
+    }
+
+    protected cancelEditingStep(): void {
+        this.editingStepId.set(null);
+        this.stepEditDraft.set('');
+    }
+
+    protected async saveStepTitle(id: string): Promise<void> {
+        const title = this.stepEditDraft().trim();
+        if (!title) return;
+
+        const updatedStep = await this.todoService.updateTodoStepTitle(id, title);
+        if (!updatedStep) return;
+
+        this.steps.update((steps) => steps.map((step) => step.id === id ? updatedStep : step));
+        this.cancelEditingStep();
+    }
+
+    protected handleStepEditKeydown(event: KeyboardEvent, id: string): void {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            void this.saveStepTitle(id);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            this.cancelEditingStep();
+        }
+    }
+
+    protected startDeletingStep(id: string): void {
+        this.editingStepId.set(null);
+        this.stepEditDraft.set('');
+        this.deletingStepId.set(id);
+    }
+
+    protected cancelDeletingStep(): void {
+        this.deletingStepId.set(null);
+    }
+
+    protected async confirmDeletingStep(id: string): Promise<void> {
+        const remainingSteps = await this.todoService.deleteTodoStep(id);
+        this.steps.set(remainingSteps);
+        this.deletingStepId.set(null);
     }
 }

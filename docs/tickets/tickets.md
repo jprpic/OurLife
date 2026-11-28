@@ -49,17 +49,17 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Add Todo Step Management to the Detail View.
 
-- [ ] Tapping a step title enters inline edit mode for that step.
-- [ ] Edit mode replaces the right-side row actions with Save and Cancel.
-- [ ] Save is disabled for empty or whitespace-only drafts.
-- [ ] Saving persists the edited title and applies first-letter capitalization.
-- [ ] Keyboard Done saves the title edit; Cancel discards the unsaved draft.
-- [ ] Completion and edit controls do not reorder completed steps.
-- [ ] Completed steps remain editable and removable.
-- [ ] Steps remain editable and removable when the parent todo is complete.
-- [ ] Deleting a step opens inline confirmation rather than a modal.
-- [ ] Confirming deletion removes only that step and updates the checklist and progress immediately.
-- [ ] Cancelling deletion leaves the step unchanged.
+- [x] Tapping a step title enters inline edit mode for that step.
+- [x] Edit mode replaces the right-side row actions with Save and Cancel.
+- [x] Save is disabled for empty or whitespace-only drafts.
+- [x] Saving persists the edited title and applies first-letter capitalization.
+- [x] Keyboard Done saves the title edit; Cancel discards the unsaved draft.
+- [x] Completion and edit controls do not reorder completed steps.
+- [x] Completed steps remain editable and removable.
+- [x] Steps remain editable and removable when the parent todo is complete.
+- [x] Deleting a step opens inline confirmation rather than a modal.
+- [x] Confirming deletion removes only that step and updates the checklist and progress immediately.
+- [x] Cancelling deletion leaves the step unchanged.
 
 ## Add Accessible Step Reordering
 
