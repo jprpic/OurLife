@@ -221,12 +221,12 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('keeps step state unchanged when the parent todo is completed', async () => {
-        const toggle = fixture.nativeElement.querySelector('[aria-label="Complete Meal prep"]') as HTMLButtonElement;
+        const toggle = fixture.nativeElement.querySelector('[aria-label="Complete Meal prep"]' ) as HTMLButtonElement;
         toggle.click();
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const reopen = fixture.nativeElement.querySelector('[aria-label="Mark Meal prep active"]') as HTMLButtonElement;
+        const reopen = fixture.nativeElement.querySelector('[aria-label="Mark Meal prep active"]' ) as HTMLButtonElement;
         reopen.click();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -294,7 +294,7 @@ describe('TodoDetailPageComponent step checklist', () => {
         editInput.dispatchEvent(new Event('input'));
         fixture.detectChanges();
 
-        const save = fixture.nativeElement.querySelector('[aria-label="Save step title"]') as HTMLButtonElement;
+        const save = fixture.nativeElement.querySelector('[aria-label="Save step title"]' ) as HTMLButtonElement;
         expect(save.disabled).toBe(true);
 
         editInput.value = 'chop vegetables';
@@ -317,7 +317,7 @@ describe('TodoDetailPageComponent step checklist', () => {
         cancelInput.dispatchEvent(new Event('input'));
         fixture.detectChanges();
 
-        const cancel = fixture.nativeElement.querySelector('[aria-label="Cancel step title edit"]') as HTMLButtonElement;
+        const cancel = fixture.nativeElement.querySelector('[aria-label="Cancel step title edit"]' ) as HTMLButtonElement;
         cancel.click();
         fixture.detectChanges();
 
@@ -342,21 +342,21 @@ describe('TodoDetailPageComponent step checklist', () => {
         expect(service.updateTodoStepTitle).toHaveBeenCalledWith(firstStep.id, 'prepare tools');
 
         service.deleteTodoStep.mockResolvedValue([]);
-        const deleteButton = fixture.nativeElement.querySelector('[aria-label="Delete Prepare tools"]') as HTMLButtonElement;
+        const deleteButton = fixture.nativeElement.querySelector('[aria-label="Delete Prepare tools"]' ) as HTMLButtonElement;
         deleteButton.click();
         fixture.detectChanges();
 
         expect(fixture.nativeElement.querySelector('.step-delete-confirmation')).not.toBeNull();
         expect(fixture.nativeElement.textContent).toContain('Delete Prepare tools?');
 
-        const cancelDelete = fixture.nativeElement.querySelector('[aria-label="Cancel deleting Prepare tools"]') as HTMLButtonElement;
+        const cancelDelete = fixture.nativeElement.querySelector('[aria-label="Cancel deleting Prepare tools"]' ) as HTMLButtonElement;
         cancelDelete.click();
         fixture.detectChanges();
 
         expect(service.deleteTodoStep).not.toHaveBeenCalled();
         expect(fixture.nativeElement.textContent).toContain('Prepare tools');
 
-        const deleteAgain = fixture.nativeElement.querySelector('[aria-label="Delete Prepare tools"]') as HTMLButtonElement;
+        const deleteAgain = fixture.nativeElement.querySelector('[aria-label="Delete Prepare tools"]' ) as HTMLButtonElement;
         deleteAgain.click();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -377,7 +377,7 @@ describe('TodoDetailPageComponent step checklist', () => {
             { ...firstStep, position: 1 },
         ]);
 
-        const handle = fixture.nativeElement.querySelector('[aria-label="Reorder Prepare ingredients"]') as HTMLButtonElement;
+        const handle = fixture.nativeElement.querySelector('[aria-label="Reorder Prepare ingredients"]' ) as HTMLButtonElement;
         expect(handle).not.toBeNull();
         handle.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
         fixture.detectChanges();
@@ -404,7 +404,7 @@ describe('TodoDetailPageComponent step checklist', () => {
         fixture.detectChanges();
         await vi.waitFor(() => expect(fixture.nativeElement.querySelectorAll('.step-row')).toHaveLength(2));
 
-        const secondHandle = fixture.nativeElement.querySelector('[aria-label="Reorder Chop vegetables"]') as HTMLButtonElement;
+        const secondHandle = fixture.nativeElement.querySelector('[aria-label="Reorder Chop vegetables"]' ) as HTMLButtonElement;
         const firstStepRow = fixture.nativeElement.querySelectorAll('.step-row')[0] as HTMLElement;
         secondHandle.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
         firstStepRow.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
@@ -429,7 +429,7 @@ describe('TodoDetailPageComponent step checklist', () => {
             { ...firstStep, position: 1 },
         ]);
 
-        const handle = fixture.nativeElement.querySelector('[aria-label="Reorder Prepare ingredients"]') as HTMLButtonElement;
+        const handle = fixture.nativeElement.querySelector('[aria-label="Reorder Prepare ingredients"]' ) as HTMLButtonElement;
         expect(handle).not.toBeNull();
         handle.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
         fixture.detectChanges();
@@ -443,5 +443,47 @@ describe('TodoDetailPageComponent step checklist', () => {
         expect(service.reorderTodoSteps).toHaveBeenCalledWith(todo.id, [secondStep.id, firstStep.id]);
         expect(fixture.nativeElement.querySelectorAll('.step-row')[0].textContent).toContain('Chop vegetables');
         expect(fixture.nativeElement.textContent).toContain('Prepare ingredients moved to position 2 of 2');
+    });
+
+    it('confirms inline step deletion and updates progress without deleting the parent', async () => {
+        service.deleteTodoStep.mockResolvedValue([]);
+
+        const deleteButton = fixture.nativeElement.querySelector('[aria-label="Delete Prepare ingredients"]' ) as HTMLButtonElement;
+        deleteButton.click();
+        fixture.detectChanges();
+
+        const confirmButton = fixture.nativeElement.querySelector('.step-confirm-delete-button') as HTMLButtonElement;
+        expect(confirmButton).not.toBeNull();
+        confirmButton.click();
+        await vi.waitFor(() => expect(service.deleteTodoStep).toHaveBeenCalledWith(firstStep.id));
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(service.deleteTodo).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.querySelectorAll('.step-row')).toHaveLength(0);
+        expect(fixture.nativeElement.querySelector('.steps-progress')).toBeNull();
+    });
+
+    it('cancels keyboard reordering and restores the original step order', async () => {
+        service.getTodoSteps.mockResolvedValue([firstStep, secondStep]);
+        fixture.destroy();
+        fixture = TestBed.createComponent(TodoDetailPageComponent);
+        fixture.detectChanges();
+        await vi.waitFor(() => expect(fixture.nativeElement.querySelectorAll('.step-row')).toHaveLength(2));
+
+        const handle = fixture.nativeElement.querySelector('[aria-label="Reorder Prepare ingredients"]' ) as HTMLButtonElement;
+        handle.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+        handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelectorAll('.step-row')[0].textContent).toContain('Chop vegetables');
+
+        handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        fixture.detectChanges();
+
+        expect(service.reorderTodoSteps).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.querySelectorAll('.step-row')[0].textContent).toContain('Prepare ingredients');
+        expect(fixture.nativeElement.textContent).toContain('Reordering cancelled');
     });
 });

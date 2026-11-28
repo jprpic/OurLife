@@ -100,9 +100,9 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Add Todo Step Management to the Detail View, Add Inline Step Editing and Deletion, Add Accessible Step Reordering, and Add Parent Cascade Deletion and Inline Confirmation.
 
-- [ ] Detail UI tests observe rendered interactions for adding, completing, reordering, editing, inline step deletion, parent-delete confirmation, and progress visibility.
-- [ ] Detail UI tests verify calls across the service boundary rather than private component methods or signal implementation.
-- [ ] Persistence tests use an isolated test database and verify immediate saves and data after reload.
-- [ ] Persistence tests verify stable position ordering and independent step completion states.
-- [ ] Persistence tests verify title Save persistence and cascade deletion when a parent todo is removed.
-- [ ] The existing todo completion, sorting, favorite, and archive behavior remains passing.
+- [x] Detail UI tests observe rendered interactions for adding, completing, reordering, editing, inline step deletion, parent-delete confirmation, and progress visibility.
+- [x] Detail UI tests verify calls across the service boundary rather than private component methods or signal implementation.
+- [x] Persistence tests use an isolated test database and verify immediate saves and data after reload.
+- [x] Persistence tests verify stable position ordering and independent step completion states.
+- [x] Persistence tests verify title Save persistence and cascade deletion when a parent todo is removed.
+- [x] The existing todo completion, sorting, favorite, and archive behavior remains passing.
