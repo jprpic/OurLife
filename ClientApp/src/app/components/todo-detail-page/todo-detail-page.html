@@ -97,8 +97,7 @@
                             [attr.aria-label]="'Reorder ' + step.title"
                             [attr.aria-pressed]="keyboardPickedUpStepId() === step.id"
                             [attr.title]="'Drag or press Space to reorder ' + step.title"
-                            (dragstart)="startPointerReorder($event, step.id)"
-                            (dragend)="endPointerReorder()"
+                            (dragstart)="startPointerReorder($event, step.id)" (dragend)="endPointerReorder()"
                             (keydown)="handleReorderKeydown($event, step.id)">⋮⋮</button>
                         <button class="step-delete-button" type="button" [attr.aria-label]="'Delete ' + step.title"
                             (click)="startDeletingStep(step.id)">Delete</button>
