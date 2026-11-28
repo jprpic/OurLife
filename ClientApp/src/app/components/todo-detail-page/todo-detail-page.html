@@ -51,8 +51,8 @@
                     </button>
 
                     @if (editingStepId() === step.id) {
-                    <input class="step-edit-input" type="text" autocomplete="off"
-                        [value]="stepEditDraft()" (input)="updateStepEditDraft($any($event.target).value)"
+                    <input class="step-edit-input" type="text" autocomplete="off" [value]="stepEditDraft()"
+                        (input)="updateStepEditDraft($any($event.target).value)"
                         (keydown)="handleStepEditKeydown($event, step.id)"
                         [attr.aria-label]="'Edit title for ' + step.title" />
                     <div class="step-edit-actions">
@@ -63,7 +63,8 @@
                     </div>
                     } @else {
                     <button class="step-title" type="button" [class.completed]="step.completed"
-                        [attr.aria-label]="'Edit ' + step.title" (click)="startEditingStep(step)">{{ step.title }}</button>
+                        [attr.aria-label]="'Edit ' + step.title" (click)="startEditingStep(step)">{{ step.title
+                        }}</button>
                     <div class="step-row-actions">
                         @if (deletingStepId() === step.id) {
                         <div class="step-delete-confirmation" role="group"
@@ -77,8 +78,7 @@
                                 (click)="cancelDeletingStep()">Cancel</button>
                         </div>
                         } @else {
-                        <button class="step-delete-button" type="button"
-                            [attr.aria-label]="'Delete ' + step.title"
+                        <button class="step-delete-button" type="button" [attr.aria-label]="'Delete ' + step.title"
                             (click)="startDeletingStep(step.id)">Delete</button>
                         }
                     </div>

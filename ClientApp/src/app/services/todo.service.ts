@@ -14,7 +14,7 @@ const todoStepKeyPrefix = 'todo-step:';
 
 @Injectable({ providedIn: 'root' })
 export class TodoService {
-    constructor(@Inject(TODO_STORE) private readonly store: UseStore) {}
+    constructor(@Inject(TODO_STORE) private readonly store: UseStore) { }
 
     async getTodos(): Promise<TodoItem[]> {
         const todos = await get<TodoItem[]>(todosKey, this.store);
