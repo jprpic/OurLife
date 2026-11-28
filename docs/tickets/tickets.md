@@ -12,15 +12,15 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** None — can start immediately.
 
-- [ ] A step is represented as a distinct record with an identifier, parent todo identifier, non-empty title, completed state, and integer position scoped to that parent.
-- [ ] Steps can be loaded for one parent todo and ordered by their stored positions.
-- [ ] A step can be added at the end with a capitalized title; blank or whitespace-only titles are rejected.
-- [ ] A step title can be explicitly updated and saved with first-letter capitalization.
-- [ ] Step completion can be toggled independently of parent todo completion.
-- [ ] Step positions can be changed and persisted without changing completion state.
-- [ ] A single step can be deleted.
-- [ ] Mutations are saved immediately, while title edits remain unsaved until an explicit save.
-- [ ] Persisted step data remains correct after reload.
+- [x] A step is represented as a distinct record with an identifier, parent todo identifier, non-empty title, completed state, and integer position scoped to that parent.
+- [x] Steps can be loaded for one parent todo and ordered by their stored positions.
+- [x] A step can be added at the end with a capitalized title; blank or whitespace-only titles are rejected.
+- [x] A step title can be explicitly updated and saved with first-letter capitalization.
+- [x] Step completion can be toggled independently of parent todo completion.
+- [x] Step positions can be changed and persisted without changing completion state.
+- [x] A single step can be deleted.
+- [x] Mutations are saved immediately, while title edits remain unsaved until an explicit save.
+- [x] Persisted step data remains correct after reload.
 
 ## Add Todo Step Management to the Detail View
 
