@@ -23,7 +23,7 @@ Category selection is always made by the user. The app does not automatically cl
 Shopping Item Structure
 id: Unique string identifier.
 
-title: Name of the item to buy.
+title: Name of the item to buy. On creation, capitalize its first letter and preserve the remaining text.
 
  categoryId: Identifier linking the item to one of the 6 predefined categories.
 

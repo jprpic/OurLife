@@ -8,7 +8,7 @@ OurLife organizes everyday tasks and shopping into user-managed lists.
 A user-selected context for grouping an item on the to-buy list. Categories describe where or how the user intends to shop; the app does not infer a category from an item's name or store.
 
 **Global item entry**:
-The canonical way to create a shopping item is the top input bar at the top of the to-buy screen. It accepts the item title and the chosen category at creation time. The app keeps that category assignment stable when the item is saved; a category drawer is a view of existing items, not a separate creation surface.
+The canonical way to create a shopping item is the top input bar at the top of the to-buy screen. It accepts the item title and the chosen category at creation time; the first letter of a newly added title is capitalized and the remaining text is preserved. The app keeps that category assignment stable when the item is saved; a category drawer is a view of existing items, not a separate creation surface.
 
 **Household**:
 The shopping category for household goods, with examples including Jysk, Ikea, and Tedi. It is distinct from Hardware, which covers home improvement and DIY supplies.
@@ -27,8 +27,17 @@ Active todos are ordered with favorites first, regardless of the creation timest
 **Done todo behavior**:
 A completed todo remains editable in full, including its title and note, and it can be reopened. A favorite is preserved while a task is merely complete and still active in the recent-completion window; it is only cleared when the item is reopened from the done bucket, which means the item had already crossed into the done archive semantics. When done items are shown in the archive, the star is hidden and the item behaves as a completed history entry rather than an active favorite.
 
-**Todo note**:
-Optional freeform text attached to a todo item to capture context, reminders, or details that are not part of the item title.
+**Todo description**:
+Optional freeform text attached to a todo item to capture context, reminders, or details that are not part of the item title. It is the same concept currently referred to as the todo note. _Avoid_: Note.
+
+**Todo step**:
+A small actionable part of exactly one todo item that contributes to completing it; it has a non-empty title but no separate description and is not a standalone todo item. Steps appear in a user-defined order, new steps are added at the end, and completing a step does not change its position or constrain completion order. Removing a todo item also removes its steps. _Avoid_: Subtask.
+
+**Todo step completion**:
+Completing a step records progress within its parent todo; it does not complete the parent, even when every step is complete. Parent completion or reopening does not alter step completion states, and completed steps remain editable and removable while the parent todo is complete.
+
+**Todo step progress**:
+The number of completed steps out of the total steps in a todo.
 
 **Todo detail view**:
 A dedicated place to inspect and edit a todo item. Opening the detail view is separate from the completion action; the completion radio remains the direct way to mark a task done.
