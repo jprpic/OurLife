@@ -28,6 +28,10 @@ export class TodoDetailPageComponent {
     protected readonly editingStepId = signal<string | null>(null);
     protected readonly stepEditDraft = signal('');
     protected readonly deletingStepId = signal<string | null>(null);
+    protected readonly keyboardPickedUpStepId = signal<string | null>(null);
+    protected readonly reorderAnnouncement = signal('');
+    private pointerDraggedStepId: string | null = null;
+    private keyboardReorderSnapshot: TodoStep[] | null = null;
 
     constructor() {
         this.route.paramMap.subscribe(async (params) => {
@@ -52,6 +56,10 @@ export class TodoDetailPageComponent {
             this.editingStepId.set(null);
             this.stepEditDraft.set('');
             this.deletingStepId.set(null);
+            this.keyboardPickedUpStepId.set(null);
+            this.reorderAnnouncement.set('');
+            this.pointerDraggedStepId = null;
+            this.keyboardReorderSnapshot = null;
         });
     }
 
@@ -190,5 +198,109 @@ export class TodoDetailPageComponent {
         const remainingSteps = await this.todoService.deleteTodoStep(id);
         this.steps.set(remainingSteps);
         this.deletingStepId.set(null);
+    }
+
+    protected startPointerReorder(event: DragEvent, id: string): void {
+        this.pointerDraggedStepId = id;
+        event.dataTransfer?.setData('text/plain', id);
+        event.dataTransfer?.setDragImage(event.currentTarget as HTMLElement, 10, 10);
+    }
+
+    protected async dropPointerReorder(event: DragEvent, targetId: string): Promise<void> {
+        event.preventDefault();
+        const draggedId = this.pointerDraggedStepId ?? event.dataTransfer?.getData('text/plain');
+        if (!draggedId || draggedId === targetId) {
+            this.pointerDraggedStepId = null;
+            return;
+        }
+        await this.moveStep(draggedId, targetId);
+        this.pointerDraggedStepId = null;
+    }
+
+    protected handleReorderKeydown(event: KeyboardEvent, id: string): void {
+        if (event.key === ' ') {
+            event.preventDefault();
+            if (this.keyboardPickedUpStepId() === id) {
+                void this.dropKeyboardReorder(id);
+            } else {
+                this.pickUpStep(id);
+            }
+        } else if (this.keyboardPickedUpStepId() === id) {
+            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                event.preventDefault();
+                this.moveStepPreview(id, event.key === 'ArrowUp' ? -1 : 1);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                this.cancelKeyboardReorder();
+            }
+        }
+    }
+
+    private pickUpStep(id: string): void {
+        this.keyboardReorderSnapshot = [...this.steps()];
+        this.keyboardPickedUpStepId.set(id);
+        const step = this.steps().find((item) => item.id === id);
+        if (step) {
+            const position = this.steps().findIndex((item) => item.id === id) + 1;
+            this.reorderAnnouncement.set(`${step.title} picked up, position ${position} of ${this.steps().length}`);
+        }
+    }
+
+    private moveStepPreview(id: string, offset: number): void {
+        const steps = [...this.steps()];
+        const from = steps.findIndex((step) => step.id === id);
+        const to = Math.max(0, Math.min(steps.length - 1, from + offset));
+        if (from === to) return;
+
+        const [step] = steps.splice(from, 1);
+        steps.splice(to, 0, step);
+        this.steps.set(steps);
+        this.reorderAnnouncement.set(`${step.title} moved to position ${to + 1} of ${steps.length}`);
+    }
+
+    private async dropKeyboardReorder(id: string): Promise<void> {
+        const step = this.steps().find((item) => item.id === id);
+        this.keyboardPickedUpStepId.set(null);
+        this.keyboardReorderSnapshot = null;
+        await this.persistStepOrder();
+        if (step) {
+            const position = this.steps().findIndex((item) => item.id === id) + 1;
+            this.reorderAnnouncement.set(`${step.title} moved to position ${position} of ${this.steps().length}`);
+        }
+    }
+
+    private cancelKeyboardReorder(): void {
+        if (this.keyboardReorderSnapshot) {
+            this.steps.set(this.keyboardReorderSnapshot);
+        }
+        this.keyboardPickedUpStepId.set(null);
+        this.keyboardReorderSnapshot = null;
+        this.reorderAnnouncement.set('Reordering cancelled');
+    }
+
+    private async moveStep(draggedId: string, targetId: string): Promise<void> {
+        const steps = [...this.steps()];
+        const from = steps.findIndex((step) => step.id === draggedId);
+        const to = steps.findIndex((step) => step.id === targetId);
+        if (from < 0 || to < 0) return;
+
+        const [step] = steps.splice(from, 1);
+        steps.splice(to, 0, step);
+        this.steps.set(steps);
+        await this.persistStepOrder();
+        this.reorderAnnouncement.set(`${step.title} moved to position ${to + 1} of ${steps.length}`);
+    }
+
+    private async persistStepOrder(): Promise<void> {
+        const current = this.todo();
+        if (!current) return;
+        const reordered = await this.todoService.reorderTodoSteps(current.id, this.steps().map((step) => step.id));
+        if (reordered.length > 0) {
+            this.steps.set(reordered);
+        }
+    }
+
+    protected endPointerReorder(): void {
+        this.pointerDraggedStepId = null;
     }
 }

@@ -69,13 +69,13 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Add Todo Step Management to the Detail View.
 
-- [ ] Each normal step row exposes a dedicated drag handle separate from completion and deletion actions.
-- [ ] Pointer dragging from the handle reorders the checklist and persists the new positions immediately.
-- [ ] Keyboard users can pick up a step with Space, move it with the arrow keys, drop it with Space, and cancel with Escape.
-- [ ] Completion and title editing do not reorder steps.
-- [ ] Moving a step keeps it at the chosen position in the stored integer position order.
-- [ ] Position changes are announced to screen readers.
-- [ ] Reordering remains available for completed steps and when the parent todo is complete.
+- [x] Each normal step row exposes a dedicated drag handle separate from completion and deletion actions.
+- [x] Pointer dragging from the handle reorders the checklist and persists the new positions immediately.
+- [x] Keyboard users can pick up a step with Space, move it with the arrow keys, drop it with Space, and cancel with Escape.
+- [x] Completion and title editing do not reorder steps.
+- [x] Moving a step keeps it at the chosen position in the stored integer position order.
+- [x] Position changes are announced to screen readers.
+- [x] Reordering remains available for completed steps and when the parent todo is complete.
 
 ## Add Parent Cascade Deletion and Inline Confirmation
 

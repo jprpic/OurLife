@@ -41,8 +41,9 @@
             </div>
 
             <ul class="steps-list">
-                @for (step of steps(); track step.id) {
-                <li class="step-row">
+                @for (step of steps(); track step.id; let stepIndex = $index) {
+                <li class="step-row" [style.order]="stepIndex" (dragover)="$event.preventDefault()"
+                    (drop)="dropPointerReorder($event, step.id)">
                     <button class="step-toggle" type="button" [attr.aria-pressed]="step.completed"
                         [attr.aria-label]="step.completed ? 'Reopen ' + step.title : 'Complete ' + step.title"
                         [disabled]="editingStepId() === step.id || deletingStepId() === step.id"
@@ -78,6 +79,13 @@
                                 (click)="cancelDeletingStep()">Cancel</button>
                         </div>
                         } @else {
+                        <button class="step-reorder-handle" type="button" draggable="true"
+                            [attr.aria-label]="'Reorder ' + step.title"
+                            [attr.aria-pressed]="keyboardPickedUpStepId() === step.id"
+                            [attr.title]="'Drag or press Space to reorder ' + step.title"
+                            (dragstart)="startPointerReorder($event, step.id)"
+                            (dragend)="endPointerReorder()"
+                            (keydown)="handleReorderKeydown($event, step.id)">⋮⋮</button>
                         <button class="step-delete-button" type="button" [attr.aria-label]="'Delete ' + step.title"
                             (click)="startDeletingStep(step.id)">Delete</button>
                         }
@@ -86,6 +94,8 @@
                 </li>
                 }
             </ul>
+
+            <p class="sr-only" aria-live="assertive" aria-atomic="true">{{ reorderAnnouncement() }}</p>
 
             <form class="add-step-form" (submit)="$event.preventDefault(); addStep(stepInput)">
                 <label class="sr-only" for="todo-step-title">Add a step</label>
