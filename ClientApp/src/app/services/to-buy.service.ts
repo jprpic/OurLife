@@ -33,8 +33,29 @@ export class ToBuyService {
             checked: false,
             createdAt: new Date().toISOString(),
         };
-
         return this.saveItems([item, ...items]);
+    }
+
+    async reorderItems(categoryId: ShoppingCategoryId, orderedItemIds: string[]): Promise<ShoppingItem[]> {
+        const items = await this.getItems();
+        const categoryItems = items.filter((item) => item.categoryId === categoryId);
+        const orderedIds = new Set(orderedItemIds);
+
+        if (
+            orderedIds.size !== categoryItems.length
+            || orderedItemIds.length !== categoryItems.length
+            || categoryItems.some((item) => !orderedIds.has(item.id))
+        ) {
+            throw new Error('Reordered items must contain every item in the selected category exactly once.');
+        }
+
+        const itemsById = new Map(categoryItems.map((item) => [item.id, item]));
+        const orderedCategoryItems = orderedItemIds.map((id) => itemsById.get(id)!);
+        let nextCategoryIndex = 0;
+        const reordered = items.map((item) => item.categoryId === categoryId
+            ? orderedCategoryItems[nextCategoryIndex++]
+            : item);
+        return this.saveItems(reordered);
     }
 
     async toggleChecked(id: string): Promise<ShoppingItem[]> {

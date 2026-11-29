@@ -27,12 +27,23 @@
             @if (isDrawerOpen(category.id)) {
             <ul class="item-list">
                 @for (item of itemsForCategory(category.id); track item.id) {
-                <li [class.is-checked]="item.checked">
-                    <label class="item-row">
-                        <input type="checkbox" [checked]="item.checked" (change)="toggleItem(item.id)"
-                            [attr.aria-label]="'Check ' + item.title" />
-                        <span class="item-title">{{ item.title }}</span>
-                    </label>
+                <li class="shopping-item" [attr.data-item-id]="item.id" [attr.data-category-id]="category.id"
+                    [class.is-checked]="item.checked" [class.pointer-dragging]="pointerDraggedItemId() === item.id">
+                    <div class="item-row">
+                        <label class="item-check-label">
+                            <input type="checkbox" [checked]="item.checked" (change)="toggleItem(item.id)"
+                                [attr.aria-label]="'Check ' + item.title" />
+                            <span class="item-title">{{ item.title }}</span>
+                        </label>
+                        <button class="item-reorder-handle" type="button"
+                            [attr.aria-label]="'Reorder ' + item.title"
+                            [attr.aria-pressed]="keyboardPickedUpItemId() === item.id"
+                            [attr.title]="'Drag or press Space to reorder ' + item.title"
+                            (pointerdown)="startPointerReorder($event, item.id)"
+                            (pointerup)="finishPointerReorder($event, category.id)"
+                            (pointercancel)="endPointerReorder($event)"
+                            (keydown)="handleReorderKeydown($event, item.id, category.id)">⋮⋮</button>
+                    </div>
                 </li>
                 }
             </ul>
@@ -40,6 +51,8 @@
         </section>
         }
     </div>
+
+    <p class="sr-only" aria-live="assertive" aria-atomic="true">{{ reorderAnnouncement() }}</p>
 
     <button type="button" class="clear-button" (click)="clearChecked()"
         [disabled]="!items().some(item => item.checked)">

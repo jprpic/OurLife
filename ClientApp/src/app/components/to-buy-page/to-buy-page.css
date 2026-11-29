@@ -177,7 +177,7 @@
 .item-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     min-height: 52px;
     padding: 10px 12px;
     border: 1px solid var(--border);
@@ -185,20 +185,56 @@
     background: var(--surface);
 }
 
-.checkbox-wrap {
-    display: grid;
-    place-items: center;
+.item-check-label {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
 }
 
-.checkbox-wrap input {
+.item-check-label input {
     width: 18px;
     height: 18px;
+    flex: 0 0 18px;
     accent-color: var(--accent);
 }
 
 .item-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: 1rem;
     line-height: 1.4;
+}
+
+.item-reorder-handle {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font: 700 1rem/1 Arial, sans-serif;
+    cursor: grab;
+    touch-action: none;
+}
+
+.shopping-item.pointer-dragging .item-row {
+    opacity: .65;
+}
+
+.item-reorder-handle[aria-pressed='true'] {
+    background: var(--surface-raised);
+    color: var(--text);
+}
+
+.item-reorder-handle:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
 }
 
 .is-checked .item-title {

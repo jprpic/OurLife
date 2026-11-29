@@ -42,6 +42,8 @@ Tapping a category header expands or collapses its nested items.
 
 Each category header displays a count badge of remaining unchecked items (e.g., Groceries (3)).
 
+Shopping items can be reordered within their current category using a drag handle. Dragging does not change the item's category. The handle supports touch/mouse pointer input and keyboard reordering. The stored item array preserves the order; existing entries need no backfill, and newly added items appear first.
+
 5. Item Creation Workflows
 1. Global Add Item Bar (Always Visible at Top of Tab)
 A text input with a companion category dropdown picker (defaulting to Groceries).
