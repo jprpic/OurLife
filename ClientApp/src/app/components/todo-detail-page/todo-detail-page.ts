@@ -28,10 +28,10 @@ export class TodoDetailPageComponent {
     protected readonly confirmingTodoDeletion = signal(false);
     protected readonly editingStepId = signal<string | null>(null);
     protected readonly stepEditDraft = signal('');
-    protected readonly deletingStepId = signal<string | null>(null);
     protected readonly keyboardPickedUpStepId = signal<string | null>(null);
     protected readonly reorderAnnouncement = signal('');
-    private pointerDraggedStepId: string | null = null;
+    protected readonly pointerDraggedStepId = signal<string | null>(null);
+    private activePointerId: number | null = null;
     private keyboardReorderSnapshot: TodoStep[] | null = null;
 
     constructor() {
@@ -57,10 +57,10 @@ export class TodoDetailPageComponent {
             this.stepDraft.set('');
             this.editingStepId.set(null);
             this.stepEditDraft.set('');
-            this.deletingStepId.set(null);
             this.keyboardPickedUpStepId.set(null);
             this.reorderAnnouncement.set('');
-            this.pointerDraggedStepId = null;
+            this.pointerDraggedStepId.set(null);
+            this.activePointerId = null;
             this.keyboardReorderSnapshot = null;
         });
     }
@@ -146,7 +146,7 @@ export class TodoDetailPageComponent {
         const current = this.todo();
         if (!current) return;
 
-        if (this.steps().length > 0 && !this.confirmingTodoDeletion()) {
+        if (!this.confirmingTodoDeletion()) {
             this.confirmingTodoDeletion.set(true);
             return;
         }
@@ -160,7 +160,6 @@ export class TodoDetailPageComponent {
     }
 
     protected startEditingStep(step: TodoStep): void {
-        this.deletingStepId.set(null);
         this.editingStepId.set(step.id);
         this.stepEditDraft.set(step.title);
     }
@@ -195,37 +194,31 @@ export class TodoDetailPageComponent {
         }
     }
 
-    protected startDeletingStep(id: string): void {
-        this.editingStepId.set(null);
-        this.stepEditDraft.set('');
-        this.deletingStepId.set(id);
-    }
-
-    protected cancelDeletingStep(): void {
-        this.deletingStepId.set(null);
-    }
-
-    protected async confirmDeletingStep(id: string): Promise<void> {
+    protected async deleteStep(id: string): Promise<void> {
         const remainingSteps = await this.todoService.deleteTodoStep(id);
         this.steps.set(remainingSteps);
-        this.deletingStepId.set(null);
     }
 
-    protected startPointerReorder(event: DragEvent, id: string): void {
-        this.pointerDraggedStepId = id;
-        event.dataTransfer?.setData('text/plain', id);
-        event.dataTransfer?.setDragImage(event.currentTarget as HTMLElement, 10, 10);
-    }
+    protected startPointerReorder(event: PointerEvent, id: string): void {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
 
-    protected async dropPointerReorder(event: DragEvent, targetId: string): Promise<void> {
         event.preventDefault();
-        const draggedId = this.pointerDraggedStepId ?? event.dataTransfer?.getData('text/plain');
-        if (!draggedId || draggedId === targetId) {
-            this.pointerDraggedStepId = null;
-            return;
+        this.pointerDraggedStepId.set(id);
+        this.activePointerId = event.pointerId;
+        (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    }
+
+    protected async finishPointerReorder(event: PointerEvent): Promise<void> {
+        if (event.pointerId !== this.activePointerId) return;
+
+        const draggedId = this.pointerDraggedStepId();
+        const targetRow = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.step-row');
+        const targetId = targetRow?.dataset['stepId'];
+        this.endPointerReorder();
+
+        if (draggedId && targetId && draggedId !== targetId) {
+            await this.moveStep(draggedId, targetId);
         }
-        await this.moveStep(draggedId, targetId);
-        this.pointerDraggedStepId = null;
     }
 
     protected handleReorderKeydown(event: KeyboardEvent, id: string): void {
@@ -311,7 +304,9 @@ export class TodoDetailPageComponent {
         }
     }
 
-    protected endPointerReorder(): void {
-        this.pointerDraggedStepId = null;
+    protected endPointerReorder(event?: PointerEvent): void {
+        if (event && event.pointerId !== this.activePointerId) return;
+        this.pointerDraggedStepId.set(null);
+        this.activePointerId = null;
     }
 }

@@ -8,10 +8,12 @@
     </header>
 
     @if (confirmingTodoDeletion()) {
-    <div class="step-delete-confirmation todo-delete-confirmation" role="group"
+    <div class="todo-delete-confirmation" role="group"
         [attr.aria-label]="'Deletion confirmation for ' + currentTodo.title">
-        <span>Removing {{ currentTodo.title }} will also remove {{ steps().length }}
-            {{ steps().length === 1 ? 'step' : 'steps' }}.</span>
+        <span>Remove {{ currentTodo.title }}?</span>
+        @if (steps().length > 0) {
+        <span>This will also remove {{ steps().length }} {{ steps().length === 1 ? 'step' : 'steps' }}.</span>
+        }
         <button class="step-confirm-delete-button" type="button"
             [attr.aria-label]="'Confirm removing ' + currentTodo.title" (click)="removeTodo()">Remove</button>
         <button class="step-cancel-delete-button" type="button"
@@ -56,12 +58,11 @@
 
             <ul class="steps-list">
                 @for (step of steps(); track step.id; let stepIndex = $index) {
-                <li class="step-row" [style.order]="stepIndex" (dragover)="$event.preventDefault()"
-                    (drop)="dropPointerReorder($event, step.id)">
+                <li class="step-row" [class.editing]="editingStepId() === step.id" [style.order]="stepIndex"
+                    [attr.data-step-id]="step.id" [class.pointer-dragging]="pointerDraggedStepId() === step.id">
                     <button class="step-toggle" type="button" [attr.aria-pressed]="step.completed"
                         [attr.aria-label]="step.completed ? 'Reopen ' + step.title : 'Complete ' + step.title"
-                        [disabled]="editingStepId() === step.id || deletingStepId() === step.id"
-                        (click)="toggleStep(step.id)">
+                        [disabled]="editingStepId() === step.id" (click)="toggleStep(step.id)">
                         @if (step.completed) { <app-todo-control-icon name="check" /> }
                     </button>
 
@@ -81,27 +82,14 @@
                         [attr.aria-label]="'Edit ' + step.title" (click)="startEditingStep(step)">{{ step.title
                         }}</button>
                     <div class="step-row-actions">
-                        @if (deletingStepId() === step.id) {
-                        <div class="step-delete-confirmation" role="group"
-                            [attr.aria-label]="'Confirm deleting ' + step.title">
-                            <span>Delete {{ step.title }}?</span>
-                            <button class="step-confirm-delete-button" type="button"
-                                [attr.aria-label]="'Confirm deleting ' + step.title"
-                                (click)="confirmDeletingStep(step.id)">Delete</button>
-                            <button class="step-cancel-delete-button" type="button"
-                                [attr.aria-label]="'Cancel deleting ' + step.title"
-                                (click)="cancelDeletingStep()">Cancel</button>
-                        </div>
-                        } @else {
-                        <button class="step-reorder-handle" type="button" draggable="true"
-                            [attr.aria-label]="'Reorder ' + step.title"
+                        <button class="step-reorder-handle" type="button" [attr.aria-label]="'Reorder ' + step.title"
                             [attr.aria-pressed]="keyboardPickedUpStepId() === step.id"
                             [attr.title]="'Drag or press Space to reorder ' + step.title"
-                            (dragstart)="startPointerReorder($event, step.id)" (dragend)="endPointerReorder()"
+                            (pointerdown)="startPointerReorder($event, step.id)"
+                            (pointerup)="finishPointerReorder($event)" (pointercancel)="endPointerReorder($event)"
                             (keydown)="handleReorderKeydown($event, step.id)">⋮⋮</button>
                         <button class="step-delete-button" type="button" [attr.aria-label]="'Delete ' + step.title"
-                            (click)="startDeletingStep(step.id)">Delete</button>
-                        }
+                            (click)="deleteStep(step.id)">Delete</button>
                     </div>
                     }
                 </li>

@@ -15,12 +15,17 @@
 }
 
 .todo-delete-confirmation {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-bottom: 16px;
     padding: 14px;
     border: 1px solid var(--danger);
     border-radius: 12px;
     background: var(--danger-surface);
     color: var(--text);
+    font: 700 .78rem Arial, sans-serif;
 }
 
 .back-button,
@@ -46,6 +51,7 @@
 
 .detail-card {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 22px;
     padding: 22px;
     border: 1px solid var(--border);
@@ -191,6 +197,7 @@
 
 .steps-section {
     display: grid;
+    min-width: 0;
     gap: 12px;
     padding: 18px;
     border: 1px solid var(--border);
@@ -222,6 +229,7 @@
 
 .steps-list {
     display: grid;
+    min-width: 0;
     gap: 8px;
     margin: 0;
     padding: 0;
@@ -230,6 +238,7 @@
 
 .step-row {
     display: flex;
+    min-width: 0;
     min-height: 54px;
     align-items: center;
     gap: 8px;
@@ -237,6 +246,10 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--surface);
+}
+
+.step-row.pointer-dragging {
+    opacity: .65;
 }
 
 .step-toggle {
@@ -308,8 +321,7 @@
 }
 
 .step-edit-actions,
-.step-row-actions,
-.step-delete-confirmation {
+.step-row-actions {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -362,11 +374,6 @@
 .step-cancel-button:hover,
 .step-cancel-delete-button:hover {
     background: var(--surface-raised);
-}
-
-.step-delete-confirmation {
-    flex-wrap: wrap;
-    font: 700 .78rem Arial, sans-serif;
 }
 
 .empty-state {
@@ -485,6 +492,21 @@
     .step-row {
         gap: 4px;
         padding-inline: 4px;
+    }
+
+    .step-row.editing {
+        display: grid;
+        grid-template-columns: 36px minmax(0, 1fr);
+    }
+
+    .step-row.editing .step-edit-input {
+        box-sizing: border-box;
+        width: 100%;
+    }
+
+    .step-row.editing .step-edit-actions {
+        grid-column: 2;
+        justify-self: end;
     }
 
     .step-row-actions,
