@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { createStore, get, set } from 'idb-keyval';
 
 import { ShoppingCategoryId, ShoppingItem } from '../models/shopping.model';
+import { capitalizeTodoTitle } from '../utils/todo-title.utils';
 
 const toBuyStore = createStore('our-life-to-buy-db', 'to-buy-store');
 const toBuyKey = 'shopping-items';
@@ -28,7 +29,7 @@ export class ToBuyService {
         const items = await this.getItems();
         const item: ShoppingItem = {
             id: crypto.randomUUID(),
-            title: trimmed,
+            title: capitalizeTodoTitle(trimmed),
             categoryId,
             checked: false,
             createdAt: new Date().toISOString(),

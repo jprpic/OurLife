@@ -44,7 +44,7 @@ describe('ToBuyService ordering', () => {
             'Reordered items must contain every item in the selected category exactly once.',
         );
 
-        const withNewItem = await service.addItem(' Milk ', 'groceries');
+        const withNewItem = await service.addItem(' milk ', 'groceries');
         expect(withNewItem.filter((item) => item.categoryId === 'groceries').map(({ title }) => title))
             .toEqual(['Milk', 'Bread', 'Apples']);
         expect(withNewItem.filter((item) => item.categoryId === 'hygiene').map(({ id }) => id)).toEqual(['other']);
