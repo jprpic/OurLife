@@ -1,7 +1,8 @@
 <section class="detail-shell" aria-labelledby="todo-detail-title">
     @if (todo(); as currentTodo) {
     <header class="detail-header">
-        <button class="back-button" type="button" (click)="router.navigateByUrl('/todo')">← Back</button>
+        <button class="back-button" type="button" (click)="router.navigateByUrl('/todo', { replaceUrl: true })">←
+            Back</button>
         @if (!confirmingTodoDeletion()) {
         <button class="delete-button" type="button" (click)="removeTodo()">Remove</button>
         }
@@ -67,8 +68,8 @@
                     </button>
 
                     @if (editingStepId() === step.id) {
-                    <input class="step-edit-input" type="text" autocomplete="off" [value]="stepEditDraft()"
-                        (input)="updateStepEditDraft($any($event.target).value)"
+                    <input #stepEditInput class="step-edit-input" type="text" autocomplete="off"
+                        [value]="stepEditDraft()" (input)="updateStepEditDraft($any($event.target).value)"
                         (keydown)="handleStepEditKeydown($event, step.id)"
                         [attr.aria-label]="'Edit title for ' + step.title" />
                     <div class="step-edit-actions">

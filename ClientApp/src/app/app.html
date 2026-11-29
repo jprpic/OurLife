@@ -9,11 +9,11 @@
     </main>
 
     <nav class="bottom-nav" aria-label="Main navigation">
-        <a routerLink="/todo" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        <a routerLink="/todo" replaceUrl routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
             <span aria-hidden="true">&#10003;</span>
             <span>To-Do</span>
         </a>
-        <a routerLink="/to-buy" routerLinkActive="active">
+        <a routerLink="/to-buy" replaceUrl routerLinkActive="active">
             <span aria-hidden="true">+</span>
             <span>To-Buy</span>
         </a>

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { TodoItem } from '../../models/todo.model';
@@ -17,6 +17,7 @@ import { isTodoDone, toggleTodoCompletion } from '../todo-page/todo-page';
 })
 export class TodoDetailPageComponent {
     private readonly route = inject(ActivatedRoute);
+    private readonly injector = inject(Injector);
     protected readonly router = inject(Router);
     private readonly todoService = inject(TodoService);
     private routeLoadSequence = 0;
@@ -28,6 +29,7 @@ export class TodoDetailPageComponent {
     protected readonly confirmingTodoDeletion = signal(false);
     protected readonly editingStepId = signal<string | null>(null);
     protected readonly stepEditDraft = signal('');
+    private readonly stepEditInput = viewChild<ElementRef<HTMLInputElement>>('stepEditInput');
     protected readonly keyboardPickedUpStepId = signal<string | null>(null);
     protected readonly reorderAnnouncement = signal('');
     protected readonly pointerDraggedStepId = signal<string | null>(null);
@@ -39,7 +41,7 @@ export class TodoDetailPageComponent {
             const loadSequence = ++this.routeLoadSequence;
             const id = params.get('id');
             if (!id) {
-                this.router.navigateByUrl('/todo');
+                this.router.navigateByUrl('/todo', { replaceUrl: true });
                 return;
             }
 
@@ -121,7 +123,7 @@ export class TodoDetailPageComponent {
         this.todo.set(saved);
         await this.todoService.updateTodo(saved);
         this.isSaving.set(false);
-        await this.router.navigateByUrl('/todo');
+        await this.router.navigateByUrl('/todo', { replaceUrl: true });
     }
 
     protected async toggleComplete(): Promise<void> {
@@ -152,7 +154,7 @@ export class TodoDetailPageComponent {
         }
 
         await this.todoService.deleteTodo(current.id);
-        await this.router.navigateByUrl('/todo');
+        await this.router.navigateByUrl('/todo', { replaceUrl: true });
     }
 
     protected cancelRemovingTodo(): void {
@@ -162,6 +164,7 @@ export class TodoDetailPageComponent {
     protected startEditingStep(step: TodoStep): void {
         this.editingStepId.set(step.id);
         this.stepEditDraft.set(step.title);
+        afterNextRender(() => this.stepEditInput()?.nativeElement.focus(), { injector: this.injector });
     }
 
     protected updateStepEditDraft(value: string): void {

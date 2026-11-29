@@ -26,4 +26,13 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('OurLife');
   });
+
+  it('should replace history when switching main screens', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const links = compiled.querySelectorAll('a[replaceurl]');
+
+    expect(links).toHaveLength(2);
+  });
 });
