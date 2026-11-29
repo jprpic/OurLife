@@ -1,3 +1,91 @@
 /* You can add global styles to this file, and also import other style files */
 
 @import 'tailwindcss';
+
+:root {
+    color-scheme: dark;
+    --page: #101713;
+    --surface: #18211b;
+    --surface-raised: #202a23;
+    --text: #edf4ee;
+    --text-muted: #b0bdb4;
+    --text-subtle: #84948a;
+    --border: #344239;
+    --border-strong: #53645a;
+    --border-muted: #2a362e;
+    --accent: #ff9673;
+    --accent-action: #a9442d;
+    --accent-action-hover: #bc563b;
+    --accent-soft: #402a24;
+    --focus-ring: #ff967388;
+    --danger: #ff887b;
+    --danger-surface: #382421;
+    --danger-action: #a9443d;
+    --favorite: #8f9b91;
+    --success: #98c67b;
+    --success-glow: #98c67b26;
+    --text-on-action: #fff;
+    --nav-active: #a9442d;
+    --control-active: #edf4ee;
+    --control-check: #101713;
+    --nav-background: #1b251fee;
+    --nav-hover: #2a382f;
+    --secondary: #303d34;
+    --secondary-hover: #3b4a3f;
+    --archive-row: #1d2720;
+    --clear-gradient: linear-gradient(135deg, #d95d39, #a9442d);
+    --clear-shadow: 0 12px 24px rgba(0, 0, 0, 0.28);
+    --surface-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+    --nav-shadow: 0 14px 30px rgba(0, 0, 0, 0.34);
+    --active-shadow: 0 7px 16px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme='light'] {
+    color-scheme: light;
+    --page: #fff;
+    --surface: #fff;
+    --surface-raised: #f4f6ef;
+    --text: #17211b;
+    --text-muted: #718078;
+    --text-subtle: #99a69d;
+    --border: #dfe6dd;
+    --border-strong: #cbd6cc;
+    --border-muted: #e8ece6;
+    --accent: #d95d39;
+    --accent-action: #d95d39;
+    --accent-action-hover: #aa4026;
+    --accent-soft: #f6d8ce;
+    --focus-ring: #d95d3966;
+    --danger: #b34a3f;
+    --danger-surface: #fff8f5;
+    --danger-action: #b84b35;
+    --danger-surface: #fff8f5;
+    --favorite: #c9c4b8;
+    --success: #78a85d;
+    --success-glow: #78a85d22;
+    --text-on-action: #fff;
+    --nav-active: #17211b;
+    --control-active: #17211b;
+    --control-check: #fff;
+    --nav-background: #f4f6efed;
+    --nav-hover: #dce4da;
+    --secondary: #edf2ea;
+    --secondary-hover: #e8f0df;
+    --archive-row: #fbfcf9;
+    --clear-gradient: linear-gradient(135deg, #ef3a72, #8d4fe0);
+    --clear-shadow: 0 12px 24px rgba(128, 78, 197, 0.25);
+    --surface-shadow: 0 8px 20px rgba(23, 33, 27, 0.05);
+    --nav-shadow: 0 14px 30px #17211b1c;
+    --active-shadow: 0 7px 16px #17211b2e;
+}
+
+html,
+body {
+    min-height: 100%;
+    background: var(--page);
+}
+
+body {
+    margin: 0;
+    color: var(--text);
+}

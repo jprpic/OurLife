@@ -33,8 +33,8 @@ h2 {
     height: 30px;
     place-items: center;
     border-radius: 50%;
-    color: var(--muted);
-    background: #e2e9e1;
+    color: var(--text-muted);
+    background: var(--surface-raised);
     font: 700 .8rem Arial, sans-serif;
 }
 
@@ -45,9 +45,9 @@ h2 {
     padding: 0;
     list-style: none;
     overflow: hidden;
-    border: 1px solid #dfe6dd;
+    border: 1px solid var(--border);
     border-radius: 13px;
-    background: #dfe6dd;
+    background: var(--border);
 }
 
 .archive-list li {
@@ -55,13 +55,13 @@ h2 {
     justify-content: space-between;
     gap: 16px;
     padding: 15px 16px;
-    background: #fbfcf9;
-    color: #64736a;
+    background: var(--archive-row);
+    color: var(--text-muted);
 }
 
 time {
     flex: 0 0 auto;
-    color: #99a69d;
+    color: var(--text-subtle);
     font: .75rem Arial, sans-serif;
 }
 
@@ -69,22 +69,22 @@ time {
     display: block;
     margin: 14px auto 0;
     padding: 10px 17px;
-    border: 1px solid #c7d3c7;
+    border: 1px solid var(--border-strong);
     border-radius: 999px;
-    color: var(--ink);
+    color: var(--text);
     background: transparent;
     font: 700 .8rem Arial, sans-serif;
     cursor: pointer;
 }
 
 .load-more:hover {
-    background: #e5ece3;
+    background: var(--nav-hover);
 }
 
 .archive-empty {
     margin: 0;
     padding: 18px;
-    color: var(--muted);
-    border-bottom: 1px solid #dfe6dd;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
     font-size: .95rem;
 }

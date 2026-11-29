@@ -12,10 +12,10 @@
     grid-template-columns: minmax(0, 1fr) 170px auto;
     gap: 10px;
     padding: 10px;
-    border: 1px solid #d9e1d7;
+    border: 1px solid var(--border);
     border-radius: 18px;
-    background: rgba(255, 255, 255, 0.8);
-    box-shadow: 0 8px 18px rgba(23, 33, 27, 0.05);
+    background: var(--surface-raised);
+    box-shadow: var(--surface-shadow);
 }
 
 .add-bar input,
@@ -23,11 +23,44 @@
 .quick-add-row input {
     min-height: 46px;
     padding: 0 14px;
-    border: 1px solid #d7dfd5;
+    border: 1px solid var(--border-strong);
     border-radius: 12px;
-    background: #fff;
-    color: var(--ink);
+    background: var(--surface);
+    color: var(--text);
     font: 1rem/1.4 Arial, sans-serif;
+}
+
+.add-bar select {
+    min-width: 0;
+    padding-right: 38px;
+    appearance: none;
+    border-color: var(--border);
+    background-color: var(--surface);
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+        linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+    background-position:
+        calc(100% - 18px) 20px,
+        calc(100% - 13px) 20px;
+    background-repeat: no-repeat;
+    background-size: 5px 5px;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.add-bar select:hover {
+    border-color: var(--accent);
+    background-color: var(--surface-raised);
+}
+
+.add-bar select:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+.add-bar select option {
+    background: var(--surface);
+    color: var(--text);
 }
 
 .primary-button,
@@ -49,8 +82,8 @@
 .primary-button {
     padding: 0 18px;
     border-radius: 12px;
-    background: var(--ink);
-    color: #fff;
+    background: var(--accent-action);
+    color: var(--text-on-action);
     font-weight: 700;
 }
 
@@ -60,9 +93,9 @@
 }
 
 .drawer {
-    border: 1px solid #d8e1d6;
+    border: 1px solid var(--border);
     border-radius: 18px;
-    background: rgba(255, 255, 255, 0.75);
+    background: var(--surface-raised);
     overflow: hidden;
 }
 
@@ -84,11 +117,11 @@
     gap: 2px;
     font-size: 1.15rem;
     font-weight: 700;
-    color: var(--ink);
+    color: var(--text);
 }
 
 .drawer-label small {
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 0.7rem;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -100,8 +133,8 @@
     height: 32px;
     place-items: center;
     border-radius: 50%;
-    background: #fbe4dc;
-    color: var(--accent-dark);
+    background: var(--accent-soft);
+    color: var(--accent);
     font-size: 0.8rem;
     font-weight: 700;
 }
@@ -113,8 +146,8 @@
 .mini-button {
     padding: 8px 12px;
     border-radius: 10px;
-    background: #edf2ea;
-    color: var(--ink);
+    background: var(--secondary);
+    color: var(--text);
     font-weight: 700;
 }
 
@@ -128,8 +161,8 @@
 .secondary-button {
     padding: 0 16px;
     border-radius: 12px;
-    background: #e8f0df;
-    color: var(--ink);
+    background: var(--secondary-hover);
+    color: var(--text);
     font-weight: 700;
 }
 
@@ -147,9 +180,9 @@
     gap: 12px;
     min-height: 52px;
     padding: 10px 12px;
-    border: 1px solid #e1e8df;
+    border: 1px solid var(--border);
     border-radius: 12px;
-    background: #fff;
+    background: var(--surface);
 }
 
 .checkbox-wrap {
@@ -169,7 +202,7 @@
 }
 
 .is-checked .item-title {
-    color: #6e7d76;
+    color: var(--text-muted);
     text-decoration: line-through;
 }
 
@@ -179,10 +212,10 @@
     justify-self: end;
     padding: 12px 18px;
     border-radius: 999px;
-    background: linear-gradient(135deg, #ef3a72, #8d4fe0);
-    color: #fff;
+    background: var(--clear-gradient);
+    color: var(--text-on-action);
     font-weight: 700;
-    box-shadow: 0 12px 24px rgba(128, 78, 197, 0.25);
+    box-shadow: var(--clear-shadow);
 }
 
 .clear-button:disabled {
