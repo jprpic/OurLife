@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { AuthService } from './auth.service';
 import { HouseholdContextService } from './household-context.service';
+import { buildAppUrl } from '../utils/app-url.utils';
 
 export const HOUSEHOLD_CREATION_CONTINUATION_KEY = 'ourlife-household-creation-continuation';
 
@@ -124,7 +125,9 @@ export class HouseholdCreationService {
             return { kind: 'failed', phase: 'activation', recoverable: true };
         }
 
-        const invitationUrl = `${window.location.origin}/join?token=${encodeURIComponent(continuation.invitationToken)}`;
+        const invitationUrl = buildAppUrl(
+            `/join?token=${encodeURIComponent(continuation.invitationToken)}`,
+        );
         return {
             kind: 'created',
             householdId: record['household_id'],

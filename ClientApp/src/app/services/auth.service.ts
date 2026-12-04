@@ -3,11 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { User } from '@supabase/supabase-js';
 
 import { environment } from '../../environments/environment';
-
-export function buildOAuthRedirectUrl(returnTarget: string, baseUrl: string): string {
-    const relativeTarget = returnTarget.replace(/^\/+/, '');
-    return new URL(`./${relativeTarget}`, baseUrl).toString();
-}
+import { buildAppUrl } from '../utils/app-url.utils';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -36,7 +32,7 @@ export class AuthService {
         const { error } = await this.client.auth.signInWithOAuth({
             provider: 'google',
             options: {
-                redirectTo: buildOAuthRedirectUrl(returnTarget, document.baseURI),
+                redirectTo: buildAppUrl(returnTarget),
             },
         });
 

@@ -16,6 +16,8 @@ describe('HouseholdManagementService', () => {
   let contextError: ReturnType<typeof signal<string | null>>;
 
   beforeEach(() => {
+    const base = document.querySelector('base') ?? document.head.appendChild(document.createElement('base'));
+    base.href = 'https://jprpic.github.io/OurLife/';
     sessionStorage.clear();
     rpc = vi.fn(async () => ({ data: [], error: null }));
     refreshMemberships = vi.fn(async () => undefined);
@@ -106,7 +108,7 @@ describe('HouseholdManagementService', () => {
 
     expect(result.kind).toBe('rotated');
     if (result.kind === 'rotated') {
-      expect(result.invitationUrl).toMatch(/\/join\?token=/);
+      expect(result.invitationUrl).toMatch(/^https:\/\/jprpic\.github\.io\/OurLife\/join\?token=/);
     }
     expect(rpc).toHaveBeenCalledWith(
       'rotate_household_invitation',

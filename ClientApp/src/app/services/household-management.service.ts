@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { AuthService } from './auth.service';
 import { HouseholdContextService } from './household-context.service';
+import { buildAppUrl } from '../utils/app-url.utils';
 
 export const HOUSEHOLD_ROTATION_CONTINUATION_KEY = 'ourlife-household-rotation-continuation';
 
@@ -148,7 +149,7 @@ export class HouseholdManagementService {
     this.clearRotationContinuation(householdId);
     return {
       kind: 'rotated',
-      invitationUrl: `${window.location.origin}/join?token=${encodeURIComponent(continuation.token)}`,
+      invitationUrl: buildAppUrl(`/join?token=${encodeURIComponent(continuation.token)}`),
     };
   }
 

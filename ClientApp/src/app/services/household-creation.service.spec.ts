@@ -26,6 +26,8 @@ describe('HouseholdCreationService', () => {
     let registerAndActivateMembership: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
+        const base = document.querySelector('base') ?? document.head.appendChild(document.createElement('base'));
+        base.href = 'https://jprpic.github.io/OurLife/';
         sessionStorage.clear();
         initialized = signal(false);
         user = signal<User | null>(null);
@@ -120,7 +122,9 @@ describe('HouseholdCreationService', () => {
             kind: 'created',
             householdId: 'household-1',
             name: 'Family',
-            invitationUrl: expect.stringContaining('/join?token='),
         });
+        if (result.kind === 'created') {
+            expect(result.invitationUrl).toMatch(/^https:\/\/jprpic\.github\.io\/OurLife\/join\?token=/);
+        }
     });
 });
