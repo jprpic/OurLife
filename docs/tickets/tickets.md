@@ -48,14 +48,16 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Add Personal and Household Context Switching.
 
-- [ ] Starting Household creation does not trigger a startup prompt or change Personal data.
-- [ ] The sheet asks for the Household name and fixed number of named slots before setup completes.
-- [ ] Every slot requires a named display name; the creator is prompted to claim one slot for the current account.
-- [ ] After setup, the creator belongs to the Household and the active context opens in the new Household.
-- [ ] Google sign-in is used when needed and the create action resumes correctly after OAuth completion.
-- [ ] Setup provides an opaque, high-entropy shareable invitation; the original link is usable after setup.
-- [ ] Authentication or setup failures remain recoverable and visibly report an error.
-- [ ] Tests cover setup validation, creator slot claim, OAuth continuation, and successful Household activation.
+**Implementation design:** [Create a Household](./create-a-household-implementation-design.md)
+
+- [x] Starting Household creation does not trigger a startup prompt or change Personal data.
+- [x] The sheet asks for the Household name and fixed number of named slots before setup completes.
+- [x] Every slot requires a named display name; the creator is prompted to claim one slot for the current account.
+- [x] After setup, the creator belongs to the Household and the active context opens in the new Household.
+- [x] Google sign-in is used when needed and the create action resumes correctly after OAuth completion.
+- [x] Setup provides an opaque, high-entropy shareable invitation; the original link is usable after setup.
+- [x] Authentication or setup failures remain recoverable and visibly report an error.
+- [x] Tests cover setup validation, creator slot claim, OAuth continuation, and successful Household activation.
 
 ## Join a Household from an Invitation
 
