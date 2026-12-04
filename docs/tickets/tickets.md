@@ -1,0 +1,140 @@
+# Tickets: Household Sharing
+
+Add a Household context for sharing Todo, Todo step, and Shopping item data while keeping Personal data local and private. These tickets implement the behavior in `docs/features/household.md`.
+
+Work the frontier: any ticket whose blockers are all done. For this linear sequence, work top to bottom.
+
+## Establish the Household Data Foundation
+
+**Why:** Household Todo, Todo step, and Shopping item sharing cannot be safe or usable until the cloud data model and authorization rules exist.
+
+**What to build:** A Household data foundation that creates fixed member slots, supports opaque invitations, preserves separate Personal storage, and rejects unauthorized household access.
+
+**Blocked by:** None - can start immediately.
+
+**Implementation design:** [Establish the Household Data Foundation](./establish-the-household-data-foundation-implementation-design.md)
+
+- [ ] The database defines households, fixed named member slots, household membership, shared Todo, Todo step, and Shopping item records, and invitation tokens.
+- [ ] Database constraints enforce unique member slots, one-slot-per-account membership, valid foreign keys, active invitation-token behavior, and Todo step ownership.
+- [ ] Deleting a household Todo removes its household Todo steps.
+- [ ] Row-level security allows reads and mutations only to current claimed members of the target household.
+- [ ] Unauthenticated users and unrelated accounts receive no household row access.
+- [ ] Integration tests cover constraints, delete cascading, and household isolation.
+
+## Add Personal and Household Context Switching
+
+**Why:** Users need an obvious active context before any Household data or setup can be introduced.
+
+**What to build:** The compact context control beside the app title and a bottom sheet that lets a user stay in Personal or switch among valid Household memberships, with no startup gate or extra bottom-navigation destination.
+
+**Blocked by:** Establish the Household Data Foundation.
+
+- [ ] A new or signed-out user opens directly to Personal To-Do behavior without a setup prompt.
+- [ ] Personal remains the active and clearly identified context for local IndexedDB Todo, Todo step, and Shopping item actions.
+- [ ] The header shows a compact current-context control beside the `OurLife` title.
+- [ ] The control opens a mobile-safe bottom sheet containing Personal and available Household choices.
+- [ ] Switching contexts changes only the active data scope and does not copy or merge records.
+- [ ] A persisted Household selection is restored after reload only while its membership remains valid; otherwise Personal is used.
+- [ ] The app shell keeps only the To-Do, To-Buy, and Account bottom-navigation destinations.
+- [ ] Tests cover Personal default, active context labels, switching, persisted selection, and sheet accessibility.
+
+## Create a Household
+
+**Why:** A creator needs a complete, sign-in-protected setup path that establishes a named Household and its fixed member slots.
+
+**What to build:** Household creation in the bottom sheet, with Google sign-in only at creation time, a Household name, a fixed number of named slots, creator slot claiming, OAuth continuation, and an opaque shareable invitation.
+
+**Blocked by:** Add Personal and Household Context Switching.
+
+- [ ] Starting Household creation does not trigger a startup prompt or change Personal data.
+- [ ] The sheet asks for the Household name and fixed number of named slots before setup completes.
+- [ ] Every slot requires a named display name; the creator is prompted to claim one slot for the current account.
+- [ ] After setup, the creator belongs to the Household and the active context opens in the new Household.
+- [ ] Google sign-in is used when needed and the create action resumes correctly after OAuth completion.
+- [ ] Setup provides an opaque, high-entropy shareable invitation; the original link is usable after setup.
+- [ ] Authentication or setup failures remain recoverable and visibly report an error.
+- [ ] Tests cover setup validation, creator slot claim, OAuth continuation, and successful Household activation.
+
+## Join a Household from an Invitation
+
+**Why:** A recipient needs a direct, safe way to join one Household and claim exactly one fixed slot.
+
+**What to build:** Invitation-link resolution that opens a join view, requires Google sign-in before slot selection, shows only unclaimed named slots, and atomically claims one available slot.
+
+**Blocked by:** Create a Household.
+
+- [ ] Opening an invitation shows the join flow for that Household rather than a general application screen.
+- [ ] Signed-out recipients complete Google sign-in before any slot choice is shown.
+- [ ] OAuth completion resumes the preserved join action and opens the claimed Household on success.
+- [ ] The join view shows only unclaimed named slots.
+- [ ] Claiming a slot is atomic and prevents another account or repeated action from claiming it twice.
+- [ ] A stale, revoked, already-claimed, or full-invitations link reports the failure clearly.
+- [ ] An account cannot claim more than one slot in the same Household.
+- [ ] Tests cover sign-in continuation, unclaimed-only choices, duplicate prevention, stale links, and full invitations.
+
+## Manage Household Membership and Invitations
+
+**Why:** Members need to keep Household identity and access current without changing fixed slot structure or personal accounts.
+
+**What to build:** Household rename and leave actions, claimed and unclaimed slot status, invite rotation, and equal-member management behavior from the context sheet.
+
+**Blocked by:** Join a Household from an Invitation.
+
+- [ ] Every claimed member can rename the Household and sees a clear success or needs-connection error.
+- [ ] Slot display names remain locked after creation; the sheet shows claimed and unclaimed status.
+- [ ] Any member can rotate the invitation.
+- [ ] A rotated link invalidates the previous link immediately.
+- [ ] Leaving a Household clears the member account from that slot and makes the slot available through the active invitation.
+- [ ] Household records remain for the other members after someone leaves.
+- [ ] A former member loses database read and write access immediately.
+- [ ] A member can belong to multiple Households and switch among them.
+- [ ] Tests cover rename, leave, slot status, invitation rotation, and former-member access removal.
+
+## Share Todo and Todo Steps in a Household
+
+**Why:** Household members need all existing Todo behavior in a shared context, including independent Todo steps.
+
+**What to build:** Todo and Todo step parity for Household mode, with live Household writes, existing completion and Favorite behavior, and deletion cascading.
+
+**Blocked by:** Manage Household Membership and Invitations.
+
+- [ ] In Household mode, members can add, edit, describe, Favorite, complete, reopen, archive, and delete Todo items.
+- [ ] Personal and Household Todo records remain isolated when switching contexts.
+- [ ] Household members can add, edit, reorder, complete, reopen, and remove Todo steps independently of parent completion.
+- [ ] Completing or reopening a parent Todo does not alter Todo step completion states.
+- [ ] Adding a step places it at the end, while completed steps keep their position.
+- [ ] Deleting a Household Todo removes its separate Todo steps.
+- [ ] Household writes fail visibly offline and do not appear to save successfully.
+- [ ] Tests cover visible Todo behavior, context isolation, Todo step independence, and delete cascading.
+
+## Share the Shopping List in a Household
+
+**Why:** Household members need the existing Shopping category workflow as a shared list.
+
+**What to build:** Shared Household Shopping items with existing category entry, stable category assignment, reorder, check, and clear-checked behavior.
+
+**Blocked by:** Manage Household Membership and Invitations.
+
+- [ ] In Household mode, members can add a Shopping item with a selected Shopping category through the existing global entry pattern.
+- [ ] A saved Shopping item keeps its assigned category and the category drawer remains a view rather than a creation surface.
+- [ ] Household members can reorder items within a category, check items, and clear checked items.
+- [ ] Personal and Household Shopping items remain isolated when switching contexts.
+- [ ] Household writes fail visibly offline and do not appear to save successfully.
+- [ ] Tests cover category assignment, reorder, check, clear checked, and context isolation.
+
+## Harden Household Continuity and Offline Behavior
+
+**Why:** The final experience must distinguish live Household data from cached reads and keep Personal available while connectivity is unavailable.
+
+**What to build:** Cross-scope recovery for cached reads, live-data precedence, offline Household write errors, OAuth recovery, and clear loading and error states.
+
+**Blocked by:** Share Todo and Todo Steps in a Household; Share the Shopping List in a Household.
+
+- [ ] Personal IndexedDB Todo, Todo step, and Shopping item actions remain available offline.
+- [ ] Household reads may use recent cached data only as continuity while clearly remaining secondary to live data.
+- [ ] Cached Household reads are read-only during an outage and are never presented as successful Household mutations.
+- [ ] Household writes show a needs-connection error and make no optimistic success claim.
+- [ ] Loading, success, and error states are named, visible, keyboard usable, and accessible in the sheet and content screens.
+- [ ] Google OAuth failure leaves the user signed in with a recoverable create or join error.
+- [ ] The sheet and app shell fit small screens with safe-area spacing and remain usable with keyboard and assistive technology.
+- [ ] Tests cover Personal offline actions, cached-read precedence, Household write failures, OAuth recovery, and app-shell accessibility.
