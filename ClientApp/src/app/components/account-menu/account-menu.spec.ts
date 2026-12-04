@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@supabase/supabase-js';
 
 import { AuthService } from '../../services/auth.service';
-import { AccountPageComponent } from './account-page';
+import { AccountMenuComponent } from './account-menu';
 
-describe('AccountPageComponent', () => {
+describe('AccountMenuComponent', () => {
     const testUser: User = {
         id: 'user-id',
         app_metadata: {},
@@ -32,16 +32,26 @@ describe('AccountPageComponent', () => {
         };
 
         await TestBed.configureTestingModule({
-            imports: [AccountPageComponent],
+            imports: [AccountMenuComponent],
             providers: [{ provide: AuthService, useValue: authService }],
         }).compileComponents();
     });
 
-    it('starts Google sign-in from the account page', async () => {
-        const fixture = TestBed.createComponent(AccountPageComponent);
+    it('explains that Google sign-in is only for shared households', () => {
+        const fixture = TestBed.createComponent(AccountMenuComponent);
+        fixture.detectChanges();
+        (fixture.nativeElement as HTMLElement).querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
 
-        (fixture.nativeElement as HTMLElement).querySelector('button')?.click();
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Personal lists work without an account');
+    });
+
+    it('starts Google sign-in from the account menu', async () => {
+        const fixture = TestBed.createComponent(AccountMenuComponent);
+        fixture.detectChanges();
+        (fixture.nativeElement as HTMLElement).querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+        (fixture.nativeElement as HTMLElement).querySelector('.account-action')?.dispatchEvent(new MouseEvent('click'));
         await fixture.whenStable();
 
         expect(authService.signInWithGoogle).toHaveBeenCalledOnce();
@@ -49,11 +59,13 @@ describe('AccountPageComponent', () => {
 
     it('shows the signed-in user and supports signing out', async () => {
         authService.user.set(testUser);
-        const fixture = TestBed.createComponent(AccountPageComponent);
+        const fixture = TestBed.createComponent(AccountMenuComponent);
+        fixture.detectChanges();
+        (fixture.nativeElement as HTMLElement).querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
 
         expect((fixture.nativeElement as HTMLElement).textContent).toContain('test@example.com');
-        (fixture.nativeElement as HTMLElement).querySelector('button')?.click();
+        (fixture.nativeElement as HTMLElement).querySelector('.account-action')?.dispatchEvent(new MouseEvent('click'));
         await fixture.whenStable();
 
         expect(authService.signOut).toHaveBeenCalledOnce();

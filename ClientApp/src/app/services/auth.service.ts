@@ -27,7 +27,7 @@ export class AuthService {
         this.destroyRef.onDestroy(() => subscription.unsubscribe());
     }
 
-    async signInWithGoogle(returnTarget = '/account'): Promise<void> {
+    async signInWithGoogle(returnTarget = '/todo'): Promise<void> {
         const { error } = await this.client.auth.signInWithOAuth({
             provider: 'google',
             options: {

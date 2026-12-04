@@ -1,0 +1,122 @@
+:host {
+    position: relative;
+    display: block;
+}
+
+.profile-menu {
+    position: relative;
+}
+
+.profile-trigger {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--surface-raised);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color .18s ease, border-color .18s ease, background .18s ease;
+}
+
+.profile-trigger:hover,
+.profile-trigger[aria-expanded="true"] {
+    border-color: var(--accent);
+    background: var(--nav-hover);
+    color: var(--text);
+}
+
+.profile-trigger svg {
+    width: 22px;
+    height: 22px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+}
+
+.account-panel {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 10px);
+    right: 0;
+    box-sizing: border-box;
+    width: min(300px, calc(100vw - 40px));
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 18px;
+    background: var(--surface);
+    box-shadow: var(--surface-shadow);
+    font-family: Arial, sans-serif;
+}
+
+.account-copy,
+.account-status,
+.account-label,
+.account-email,
+.account-error {
+    margin: 0;
+}
+
+.account-copy,
+.account-status,
+.account-email {
+    color: var(--text-muted);
+    font-size: .88rem;
+    line-height: 1.5;
+}
+
+.account-label {
+    margin-bottom: 4px;
+    color: var(--text-subtle);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.account-email {
+    overflow-wrap: anywhere;
+    color: var(--text);
+}
+
+.account-action {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 14px;
+    border: 0;
+    border-radius: 12px;
+    padding: 0 14px;
+    background: var(--accent-action);
+    color: var(--text-on-action);
+    font: 700 .9rem Arial, sans-serif;
+    cursor: pointer;
+}
+
+.account-action:hover:not(:disabled) {
+    background: var(--accent-action-hover);
+}
+
+.account-action:disabled {
+    cursor: wait;
+    opacity: .65;
+}
+
+.account-error {
+    margin-top: 12px;
+    color: var(--danger);
+    font-size: .85rem;
+    line-height: 1.45;
+}
+
+button:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .profile-trigger {
+        transition: none;
+    }
+}

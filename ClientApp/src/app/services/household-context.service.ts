@@ -76,6 +76,14 @@ export class HouseholdContextService {
             .eq('user_id', user.id);
 
         if (requestRevision !== this.revision) return;
+        if (!this.auth.initialized() || this.auth.user()?.id !== user.id) {
+            this.activeContext.set({ kind: 'personal' });
+            this.memberships.set([]);
+            this.loading.set(false);
+            this.error.set(null);
+            this.selectionStatus.set('verified');
+            return;
+        }
 
         if (error) {
             const saved = this.readSavedHouseholdSelection();

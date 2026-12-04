@@ -45,7 +45,8 @@ describe('ContextSwitcherComponent', () => {
         fixture.detectChanges();
 
         const dialog = element.querySelector('[role="dialog"]');
-        expect(dialog?.getAttribute('aria-label')).toBe('Choose active context');
+        expect(dialog?.getAttribute('aria-labelledby')).toBe('context-sheet-title');
+        expect(element.querySelector('#context-sheet-title')?.textContent).toContain('Choose a context');
         expect(element.textContent).toContain('Personal');
     });
 

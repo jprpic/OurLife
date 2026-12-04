@@ -68,6 +68,7 @@ describe('HouseholdContextService', () => {
         initialized.set(true);
         TestBed.tick();
         expect(service.activeContext()).toEqual({ kind: 'personal' });
+        expect(authService.client.from).not.toHaveBeenCalled();
     });
 
     it('restores a valid persisted Household and clears a stale membership', async () => {
@@ -216,8 +217,11 @@ describe('HouseholdContextService', () => {
         expect(service.memberships()).toEqual([]);
     });
 
-    it('falls back to Personal on sign-out and ignores stale membership responses', async () => {
-        let resolveOld: ((value: unknown) => void) | undefined;
+    it('does not expose a stale membership error after sign-out', async () => {
+        let resolveOld: ((value: {
+            data: unknown;
+            error: { message: string } | null;
+        }) => void) | undefined;
         eq.mockImplementationOnce(() => new Promise((resolve) => {
             resolveOld = resolve;
         }));
@@ -228,11 +232,11 @@ describe('HouseholdContextService', () => {
         const oldRequest = service.refreshMemberships();
 
         user.set(null);
-        TestBed.tick();
-        resolveOld?.({ data: [], error: null });
+        resolveOld?.({ data: null, error: { message: 'fetch failed' } });
         await oldRequest;
 
         expect(service.activeContext()).toEqual({ kind: 'personal' });
         expect(service.memberships()).toEqual([]);
+        expect(service.error()).toBeNull();
     });
 });

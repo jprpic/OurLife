@@ -25,6 +25,12 @@
     gap: 12px;
 }
 
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
 h1 {
     margin: 0;
     font-size: clamp(2.5rem, 10vw, 4.5rem);
@@ -35,7 +41,6 @@ h1 {
 .status-dot {
     width: 12px;
     height: 12px;
-    margin-top: 8px;
     border-radius: 50%;
     background: var(--success);
     box-shadow: 0 0 0 5px var(--success-glow);
@@ -51,7 +56,7 @@ h1 {
     bottom: calc(14px + env(safe-area-inset-bottom));
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 8px;
     width: min(92vw, 480px);
     padding: 8px;
@@ -88,4 +93,27 @@ h1 {
 
 .bottom-nav a:not(.active):hover {
     background: var(--nav-hover);
+}
+
+@media (max-width: 380px) {
+    .app-shell {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .app-header {
+        gap: 8px;
+    }
+
+    .title-context {
+        gap: 8px;
+    }
+
+    .header-actions {
+        gap: 10px;
+    }
+
+    h1 {
+        font-size: clamp(2rem, 10vw, 2.4rem);
+    }
 }

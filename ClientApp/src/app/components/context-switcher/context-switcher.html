@@ -8,7 +8,7 @@
     (click)="openSheet()"
 >
     <span>{{ activeLabel() }}</span>
-    <span aria-hidden="true" class="context-chevron">⌄</span>
+    <span aria-hidden="true" class="context-chevron"></span>
 </button>
 
 @if (open()) {
@@ -16,12 +16,19 @@
         <section
             role="dialog"
             aria-modal="true"
-            aria-label="Choose active context"
+            aria-labelledby="context-sheet-title"
+            aria-describedby="context-sheet-description"
             class="context-sheet"
             (click)="$event.stopPropagation()"
         >
             <div class="sheet-header">
-                <h2>Choose context</h2>
+                <div>
+                    <p class="sheet-eyebrow">YOUR SPACE</p>
+                    <h2 id="context-sheet-title">Choose a context</h2>
+                    <p id="context-sheet-description" class="sheet-description">
+                        Your lists stay separate between Personal and Households.
+                    </p>
+                </div>
                 <button
                     data-context-sheet-close
                     type="button"
@@ -46,6 +53,10 @@
                 }
             } @else {
 
+            @if (context.loading()) {
+                <p class="membership-status" role="status">Checking Household access…</p>
+            }
+
             @if (context.error()) {
                 <div class="context-error" role="alert">
                     <span>{{ context.error() }}</span>
@@ -64,48 +75,72 @@
             }
 
             <div class="context-options">
-                <button type="button" (click)="selectPersonal()" [attr.aria-pressed]="context.activeContext().kind === 'personal'">
-                    <span>
+                <button
+                    type="button"
+                    class="context-option"
+                    (click)="selectPersonal()"
+                    [attr.aria-pressed]="context.activeContext().kind === 'personal'"
+                >
+                    <span class="option-icon" aria-hidden="true">P</span>
+                    <span class="option-copy">
                         <strong>Personal</strong>
                         <small>Private lists</small>
                     </span>
-                    @if (context.activeContext().kind === 'personal') {
-                        <span aria-hidden="true">✓</span>
-                    }
+                    <span class="selection-mark" aria-hidden="true">
+                        {{ context.activeContext().kind === 'personal' ? '✓' : '' }}
+                    </span>
                 </button>
 
-                @for (membership of context.memberships(); track membership.id) {
-                    <div class="household-option">
-                        <button
-                            type="button"
-                            [attr.aria-pressed]="isActiveHousehold(membership.id)"
-                            (click)="selectHousehold(membership)"
-                        >
-                            <span>
-                                <strong>{{ membership.name }}</strong>
-                                <small>Household</small>
-                            </span>
-                            @if (isActiveHousehold(membership.id)) {
-                                <span aria-hidden="true">✓</span>
-                            }
-                        </button>
-                        <button
-                            type="button"
-                            class="manage-household-button"
-                            [attr.aria-label]="'Manage ' + membership.name"
-                            (click)="managing.set(membership.id)"
-                        >
-                            Manage
-                        </button>
+                <section class="household-group" aria-labelledby="household-group-title">
+                    <div class="group-heading">
+                        <h3 id="household-group-title">Households</h3>
+                        @if (context.memberships().length) {
+                            <span>{{ context.memberships().length }}</span>
+                        }
                     </div>
-                }
+
+                    @for (membership of context.memberships(); track membership.id) {
+                        <div class="household-option">
+                            <button
+                                type="button"
+                                class="context-option"
+                                [attr.aria-pressed]="isActiveHousehold(membership.id)"
+                                (click)="selectHousehold(membership)"
+                            >
+                                <span class="option-icon household-icon" aria-hidden="true">
+                                    {{ membership.name.slice(0, 1).toUpperCase() }}
+                                </span>
+                                <span class="option-copy">
+                                    <strong>{{ membership.name }}</strong>
+                                    <small>Shared household</small>
+                                </span>
+                                <span class="selection-mark" aria-hidden="true">
+                                    {{ isActiveHousehold(membership.id) ? '✓' : '' }}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                class="manage-household-button"
+                                [attr.aria-label]="'Manage ' + membership.name"
+                                (click)="managing.set(membership.id)"
+                            >Manage</button>
+                        </div>
+                    } @empty {
+                        @if (!context.loading()) {
+                            <p class="empty-households">
+                                No households yet. Create one to start sharing lists.
+                            </p>
+                        }
+                    }
+                </section>
 
                 <button type="button" class="create-household-button" (click)="creating.set(true)">
-                    <span>
+                    <span class="option-icon create-icon" aria-hidden="true">+</span>
+                    <span class="option-copy">
                         <strong>Create Household</strong>
-                        <small>Start a named Household</small>
+                        <small>Set up a shared space</small>
                     </span>
-                    <span aria-hidden="true">+</span>
+                    <span class="create-arrow" aria-hidden="true">→</span>
                 </button>
             </div>
             }

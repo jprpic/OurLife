@@ -5,13 +5,6 @@ import { ToBuyPageComponent } from './components/to-buy-page/to-buy-page';
 
 export const routes: Routes = [
   {
-    path: 'account',
-    loadComponent: () =>
-      import('./components/account-page/account-page').then(
-        (module) => module.AccountPageComponent,
-      ),
-  },
-  {
     path: 'join',
     loadComponent: () =>
       import('./components/join-household/join-household').then(

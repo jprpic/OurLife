@@ -4,7 +4,10 @@
             <h1>OurLife</h1>
             <app-context-switcher></app-context-switcher>
         </div>
-        <span class="status-dot" aria-label="Offline-first app"></span>
+        <div class="header-actions">
+            <span class="status-dot" role="img" aria-label="Offline-first app"></span>
+            <app-account-menu></app-account-menu>
+        </div>
     </header>
 
     <main class="page-content">
@@ -19,10 +22,6 @@
         <a routerLink="/to-buy" replaceUrl routerLinkActive="active">
             <span aria-hidden="true">+</span>
             <span>To-Buy</span>
-        </a>
-        <a routerLink="/account" replaceUrl routerLinkActive="active">
-            <span aria-hidden="true">@</span>
-            <span>Account</span>
         </a>
     </nav>
 </div>
