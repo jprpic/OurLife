@@ -25,23 +25,23 @@
             </button>
 
             @if (isDrawerOpen(category.id)) {
-            <ul class="item-list">
+            <ul class="item-list reorderable-list" appPointerReorder
+                (reorderDrop)="handlePointerReorder($event, category.id)">
                 @for (item of itemsForCategory(category.id); track item.id) {
-                <li class="shopping-item" [attr.data-item-id]="item.id" [attr.data-category-id]="category.id"
-                    [class.is-checked]="item.checked" [class.pointer-dragging]="pointerDraggedItemId() === item.id">
+                <li class="shopping-item reorderable-row" [attr.data-item-id]="item.id"
+                    [attr.data-category-id]="category.id" [attr.data-reorder-id]="item.id"
+                    [class.is-checked]="item.checked"
+                    [class.keyboard-dragging]="keyboardPickedUpItemId() === item.id">
                     <div class="item-row">
                         <label class="item-check-label">
                             <input type="checkbox" [checked]="item.checked" (change)="toggleItem(item.id)"
                                 [attr.aria-label]="'Check ' + item.title" />
                             <span class="item-title">{{ item.title }}</span>
                         </label>
-                        <button class="item-reorder-handle" type="button"
+                        <button class="item-reorder-handle reorder-handle" type="button"
                             [attr.aria-label]="'Reorder ' + item.title"
                             [attr.aria-pressed]="keyboardPickedUpItemId() === item.id"
-                            [attr.title]="'Drag or press Space to reorder ' + item.title"
-                            (pointerdown)="startPointerReorder($event, item.id)"
-                            (pointerup)="finishPointerReorder($event, category.id)"
-                            (pointercancel)="endPointerReorder($event)"
+                            [attr.title]="'Hold to drag or press Space to reorder ' + item.title"
                             (keydown)="handleReorderKeydown($event, item.id, category.id)">⋮⋮</button>
                     </div>
                 </li>

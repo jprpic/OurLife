@@ -391,7 +391,7 @@ describe('TodoDetailPageComponent step checklist', () => {
         expect(fixture.nativeElement.textContent).toContain('Prepare ingredients moved to position 2 of 2');
     });
 
-    it('reorders steps from the dedicated handle with touch pointer events', async () => {
+    it('shows the insertion line and reorders before the target step', async () => {
         service.getTodoSteps.mockResolvedValue([firstStep, secondStep]);
         service.reorderTodoSteps.mockResolvedValue([
             { ...secondStep, position: 0 },
@@ -404,35 +404,112 @@ describe('TodoDetailPageComponent step checklist', () => {
 
         const secondHandle = fixture.nativeElement.querySelector('[aria-label="Reorder Chop vegetables"]') as HTMLButtonElement;
         const firstStepRow = fixture.nativeElement.querySelectorAll('.step-row')[0] as HTMLElement;
-        const previousElementFromPoint = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
-        Object.defineProperty(document, 'elementFromPoint', {
-            configurable: true,
-            value: () => firstStepRow,
-        });
+        setBounds(firstStepRow.parentElement as HTMLElement, { left: 0, top: 80, width: 400, height: 320 });
+        setBounds(firstStepRow, { left: 0, top: 100, width: 400, height: 54 });
 
-        const pointerDown = new Event('pointerdown', { bubbles: true, cancelable: true });
-        Object.defineProperties(pointerDown, {
-            button: { value: 0 },
-            pointerId: { value: 1 },
-            pointerType: { value: 'touch' },
-        });
-        secondHandle.dispatchEvent(pointerDown);
+        const touchStart = createTouchEvent('touchstart', 1, 30, 50);
+        secondHandle.dispatchEvent(touchStart);
+        expect(touchStart.defaultPrevented).toBe(false);
+        await new Promise((resolve) => setTimeout(resolve, 420));
+        fixture.detectChanges();
 
-        const pointerUp = new Event('pointerup', { bubbles: true, cancelable: true });
-        Object.defineProperties(pointerUp, {
-            clientX: { value: 10 },
-            clientY: { value: 10 },
-            pointerId: { value: 1 },
-        });
-        secondHandle.dispatchEvent(pointerUp);
+        expect(fixture.nativeElement.querySelector('[data-reorder-id="step-2"]')?.classList.contains('pointer-dragging'))
+            .toBe(true);
+        expect(document.querySelector('.reorder-preview')?.textContent).toContain('Chop vegetables');
+
+        const touchMove = createTouchEvent('touchmove', 1, 150, 110);
+        secondHandle.dispatchEvent(touchMove);
+        expect(touchMove.defaultPrevented).toBe(true);
+        fixture.detectChanges();
+        expect(firstStepRow.classList.contains('drop-before')).toBe(true);
+
+        secondHandle.dispatchEvent(createTouchEvent('touchend', 1, 150, 110));
         await fixture.whenStable();
         fixture.detectChanges();
 
-        if (previousElementFromPoint) {
-            Object.defineProperty(document, 'elementFromPoint', previousElementFromPoint);
-        } else {
-            Reflect.deleteProperty(document, 'elementFromPoint');
-        }
+        expect(service.reorderTodoSteps).toHaveBeenCalledWith(todo.id, [secondStep.id, firstStep.id]);
+        expect(fixture.nativeElement.querySelectorAll('.step-row')[0].textContent).toContain('Chop vegetables');
+    });
+
+    it('does not shift an earlier step after the target when dropping before it', async () => {
+        service.getTodoSteps.mockResolvedValue([firstStep, secondStep]);
+        service.reorderTodoSteps.mockResolvedValue([
+            { ...firstStep, position: 0 },
+            { ...secondStep, position: 1 },
+        ]);
+        fixture.destroy();
+        fixture = TestBed.createComponent(TodoDetailPageComponent);
+        fixture.detectChanges();
+        await vi.waitFor(() => expect(fixture.nativeElement.querySelectorAll('.step-row')).toHaveLength(2));
+
+        const firstHandle = fixture.nativeElement.querySelector('[aria-label="Reorder Prepare ingredients"]') as HTMLButtonElement;
+        const secondStepRow = fixture.nativeElement.querySelectorAll('.step-row')[1] as HTMLElement;
+        setBounds(secondStepRow.parentElement as HTMLElement, { left: 0, top: 80, width: 400, height: 320 });
+        setBounds(secondStepRow, { left: 0, top: 100, width: 400, height: 54 });
+
+        firstHandle.dispatchEvent(createPointerEvent('pointerdown', {
+            button: 0,
+            clientX: 30,
+            clientY: 50,
+            pointerId: 2,
+        }));
+        firstHandle.dispatchEvent(createPointerEvent('pointermove', {
+            clientX: 150,
+            clientY: 110,
+            pointerId: 2,
+        }));
+        fixture.detectChanges();
+        expect(secondStepRow.classList.contains('drop-before')).toBe(true);
+
+        firstHandle.dispatchEvent(createPointerEvent('pointerup', {
+            clientX: 150,
+            clientY: 110,
+            pointerId: 2,
+        }));
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(service.reorderTodoSteps).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.querySelectorAll('.step-row')[0].textContent).toContain('Prepare ingredients');
+    });
+
+    it('shows and drops after the target step', async () => {
+        service.getTodoSteps.mockResolvedValue([firstStep, secondStep]);
+        service.reorderTodoSteps.mockResolvedValue([
+            { ...secondStep, position: 0 },
+            { ...firstStep, position: 1 },
+        ]);
+        fixture.destroy();
+        fixture = TestBed.createComponent(TodoDetailPageComponent);
+        fixture.detectChanges();
+        await vi.waitFor(() => expect(fixture.nativeElement.querySelectorAll('.step-row')).toHaveLength(2));
+
+        const firstHandle = fixture.nativeElement.querySelector('[aria-label="Reorder Prepare ingredients"]') as HTMLButtonElement;
+        const secondStepRow = fixture.nativeElement.querySelectorAll('.step-row')[1] as HTMLElement;
+        setBounds(secondStepRow.parentElement as HTMLElement, { left: 0, top: 80, width: 400, height: 320 });
+        setBounds(secondStepRow, { left: 0, top: 100, width: 400, height: 54 });
+
+        firstHandle.dispatchEvent(createPointerEvent('pointerdown', {
+            button: 0,
+            clientX: 30,
+            clientY: 50,
+            pointerId: 3,
+        }));
+        firstHandle.dispatchEvent(createPointerEvent('pointermove', {
+            clientX: 150,
+            clientY: 145,
+            pointerId: 3,
+        }));
+        fixture.detectChanges();
+        expect(secondStepRow.classList.contains('drop-after')).toBe(true);
+
+        firstHandle.dispatchEvent(createPointerEvent('pointerup', {
+            clientX: 150,
+            clientY: 145,
+            pointerId: 3,
+        }));
+        await fixture.whenStable();
+        fixture.detectChanges();
 
         expect(service.reorderTodoSteps).toHaveBeenCalledWith(todo.id, [secondStep.id, firstStep.id]);
         expect(fixture.nativeElement.querySelectorAll('.step-row')[0].textContent).toContain('Chop vegetables');
@@ -505,3 +582,30 @@ describe('TodoDetailPageComponent step checklist', () => {
         expect(fixture.nativeElement.textContent).toContain('Reordering cancelled');
     });
 });
+
+function createPointerEvent(type: string, properties: Record<string, string | number>): Event {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    for (const [property, value] of Object.entries(properties)) {
+        Object.defineProperty(event, property, { value });
+    }
+    return event;
+}
+
+function createTouchEvent(type: string, identifier: number, clientX: number, clientY: number): Event {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    const touch = { identifier, clientX, clientY };
+    Object.defineProperty(event, 'changedTouches', { value: [touch] });
+    Object.defineProperty(event, 'touches', { value: type === 'touchend' ? [] : [touch] });
+    return event;
+}
+
+function setBounds(element: HTMLElement, bounds: { left: number; top: number; width: number; height: number }): void {
+    Object.defineProperty(element, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => ({
+            ...bounds,
+            right: bounds.left + bounds.width,
+            bottom: bounds.top + bounds.height,
+        }),
+    });
+}

@@ -220,11 +220,6 @@
     color: var(--text-muted);
     font: 700 1rem/1 Arial, sans-serif;
     cursor: grab;
-    touch-action: none;
-}
-
-.shopping-item.pointer-dragging .item-row {
-    opacity: .65;
 }
 
 .item-reorder-handle[aria-pressed='true'] {

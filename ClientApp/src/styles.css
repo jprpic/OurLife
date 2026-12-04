@@ -101,3 +101,122 @@ body {
     white-space: nowrap;
     border: 0;
 }
+
+.reorder-handle,
+.reorder-preview {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.reorderable-row.pointer-dragging {
+    position: relative;
+    isolation: isolate;
+}
+
+.reorderable-row.pointer-dragging::before {
+    position: absolute;
+    inset: 0;
+    border: 1px dashed var(--accent);
+    border-radius: 12px;
+    background: var(--accent-soft);
+    content: '';
+}
+
+.reorderable-row.pointer-dragging > * {
+    visibility: hidden;
+}
+
+.shopping-page .item-row {
+    transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.shopping-page .shopping-item.keyboard-dragging {
+    position: relative;
+    isolation: isolate;
+}
+
+.shopping-page .shopping-item.keyboard-dragging::before {
+    position: absolute;
+    inset: 0;
+    border: 1px dashed var(--accent);
+    border-radius: 12px;
+    background: var(--accent-soft);
+    content: '';
+}
+
+.shopping-page .shopping-item.keyboard-dragging .item-row {
+    position: relative;
+    z-index: 1;
+    transform: scale(1.025);
+    border-color: var(--accent);
+    box-shadow: var(--active-shadow);
+}
+
+.detail-shell .step-row.keyboard-dragging {
+    position: relative;
+    z-index: 1;
+    transform: scale(1.025);
+    border-color: var(--accent);
+    box-shadow: var(--active-shadow);
+}
+
+.reorderable-row.drop-before,
+.reorderable-row.drop-after {
+    position: relative;
+}
+
+.reorderable-row.drop-before::after,
+.reorderable-row.drop-after::after {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    left: 0;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--surface), 0 0 10px var(--accent);
+    content: '';
+    pointer-events: none;
+}
+
+.reorderable-row.drop-before::after {
+    top: -5px;
+}
+
+.reorderable-row.drop-after::after {
+    bottom: -5px;
+}
+
+.reorder-preview {
+    position: fixed;
+    z-index: 1000;
+    box-sizing: border-box;
+    list-style: none;
+    transform: translate(-50%, calc(-100% - 12px));
+    background: var(--surface);
+    box-shadow: var(--active-shadow);
+    pointer-events: none;
+}
+
+.reorder-preview.shopping-item {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.reorder-preview.shopping-item .item-row {
+    border-color: var(--accent);
+    box-shadow: var(--active-shadow);
+}
+
+.reorder-preview.step-row {
+    border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shopping-page .item-row {
+        transition: none;
+    }
+}

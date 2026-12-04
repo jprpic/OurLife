@@ -248,10 +248,6 @@
     background: var(--surface);
 }
 
-.step-row.pointer-dragging {
-    opacity: .65;
-}
-
 .step-toggle {
     display: grid;
     width: 36px;
@@ -397,7 +393,6 @@
     font: 700 1rem/1 Arial, sans-serif;
     letter-spacing: 0;
     cursor: grab;
-    touch-action: none;
 }
 
 .step-reorder-handle:active,

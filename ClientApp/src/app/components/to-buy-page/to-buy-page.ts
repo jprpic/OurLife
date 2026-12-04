@@ -1,11 +1,14 @@
 import { Component, computed, inject, signal } from '@angular/core';
 
+import { PointerReorderDirective } from '../../directives/pointer-reorder.directive';
 import { ShoppingCategoryId, shoppingCategories, ShoppingItem } from '../../models/shopping.model';
 import { ToBuyService } from '../../services/to-buy.service';
+import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 
 @Component({
     selector: 'app-to-buy-page',
     standalone: true,
+    imports: [PointerReorderDirective],
     templateUrl: './to-buy-page.html',
     styleUrl: './to-buy-page.css',
 })
@@ -16,10 +19,8 @@ export class ToBuyPageComponent {
     protected readonly draft = signal('');
     protected readonly categoryDraft = signal<ShoppingCategoryId>('groceries');
     protected readonly openDrawers = signal<Record<string, boolean>>({ groceries: true });
-    protected readonly pointerDraggedItemId = signal<string | null>(null);
     protected readonly keyboardPickedUpItemId = signal<string | null>(null);
     protected readonly reorderAnnouncement = signal('');
-    private activePointerId: number | null = null;
     private keyboardReorderSnapshot: ShoppingItem[] | null = null;
 
     protected readonly visibleCategories = computed(() =>
@@ -74,27 +75,8 @@ export class ToBuyPageComponent {
         this.items.set(await this.toBuyService.clearChecked());
     }
 
-    protected startPointerReorder(event: PointerEvent, id: string): void {
-        if (event.pointerType === 'mouse' && event.button !== 0) return;
-
-        event.preventDefault();
-        this.pointerDraggedItemId.set(id);
-        this.activePointerId = event.pointerId;
-        (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-    }
-
-    protected async finishPointerReorder(event: PointerEvent, categoryId: ShoppingCategoryId): Promise<void> {
-        if (event.pointerId !== this.activePointerId) return;
-
-        const draggedId = this.pointerDraggedItemId();
-        const targetRow = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.shopping-item');
-        const targetId = targetRow?.dataset['itemId'];
-        const targetCategoryId = targetRow?.dataset['categoryId'];
-        this.endPointerReorder();
-
-        if (draggedId && targetId && targetCategoryId === categoryId && draggedId !== targetId) {
-            await this.moveItem(draggedId, targetId, categoryId);
-        }
+    protected handlePointerReorder(drop: ReorderDrop, categoryId: ShoppingCategoryId): void {
+        void this.moveItem(drop.draggedId, drop.targetId, categoryId, drop.position);
     }
 
     protected handleReorderKeydown(event: KeyboardEvent, id: string, categoryId: ShoppingCategoryId): void {
@@ -116,12 +98,6 @@ export class ToBuyPageComponent {
         }
     }
 
-    protected endPointerReorder(event?: PointerEvent): void {
-        if (event && event.pointerId !== this.activePointerId) return;
-        this.pointerDraggedItemId.set(null);
-        this.activePointerId = null;
-    }
-
     private pickUpItem(id: string, categoryId: ShoppingCategoryId): void {
         this.keyboardReorderSnapshot = [...this.items()];
         this.keyboardPickedUpItemId.set(id);
@@ -134,14 +110,14 @@ export class ToBuyPageComponent {
 
     private moveItemPreview(id: string, categoryId: ShoppingCategoryId, offset: number): void {
         const categoryItems = this.itemsForCategory(categoryId);
+        const reordered = reorderItemByOffset(categoryItems, (item) => item.id, id, offset);
         const from = categoryItems.findIndex((item) => item.id === id);
-        const to = Math.max(0, Math.min(categoryItems.length - 1, from + offset));
+        const to = reordered.findIndex((item) => item.id === id);
         if (from < 0 || from === to) return;
 
-        const [item] = categoryItems.splice(from, 1);
-        categoryItems.splice(to, 0, item);
-        this.applyCategoryOrder(categoryId, categoryItems);
-        this.reorderAnnouncement.set(`${item.title} moved to position ${to + 1} of ${categoryItems.length}`);
+        const item = reordered[to];
+        this.applyCategoryOrder(categoryId, reordered);
+        this.reorderAnnouncement.set(`${item.title} moved to position ${to + 1} of ${reordered.length}`);
     }
 
     private async dropKeyboardReorder(id: string, categoryId: ShoppingCategoryId): Promise<void> {
@@ -164,17 +140,22 @@ export class ToBuyPageComponent {
         this.reorderAnnouncement.set('Reordering cancelled');
     }
 
-    private async moveItem(draggedId: string, targetId: string, categoryId: ShoppingCategoryId): Promise<void> {
+    private async moveItem(
+        draggedId: string,
+        targetId: string,
+        categoryId: ShoppingCategoryId,
+        position: ReorderDrop['position'],
+    ): Promise<void> {
         const categoryItems = this.itemsForCategory(categoryId);
+        const reordered = reorderItemRelativeTo(categoryItems, (item) => item.id, draggedId, targetId, position);
         const from = categoryItems.findIndex((item) => item.id === draggedId);
-        const to = categoryItems.findIndex((item) => item.id === targetId);
-        if (from < 0 || to < 0) return;
+        const to = reordered.findIndex((item) => item.id === draggedId);
+        if (from < 0 || from === to) return;
 
-        const [item] = categoryItems.splice(from, 1);
-        categoryItems.splice(to, 0, item);
-        this.applyCategoryOrder(categoryId, categoryItems);
+        const item = reordered[to];
+        this.applyCategoryOrder(categoryId, reordered);
         await this.persistItemOrder(categoryId);
-        this.reorderAnnouncement.set(`${item.title} moved to position ${to + 1} of ${categoryItems.length}`);
+        this.reorderAnnouncement.set(`${item.title} moved to position ${to + 1} of ${reordered.length}`);
     }
 
     private applyCategoryOrder(categoryId: ShoppingCategoryId, orderedItems: ShoppingItem[]): void {

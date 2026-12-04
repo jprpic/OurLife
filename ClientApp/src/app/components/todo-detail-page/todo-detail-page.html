@@ -57,10 +57,12 @@
                 }
             </div>
 
-            <ul class="steps-list">
+            <ul class="steps-list reorderable-list" appPointerReorder
+                (reorderDrop)="handlePointerReorder($event)">
                 @for (step of steps(); track step.id; let stepIndex = $index) {
-                <li class="step-row" [class.editing]="editingStepId() === step.id" [style.order]="stepIndex"
-                    [attr.data-step-id]="step.id" [class.pointer-dragging]="pointerDraggedStepId() === step.id">
+                <li class="step-row reorderable-row" [class.editing]="editingStepId() === step.id"
+                    [class.keyboard-dragging]="keyboardPickedUpStepId() === step.id" [style.order]="stepIndex"
+                    [attr.data-step-id]="step.id" [attr.data-reorder-id]="step.id">
                     <button class="step-toggle" type="button" [attr.aria-pressed]="step.completed"
                         [attr.aria-label]="step.completed ? 'Reopen ' + step.title : 'Complete ' + step.title"
                         [disabled]="editingStepId() === step.id" (click)="toggleStep(step.id)">
@@ -83,11 +85,10 @@
                         [attr.aria-label]="'Edit ' + step.title" (click)="startEditingStep(step)">{{ step.title
                         }}</button>
                     <div class="step-row-actions">
-                        <button class="step-reorder-handle" type="button" [attr.aria-label]="'Reorder ' + step.title"
+                        <button class="step-reorder-handle reorder-handle" type="button"
+                            [attr.aria-label]="'Reorder ' + step.title"
                             [attr.aria-pressed]="keyboardPickedUpStepId() === step.id"
-                            [attr.title]="'Drag or press Space to reorder ' + step.title"
-                            (pointerdown)="startPointerReorder($event, step.id)"
-                            (pointerup)="finishPointerReorder($event)" (pointercancel)="endPointerReorder($event)"
+                            [attr.title]="'Hold to drag or press Space to reorder ' + step.title"
                             (keydown)="handleReorderKeydown($event, step.id)">⋮⋮</button>
                         <button class="step-delete-button" type="button" [attr.aria-label]="'Delete ' + step.title"
                             (click)="deleteStep(step.id)">Delete</button>
