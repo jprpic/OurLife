@@ -166,6 +166,31 @@ describe('HouseholdContextService', () => {
         expect(localStorage.getItem(HOUSEHOLD_CONTEXT_STORAGE_KEY)).toBe('household-1');
     });
 
+    it('reconciles renames and removed memberships without choosing stale context', () => {
+        const service = TestBed.inject(HouseholdContextService);
+        service.memberships.set([
+            { id: 'household-1', name: 'Family' },
+            { id: 'household-2', name: 'Office' },
+        ]);
+        service.activeContext.set({ kind: 'household', id: 'household-1', name: 'Family' });
+
+        service.reconcileRenamedHousehold('household-1', 'Renamed');
+        expect(service.memberships()).toEqual([
+            { id: 'household-1', name: 'Renamed' },
+            { id: 'household-2', name: 'Office' },
+        ]);
+        expect(service.activeContext()).toEqual({
+            kind: 'household',
+            id: 'household-1',
+            name: 'Renamed',
+        });
+
+        service.reconcileRemovedMembership('household-1');
+        expect(service.memberships()).toEqual([{ id: 'household-2', name: 'Office' }]);
+        expect(service.activeContext()).toEqual({ kind: 'personal' });
+        expect(localStorage.getItem(HOUSEHOLD_CONTEXT_STORAGE_KEY)).toBeNull();
+    });
+
     it('falls back immediately to Personal on account change', async () => {
         membershipResult = {
             data: [{ household_id: 'household-1', households: { id: 'household-1', name: 'Family' } }],

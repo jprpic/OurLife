@@ -106,6 +106,17 @@
     border-style: dashed !important;
 }
 
+.household-option {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+}
+
+.household-option .manage-household-button {
+    min-width: 78px;
+    border-style: solid;
+}
+
 .context-error {
     display: flex;
     align-items: center;

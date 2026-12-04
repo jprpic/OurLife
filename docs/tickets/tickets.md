@@ -86,15 +86,17 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Join a Household from an Invitation.
 
-- [ ] Every claimed member can rename the Household and sees a clear success or needs-connection error.
-- [ ] Slot display names remain locked after creation; the sheet shows claimed and unclaimed status.
-- [ ] Any member can rotate the invitation.
-- [ ] A rotated link invalidates the previous link immediately.
-- [ ] Leaving a Household clears the member account from that slot and makes the slot available through the active invitation.
-- [ ] Household records remain for the other members after someone leaves.
-- [ ] A former member loses database read and write access immediately.
-- [ ] A member can belong to multiple Households and switch among them.
-- [ ] Tests cover rename, leave, slot status, invitation rotation, and former-member access removal.
+- **Implementation design:** [Manage Household Membership and Invitations](./manage-household-membership-and-invitations-implementation-design.md)
+
+- [x] Every claimed member can rename the Household and sees a clear success or needs-connection error.
+- [x] Slot display names remain locked after creation; the sheet shows claimed and unclaimed status.
+- [x] Any member can rotate the invitation.
+- [x] A rotated link invalidates the previous link immediately.
+- [x] Leaving a Household clears the member account from that slot and makes the slot available through the active invitation.
+- [x] Household records remain for the other members after someone leaves.
+- [x] A former member loses database read and write access immediately.
+- [x] A member can belong to multiple Households and switch among them.
+- [x] Tests cover rename, leave, slot status, invitation rotation, and former-member access removal.
 
 ## Share Todo and Todo Steps in a Household
 

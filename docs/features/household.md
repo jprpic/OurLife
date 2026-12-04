@@ -44,6 +44,7 @@ A household has a fixed set of named member slots. The creator names and claims 
 30. As a household member, I want unauthorized access to another household rejected.
 31. As a household member, I want to rotate the invite link.
 32. As a household member, I want a rotated link to invalidate the previous link immediately.
+Household members may rename a Household, inspect immutable slot names and claimed/unclaimed status, rotate the active invitation, and leave. Any claimed member has equal management rights. Leaving releases only their slot; leaving the final slot revokes the invitation while retaining the Household and its data.
 33. As a household member, I want a link with every slot claimed to show no joinable slots.
 34. As a household member, I want to see claimed and unclaimed slot status.
 35. As an offline user, I want Personal actions to remain available.

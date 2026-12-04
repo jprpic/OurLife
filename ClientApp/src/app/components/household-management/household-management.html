@@ -1,0 +1,65 @@
+<div class="management">
+  <div class="management-header">
+    <h3>Manage Household</h3>
+    <button type="button" class="back-button" (click)="closed.emit()">Back</button>
+  </div>
+
+  @if (success()) {
+    <p class="success" role="status">{{ success() }}</p>
+  }
+  @if (error()) {
+    <div class="error" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" (click)="loadSlots()">Retry</button>
+    </div>
+  }
+
+  <label class="rename-label" for="household-name">Household name</label>
+  <div class="rename-row">
+    <input
+      id="household-name"
+      type="text"
+      [value]="renameName()"
+      (input)="updateRenameName($event)"
+    />
+    <button type="button" (click)="rename()">Save</button>
+  </div>
+
+  <section aria-labelledby="slot-status-heading" class="slots">
+    <h4 id="slot-status-heading">Member slots</h4>
+    @if (loading()) {
+      <p role="status">Loading slot status...</p>
+    } @else {
+      @for (slot of slots(); track slot.key) {
+        <div class="slot">
+          <strong>{{ slot.name }}</strong>
+          <span>{{ slot.status === 'claimed' ? 'Claimed' : 'Unclaimed' }}</span>
+        </div>
+      }
+    }
+  </section>
+
+  <section class="invite">
+    <h4>Invitation</h4>
+    <button type="button" (click)="rotate()">Rotate invitation link</button>
+    @if (invitationUrl()) {
+      <div class="invitation-result">
+        <input [value]="invitationUrl()" readonly aria-label="Rotated invitation link" />
+        <button type="button" (click)="copyInvitation()">Copy</button>
+      </div>
+    }
+  </section>
+
+  <section class="leave" aria-labelledby="leave-heading">
+    <h4 id="leave-heading">Leave Household</h4>
+    @if (!leaveConfirming()) {
+      <button type="button" (click)="leaveConfirming.set(true)">Leave</button>
+    } @else {
+      <p>Leave this Household and release your slot?</p>
+      <div class="leave-actions">
+        <button type="button" (click)="leave()">Confirm leave</button>
+        <button type="button" (click)="leaveConfirming.set(false)">Cancel</button>
+      </div>
+    }
+  </section>
+</div>

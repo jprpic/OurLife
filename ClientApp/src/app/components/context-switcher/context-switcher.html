@@ -33,6 +33,17 @@
 
             @if (creating()) {
                 <app-create-household (cancelled)="closeSheet()"></app-create-household>
+            } @else if (managing()) {
+                @for (membership of context.memberships(); track membership.id) {
+                    @if (managing() === membership.id) {
+                        <app-household-management
+                            [householdId]="membership.id"
+                            [householdName]="membership.name"
+                            (closed)="managing.set(null)"
+                            (left)="closeSheet()"
+                        ></app-household-management>
+                    }
+                }
             } @else {
 
             @if (context.error()) {
@@ -64,19 +75,29 @@
                 </button>
 
                 @for (membership of context.memberships(); track membership.id) {
-                    <button
-                        type="button"
-                        [attr.aria-pressed]="isActiveHousehold(membership.id)"
-                        (click)="selectHousehold(membership)"
-                    >
-                        <span>
-                            <strong>{{ membership.name }}</strong>
-                            <small>Household</small>
-                        </span>
-                        @if (isActiveHousehold(membership.id)) {
-                            <span aria-hidden="true">✓</span>
-                        }
-                    </button>
+                    <div class="household-option">
+                        <button
+                            type="button"
+                            [attr.aria-pressed]="isActiveHousehold(membership.id)"
+                            (click)="selectHousehold(membership)"
+                        >
+                            <span>
+                                <strong>{{ membership.name }}</strong>
+                                <small>Household</small>
+                            </span>
+                            @if (isActiveHousehold(membership.id)) {
+                                <span aria-hidden="true">✓</span>
+                            }
+                        </button>
+                        <button
+                            type="button"
+                            class="manage-household-button"
+                            [attr.aria-label]="'Manage ' + membership.name"
+                            (click)="managing.set(membership.id)"
+                        >
+                            Manage
+                        </button>
+                    </div>
                 }
 
                 <button type="button" class="create-household-button" (click)="creating.set(true)">

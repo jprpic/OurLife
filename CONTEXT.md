@@ -2,6 +2,16 @@
 
 OurLife organizes everyday tasks and shopping into user-managed lists.
 
+## Data Context
+
+**Active context**:
+The selected data scope for the user's lists: Personal or one Household. A Household is selectable only while the current account has a valid membership. Switching contexts changes the active scope; it never copies or merges records.
+
+## Household Membership
+
+**Household membership**:
+A signed-in account occupies at most one fixed, named slot in a Household. Members have equal management rights, and slot display names cannot be changed after creation. Leaving clears the account from its slot. If other members remain, the slot is available through the active invitation. If the last member leaves, the invitation is revoked and the Household and its data remain.
+
 ## To-Buy Shopping
 
 **Shopping category**:

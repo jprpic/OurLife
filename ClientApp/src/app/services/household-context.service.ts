@@ -153,6 +153,29 @@ export class HouseholdContextService {
         return 'activated';
     }
 
+    reconcileRenamedHousehold(householdId: string, name: string): void {
+        this.memberships.set(this.memberships().map((membership) =>
+            membership.id === householdId ? { ...membership, name } : membership,
+        ));
+        const active = this.activeContext();
+        if (active.kind === 'household' && active.id === householdId) {
+            this.activeContext.set({ kind: 'household', id: householdId, name });
+        }
+    }
+
+    reconcileRemovedMembership(householdId: string): void {
+        this.memberships.set(this.memberships().filter((membership) => membership.id !== householdId));
+        const active = this.activeContext();
+        if (active.kind === 'household' && active.id === householdId) {
+            try {
+                this.removeSavedHouseholdId();
+            } catch {
+                // Personal is authoritative in memory even if stale storage cannot be cleared.
+            }
+            this.activeContext.set({ kind: 'personal' });
+        }
+    }
+
     private parseMemberships(data: unknown): HouseholdMembership[] {
         if (!Array.isArray(data)) return [];
 

@@ -5,10 +5,11 @@ import {
     HouseholdMembership,
 } from '../../services/household-context.service';
 import { CreateHouseholdComponent } from '../create-household/create-household';
+import { HouseholdManagementComponent } from '../household-management/household-management';
 
 @Component({
     selector: 'app-context-switcher',
-    imports: [CreateHouseholdComponent],
+    imports: [CreateHouseholdComponent, HouseholdManagementComponent],
     templateUrl: './context-switcher.html',
     styleUrl: './context-switcher.css',
 })
@@ -19,6 +20,7 @@ export class ContextSwitcherComponent implements OnInit {
     protected selectionError: 'unavailable' | 'persistence-failure' | null = null;
     protected readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
     protected readonly creating = signal(false);
+    protected readonly managing = signal<string | null>(null);
 
     constructor() {
         inject(DestroyRef).onDestroy(() => {
@@ -50,6 +52,7 @@ export class ContextSwitcherComponent implements OnInit {
     protected closeSheet(): void {
         this.open.set(false);
         this.creating.set(false);
+        this.managing.set(null);
         document.removeEventListener('keydown', this.onKeyDown);
         queueMicrotask(() => this.trigger()?.nativeElement.focus());
     }
