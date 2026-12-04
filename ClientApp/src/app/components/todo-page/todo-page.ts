@@ -1,10 +1,11 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { interval } from 'rxjs';
 
 import { TodoItem } from '../../models/todo.model';
-import { TodoService } from '../../services/todo.service';
+import { HouseholdContextService } from '../../services/household-context.service';
+import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { TodoArchiveComponent } from '../todo-archive/todo-archive';
 import { TodoListComponent } from '../todo-list/todo-list';
 
@@ -63,11 +64,13 @@ export function sortActiveTodos(todos: readonly TodoItem[]): TodoItem[] {
 })
 export class TodoPageComponent {
     private readonly todoService = inject(TodoService);
+    private readonly context = inject(HouseholdContextService);
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
     protected readonly todos = signal<TodoItem[]>([]);
     protected readonly draft = signal('');
     protected readonly now = signal(Date.now());
+    protected readonly error = signal<string | null>(null);
     protected readonly archivePageSize = signal(10);
     protected readonly activeTodos = computed(() => sortActiveTodos(this.todos()).filter((todo) => isTodoActive(todo, this.now())));
     protected readonly archivedTodos = computed(() => this.todos()
@@ -75,7 +78,10 @@ export class TodoPageComponent {
         .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)));
 
     constructor() {
-        this.loadTodos();
+        effect(() => {
+            this.context.activeContext();
+            void this.loadTodos();
+        });
         interval(60_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.now.set(Date.now()));
     }
 
@@ -84,16 +90,31 @@ export class TodoPageComponent {
     protected async addTodo(): Promise<void> {
         const title = this.draft().trim();
         if (!title) return;
-        this.todos.set(await this.todoService.addTodo(title));
-        this.draft.set('');
+        try {
+            this.todos.set(await this.todoService.addTodo(title));
+            this.error.set(null);
+            this.draft.set('');
+        } catch (error) {
+            this.setError(error);
+        }
     }
 
     protected async toggleTodo(id: string): Promise<void> {
-        this.todos.set(await this.todoService.toggleTodo(id));
+        try {
+            this.todos.set(await this.todoService.toggleTodo(id));
+            this.error.set(null);
+        } catch (error) {
+            this.setError(error);
+        }
     }
 
     protected async toggleTodoFavorite(id: string): Promise<void> {
-        this.todos.set(await this.todoService.toggleTodoFavorite(id));
+        try {
+            this.todos.set(await this.todoService.toggleTodoFavorite(id));
+            this.error.set(null);
+        } catch (error) {
+            this.setError(error);
+        }
     }
 
     protected openTodo(id: string): void {
@@ -102,5 +123,23 @@ export class TodoPageComponent {
 
     protected loadMore(): void { this.archivePageSize.update((size) => size + 10); }
 
-    private async loadTodos(): Promise<void> { this.todos.set(await this.todoService.getTodos()); }
+    private async loadTodos(): Promise<void> {
+        try {
+            this.todos.set(await this.todoService.getTodos());
+            this.error.set(null);
+        } catch (error) {
+            this.todos.set([]);
+            this.setError(error);
+        }
+    }
+
+    private setError(error: unknown): void {
+        if (error instanceof TodoWriteError) {
+            this.error.set(error.reason === 'unavailable-membership'
+                ? 'This Household membership is no longer available.'
+                : 'Could not connect to Household data.');
+            return;
+        }
+        this.error.set('Could not connect to Household data.');
+    }
 }

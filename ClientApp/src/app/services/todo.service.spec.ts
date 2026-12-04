@@ -1,9 +1,137 @@
 import 'fake-indexeddb/auto';
 
 import { createStore } from 'idb-keyval';
-import { describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it, vi } from 'vitest';
 
-import { TodoService } from './todo.service';
+import { AuthService } from './auth.service';
+import { HouseholdContextService } from './household-context.service';
+import { TODO_STORE, TodoService, TodoWriteError } from './todo.service';
+
+describe('TodoService Household scope', () => {
+    it('adds a Todo to the active Household after a confirming row is returned', async () => {
+        const insert = vi.fn(() => ({
+            select: vi.fn(async () => ({
+                data: [{
+                    id: 'todo-household-1',
+                    household_id: 'household-1',
+                    title: 'Shared task',
+                    description: null,
+                    created_at: '2026-12-04T12:00:00.000Z',
+                    completed_at: null,
+                    favorite: false,
+                }],
+                error: null,
+            })),
+        }));
+        const from = vi.fn(() => ({
+            insert,
+            select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                    order: vi.fn(async () => ({
+                        data: [{
+                            id: 'todo-household-1',
+                            household_id: 'household-1',
+                            title: 'Shared task',
+                            description: null,
+                            created_at: '2026-12-04T12:00:00.000Z',
+                            completed_at: null,
+                            favorite: false,
+                        }],
+                        error: null,
+                    })),
+                })),
+            })),
+        }));
+
+        TestBed.configureTestingModule({
+            providers: [
+                TodoService,
+                { provide: TODO_STORE, useValue: createStore(`todo-household-${crypto.randomUUID()}`, 'test-store') },
+                { provide: AuthService, useValue: { client: { from } } },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        });
+
+        const service = TestBed.inject(TodoService);
+        const todos = await service.addTodo('shared task');
+
+        expect(todos).toMatchObject([{
+            id: 'todo-household-1',
+            title: 'Shared task',
+            note: null,
+            completedAt: null,
+            favorite: false,
+        }]);
+        expect(insert).toHaveBeenCalledWith({
+            household_id: 'household-1',
+            title: 'Shared task',
+            description: null,
+            favorite: false,
+        });
+    });
+
+    it('throws a visible needs-connection result when a Household write is not confirmed', async () => {
+        const insert = vi.fn(() => ({
+            select: vi.fn(async () => ({ data: null, error: { message: 'offline' } })),
+        }));
+
+        TestBed.configureTestingModule({
+            providers: [
+                TodoService,
+                { provide: TODO_STORE, useValue: createStore(`todo-household-${crypto.randomUUID()}`, 'test-store') },
+                { provide: AuthService, useValue: { client: { from: vi.fn(() => ({ insert })) } } },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        });
+
+        await expect(TestBed.inject(TodoService).addTodo('Shared task')).rejects.toEqual(
+            expect.objectContaining<TodoWriteError>({ reason: 'needs-connection' }),
+        );
+    });
+
+    it('reconciles and rejects writes when the active Household membership disappeared', async () => {
+        const reconcileRemovedMembership = vi.fn();
+        const from = vi.fn();
+
+        TestBed.configureTestingModule({
+            providers: [
+                TodoService,
+                { provide: TODO_STORE, useValue: createStore(`todo-household-${crypto.randomUUID()}`, 'test-store') },
+                { provide: AuthService, useValue: { client: { from } } },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([]),
+                        reconcileRemovedMembership,
+                    },
+                },
+            ],
+        });
+
+        await expect(TestBed.inject(TodoService).addTodo('Shared task')).rejects.toEqual(
+            expect.objectContaining<TodoWriteError>({ reason: 'unavailable-membership' }),
+        );
+        expect(reconcileRemovedMembership).toHaveBeenCalledWith('household-1');
+        expect(from).not.toHaveBeenCalled();
+    });
+});
 
 describe('TodoService todo steps', () => {
     it('adds non-empty steps at the end and keeps them after the service is recreated', async () => {

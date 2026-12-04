@@ -1,4 +1,7 @@
 <section class="detail-shell" aria-labelledby="todo-detail-title">
+    @if (error(); as message) {
+    <p class="todo-error" role="alert">{{ message }}</p>
+    }
     @if (todo(); as currentTodo) {
     <header class="detail-header">
         <button class="back-button" type="button" (click)="router.navigateByUrl('/todo', { replaceUrl: true })">←

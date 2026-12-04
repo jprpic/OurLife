@@ -1,4 +1,7 @@
 <section class="page-shell">
+    @if (error(); as message) {
+    <p class="todo-error" role="alert">{{ message }}</p>
+    }
     <form class="quick-add" (submit)="$event.preventDefault(); addTodo()">
         <input #taskInput type="text" [value]="draft()" (input)="updateDraft(taskInput.value)"
             placeholder="Add something to the list..." aria-label="New task" autocomplete="off" />

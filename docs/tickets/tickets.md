@@ -100,20 +100,22 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 ## Share Todo and Todo Steps in a Household
 
+**Implementation design:** [Share Todo and Todo Steps in a Household](./share-todo-and-todo-steps-in-a-household-implementation-design.md)
+
 **Why:** Household members need all existing Todo behavior in a shared context, including independent Todo steps.
 
 **What to build:** Todo and Todo step parity for Household mode, with the active context selecting the Personal IndexedDB or live Household data source, existing completion and Favorite behavior, and deletion cascading.
 
 **Blocked by:** Manage Household Membership and Invitations.
 
-- [ ] In Household mode, members can add, edit, describe, Favorite, complete, reopen, archive, and delete Todo items.
-- [ ] The active context selects the Todo and Todo step data source: Personal uses IndexedDB and Household uses live Household storage; switching shows and mutates only the selected scope, without copying or merging records.
-- [ ] Household members can add, edit, reorder, complete, reopen, and remove Todo steps independently of parent completion.
-- [ ] Completing or reopening a parent Todo does not alter Todo step completion states.
-- [ ] Adding a step places it at the end, while completed steps keep their position.
-- [ ] Deleting a Household Todo removes its separate Todo steps.
-- [ ] Household writes fail visibly offline and do not appear to save successfully.
-- [ ] Tests cover visible Todo behavior, context isolation, Todo step independence, and delete cascading.
+- [x] In Household mode, members can add, edit, describe, Favorite, complete, reopen, archive, and delete Todo items.
+- [x] The active context selects the Todo and Todo step data source: Personal uses IndexedDB and Household uses live Household storage; switching shows and mutates only the selected scope, without copying or merging records.
+- [x] Household members can add, edit, reorder, complete, reopen, and remove Todo steps independently of parent completion.
+- [x] Completing or reopening a parent Todo does not alter Todo step completion states.
+- [x] Adding a step places it at the end, while completed steps keep their position.
+- [x] Deleting a Household Todo removes its separate Todo steps.
+- [x] Household writes fail visibly offline and do not appear to save successfully.
+- [x] Tests cover visible Todo behavior, context isolation, Todo step independence, and delete cascading.
 
 ## Share the Shopping List in a Household
 

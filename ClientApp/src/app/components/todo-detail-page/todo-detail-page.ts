@@ -1,11 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { PointerReorderDirective } from '../../directives/pointer-reorder.directive';
 import { TodoItem } from '../../models/todo.model';
 import { TodoStep } from '../../models/todo-step.model';
-import { TodoService } from '../../services/todo.service';
+import { HouseholdContextService } from '../../services/household-context.service';
+import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 import { TodoControlIconComponent } from '../todo-control-icon/todo-control-icon';
 import { isTodoDone, toggleTodoCompletion } from '../todo-page/todo-page';
@@ -22,9 +23,12 @@ export class TodoDetailPageComponent {
     private readonly injector = inject(Injector);
     protected readonly router = inject(Router);
     private readonly todoService = inject(TodoService);
+    private readonly context = inject(HouseholdContextService);
     private routeLoadSequence = 0;
     protected readonly todo = signal<TodoItem | null>(null);
     protected readonly steps = signal<TodoStep[]>([]);
+    protected readonly error = signal<string | null>(null);
+    private routeId: string | null = null;
     protected readonly isSaving = signal(false);
     protected readonly note = signal('');
     protected readonly stepDraft = signal('');
@@ -35,6 +39,7 @@ export class TodoDetailPageComponent {
     protected readonly keyboardPickedUpStepId = signal<string | null>(null);
     protected readonly reorderAnnouncement = signal('');
     private keyboardReorderSnapshot: TodoStep[] | null = null;
+    private lastContextKey: string | null = null;
 
     constructor() {
         this.route.paramMap.subscribe(async (params) => {
@@ -44,24 +49,22 @@ export class TodoDetailPageComponent {
                 this.router.navigateByUrl('/todo', { replaceUrl: true });
                 return;
             }
-
-            const todos = await this.todoService.getTodos();
-            if (loadSequence !== this.routeLoadSequence) return;
-
-            const item = todos.find((todo) => todo.id === id) ?? null;
-            const steps = item ? await this.todoService.getTodoSteps(item.id) : [];
-            if (loadSequence !== this.routeLoadSequence) return;
-
-            this.todo.set(item);
-            this.note.set(item?.note ?? '');
-            this.steps.set(steps);
-            this.confirmingTodoDeletion.set(false);
-            this.stepDraft.set('');
-            this.editingStepId.set(null);
-            this.stepEditDraft.set('');
-            this.keyboardPickedUpStepId.set(null);
-            this.reorderAnnouncement.set('');
-            this.keyboardReorderSnapshot = null;
+            this.routeId = id;
+            await this.loadTodo(id, loadSequence);
+        });
+        effect(() => {
+            const activeContext = this.context.activeContext();
+            const contextKey = activeContext.kind === 'household'
+                ? `household:${activeContext.id}`
+                : 'personal';
+            if (this.lastContextKey === null) {
+                this.lastContextKey = contextKey;
+                return;
+            }
+            if (this.lastContextKey === contextKey) return;
+            this.lastContextKey = contextKey;
+            const id = this.routeId;
+            if (id) void this.loadTodo(id, ++this.routeLoadSequence);
         });
     }
 
@@ -85,6 +88,42 @@ export class TodoDetailPageComponent {
         this.todo.set({ ...current, note: value.trim() ? value : null });
     }
 
+    private async loadTodo(id: string, loadSequence: number): Promise<void> {
+        try {
+            const todos = await this.todoService.getTodos();
+            if (loadSequence !== this.routeLoadSequence) return;
+            const item = todos.find((todo) => todo.id === id) ?? null;
+            const steps = item ? await this.todoService.getTodoSteps(item.id) : [];
+            if (loadSequence !== this.routeLoadSequence) return;
+            this.todo.set(item);
+            this.note.set(item?.note ?? '');
+            this.steps.set(steps);
+            this.error.set(null);
+            this.confirmingTodoDeletion.set(false);
+            this.stepDraft.set('');
+            this.editingStepId.set(null);
+            this.stepEditDraft.set('');
+            this.keyboardPickedUpStepId.set(null);
+            this.reorderAnnouncement.set('');
+            this.keyboardReorderSnapshot = null;
+        } catch (error) {
+            if (loadSequence !== this.routeLoadSequence) return;
+            this.todo.set(null);
+            this.steps.set([]);
+            this.setError(error);
+        }
+    }
+
+    private setError(error: unknown): void {
+        if (error instanceof TodoWriteError) {
+            this.error.set(error.reason === 'unavailable-membership'
+                ? 'This Household membership is no longer available.'
+                : 'Could not connect to Household data.');
+            return;
+        }
+        this.error.set('Could not connect to Household data.');
+    }
+
     protected updateStepDraft(value: string): void {
         this.stepDraft.set(value);
     }
@@ -93,20 +132,27 @@ export class TodoDetailPageComponent {
         const current = this.todo();
         const title = this.stepDraft().trim();
         if (!current || !title) return;
-
-        const step = await this.todoService.addTodoStep(current.id, title);
-        if (!step || this.todo()?.id !== current.id) return;
-
-        this.steps.update((steps) => [...steps, step]);
-        this.stepDraft.set('');
-        input.blur();
+        try {
+            const step = await this.todoService.addTodoStep(current.id, title);
+            if (!step || this.todo()?.id !== current.id) return;
+            this.steps.update((steps) => [...steps, step]);
+            this.stepDraft.set('');
+            this.error.set(null);
+            input.blur();
+        } catch (error) {
+            this.setError(error);
+        }
     }
 
     protected async toggleStep(id: string): Promise<void> {
-        const updatedStep = await this.todoService.toggleTodoStep(id);
-        if (!updatedStep) return;
-
-        this.steps.update((steps) => steps.map((step) => step.id === id ? updatedStep : step));
+        try {
+            const updatedStep = await this.todoService.toggleTodoStep(id);
+            if (!updatedStep) return;
+            this.steps.update((steps) => steps.map((step) => step.id === id ? updatedStep : step));
+            this.error.set(null);
+        } catch (error) {
+            this.setError(error);
+        }
     }
 
     protected async save(): Promise<void> {
@@ -118,28 +164,46 @@ export class TodoDetailPageComponent {
 
         this.isSaving.set(true);
         const saved = { ...current, note: this.note().trim() ? this.note().trim() : null, title: trimmedTitle };
-        this.todo.set(saved);
-        await this.todoService.updateTodo(saved);
-        this.isSaving.set(false);
-        await this.router.navigateByUrl('/todo', { replaceUrl: true });
+        try {
+            const todos = await this.todoService.updateTodo(saved);
+            const confirmed = todos.find((item) => item.id === saved.id) ?? saved;
+            this.todo.set(confirmed);
+            this.error.set(null);
+            await this.router.navigateByUrl('/todo', { replaceUrl: true });
+        } catch (error) {
+            this.todo.set(current);
+            this.setError(error);
+        } finally {
+            this.isSaving.set(false);
+        }
     }
 
     protected async toggleComplete(): Promise<void> {
         const current = this.todo();
         if (!current) return;
-
         const updated = toggleTodoCompletion(current, !current.completedAt);
-        this.todo.set(updated);
-        await this.todoService.updateTodo(updated);
+        try {
+            await this.todoService.updateTodo(updated);
+            this.todo.set(updated);
+            this.error.set(null);
+        } catch (error) {
+            this.todo.set(current);
+            this.setError(error);
+        }
     }
 
     protected async toggleFavorite(): Promise<void> {
         const current = this.todo();
         if (!current || current.completedAt) return;
-
         const updated = { ...current, favorite: !current.favorite };
-        this.todo.set(updated);
-        await this.todoService.updateTodo(updated);
+        try {
+            await this.todoService.updateTodo(updated);
+            this.todo.set(updated);
+            this.error.set(null);
+        } catch (error) {
+            this.todo.set(current);
+            this.setError(error);
+        }
     }
 
     protected async removeTodo(): Promise<void> {
@@ -151,8 +215,14 @@ export class TodoDetailPageComponent {
             return;
         }
 
-        await this.todoService.deleteTodo(current.id);
-        await this.router.navigateByUrl('/todo', { replaceUrl: true });
+        try {
+            await this.todoService.deleteTodo(current.id);
+            this.error.set(null);
+            await this.router.navigateByUrl('/todo', { replaceUrl: true });
+        } catch (error) {
+            this.confirmingTodoDeletion.set(false);
+            this.setError(error);
+        }
     }
 
     protected cancelRemovingTodo(): void {
@@ -177,12 +247,15 @@ export class TodoDetailPageComponent {
     protected async saveStepTitle(id: string): Promise<void> {
         const title = this.stepEditDraft().trim();
         if (!title) return;
-
-        const updatedStep = await this.todoService.updateTodoStepTitle(id, title);
-        if (!updatedStep) return;
-
-        this.steps.update((steps) => steps.map((step) => step.id === id ? updatedStep : step));
-        this.cancelEditingStep();
+        try {
+            const updatedStep = await this.todoService.updateTodoStepTitle(id, title);
+            if (!updatedStep) return;
+            this.steps.update((steps) => steps.map((step) => step.id === id ? updatedStep : step));
+            this.error.set(null);
+            this.cancelEditingStep();
+        } catch (error) {
+            this.setError(error);
+        }
     }
 
     protected handleStepEditKeydown(event: KeyboardEvent, id: string): void {
@@ -196,8 +269,13 @@ export class TodoDetailPageComponent {
     }
 
     protected async deleteStep(id: string): Promise<void> {
-        const remainingSteps = await this.todoService.deleteTodoStep(id);
-        this.steps.set(remainingSteps);
+        try {
+            const remainingSteps = await this.todoService.deleteTodoStep(id);
+            this.steps.set(remainingSteps);
+            this.error.set(null);
+        } catch (error) {
+            this.setError(error);
+        }
     }
 
     protected handlePointerReorder(drop: ReorderDrop): void {
@@ -279,9 +357,23 @@ export class TodoDetailPageComponent {
     private async persistStepOrder(): Promise<void> {
         const current = this.todo();
         if (!current) return;
-        const reordered = await this.todoService.reorderTodoSteps(current.id, this.steps().map((step) => step.id));
-        if (reordered.length > 0) {
-            this.steps.set(reordered);
+        try {
+            const reordered = await this.todoService.reorderTodoSteps(current.id, this.steps().map((step) => step.id));
+            if (reordered.length > 0) {
+                this.steps.set(reordered);
+            }
+            this.error.set(null);
+        } catch (error) {
+            this.setError(error);
+            const snapshot = this.keyboardReorderSnapshot;
+            if (snapshot) this.steps.set(snapshot);
+            else {
+                try {
+                    this.steps.set(await this.todoService.getTodoSteps(current.id));
+                } catch {
+                    // Keep the visible write-error state when the read also fails.
+                }
+            }
         }
     }
 
