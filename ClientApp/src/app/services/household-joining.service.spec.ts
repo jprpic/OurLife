@@ -26,6 +26,13 @@ describe('HouseholdJoiningService', () => {
   let registerAndActivateMembership: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    const base = document.querySelector('base') ?? document.head.appendChild(document.createElement('base'));
+    base.href = '/OurLife/';
+    window.history.replaceState(
+      {},
+      '',
+      `/OurLife/join?token=${'A'.repeat(43)}`,
+    );
     sessionStorage.clear();
     initialized = signal(true);
     user = signal<User | null>(null);
@@ -61,6 +68,8 @@ describe('HouseholdJoiningService', () => {
 
     expect(result).toEqual({ kind: 'sign-in-required' });
     expect(sessionStorage.getItem(HOUSEHOLD_JOIN_CONTINUATION_KEY)).not.toBeNull();
+    expect(window.location.pathname).toBe('/OurLife/join');
+    expect(window.location.search).toBe('');
     expect(rpc).not.toHaveBeenCalled();
 
     const started = await service.continueWithGoogle();

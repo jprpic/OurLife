@@ -1,18 +1,82 @@
 .join-household {
-  max-width: 32rem;
-}
-
-.slot-list,
-.join-household {
+  box-sizing: border-box;
   display: grid;
-  gap: 0.75rem;
+  gap: 1rem;
+  width: min(100%, 32rem);
+  margin: 0 auto;
+  border: 1px solid var(--border-muted);
+  border-radius: 20px;
+  padding: clamp(18px, 5vw, 26px);
+  background: var(--surface-raised);
+  box-shadow: var(--surface-shadow);
 }
 
-.slot-list button,
+.join-household h2 {
+  margin: 0;
+  color: var(--accent);
+  font-size: 1.4rem;
+}
+
+.join-household p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.slot-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
 .join-household button {
   min-height: 2.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: 700 0.9rem Arial, sans-serif;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+.slot-list button {
+  text-align: left;
+}
+
+.join-household button:hover:not(:disabled) {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.slot-list button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.join-household button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.join-household .primary-button {
+  border-color: transparent;
+  background: var(--accent-action);
+  color: var(--text-on-action);
+}
+
+.join-household .primary-button:hover:not(:disabled) {
+  background: var(--accent-action-hover);
 }
 
 .error-message {
-  color: var(--danger, #b42318);
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--danger-surface);
+  color: var(--danger) !important;
+}
+
+.join-household button:disabled {
+  cursor: wait;
+  opacity: .7;
 }

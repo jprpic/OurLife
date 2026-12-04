@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
+import { buildAppUrl } from '../utils/app-url.utils';
 import { AuthService } from './auth.service';
 import { HouseholdContextService } from './household-context.service';
 
@@ -231,7 +232,7 @@ export class HouseholdJoiningService {
 
   private removeTokenFromVisibleUrl(): void {
     const url = new URL(window.location.href);
-    if (url.pathname === '/join') {
+    if (url.pathname === new URL(buildAppUrl('/join')).pathname) {
       url.searchParams.delete('token');
       url.searchParams.delete('resume');
       window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
