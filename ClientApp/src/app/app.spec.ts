@@ -1,16 +1,39 @@
 import '@angular/compiler';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { App } from './app';
 import { routes } from './app.routes';
+import { AuthService } from './services/auth.service';
+import { HouseholdContextService } from './services/household-context.service';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [
+          provideRouter(routes),
+          {
+              provide: AuthService,
+              useValue: {
+                  initialized: signal(true),
+                  user: signal(null),
+              },
+          },
+          {
+              provide: HouseholdContextService,
+              useValue: {
+                  activeContext: () => ({ kind: 'personal' }),
+                  memberships: () => [],
+                  loading: () => false,
+                  error: () => null,
+                  refreshMemberships: () => Promise.resolve(),
+                  selectContext: () => Promise.resolve('selected'),
+              },
+          },
+      ],
     }).compileComponents();
   });
 

@@ -1,0 +1,80 @@
+<button
+    #trigger
+    type="button"
+    class="context-trigger"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="open()"
+    [attr.aria-label]="'Active context: ' + activeLabel()"
+    (click)="openSheet()"
+>
+    <span>{{ activeLabel() }}</span>
+    <span aria-hidden="true" class="context-chevron">⌄</span>
+</button>
+
+@if (open()) {
+    <div class="sheet-backdrop" (click)="closeSheet()">
+        <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Choose active context"
+            class="context-sheet"
+            (click)="$event.stopPropagation()"
+        >
+            <div class="sheet-header">
+                <h2>Choose context</h2>
+                <button
+                    data-context-sheet-close
+                    type="button"
+                    class="sheet-close"
+                    aria-label="Close context chooser"
+                    (click)="closeSheet()"
+                >×</button>
+            </div>
+
+            @if (context.error()) {
+                <div class="context-error" role="alert">
+                    <span>{{ context.error() }}</span>
+                    <button type="button" (click)="context.refreshMemberships()">Retry</button>
+                </div>
+            }
+
+            @if (selectionError) {
+                <p class="context-error" role="alert">
+                    @if (selectionError === 'unavailable') {
+                        That Household is no longer available.
+                    } @else {
+                        Could not save that context. Try again.
+                    }
+                </p>
+            }
+
+            <div class="context-options">
+                <button type="button" (click)="selectPersonal()" [attr.aria-pressed]="context.activeContext().kind === 'personal'">
+                    <span>
+                        <strong>Personal</strong>
+                        <small>Private lists</small>
+                    </span>
+                    @if (context.activeContext().kind === 'personal') {
+                        <span aria-hidden="true">✓</span>
+                    }
+                </button>
+
+                @for (membership of context.memberships(); track membership.id) {
+                    <button
+                        type="button"
+                        [attr.aria-pressed]="isActiveHousehold(membership.id)"
+                        (click)="selectHousehold(membership)"
+                    >
+                        <span>
+                            <strong>{{ membership.name }}</strong>
+                            <small>Household</small>
+                        </span>
+                        @if (isActiveHousehold(membership.id)) {
+                            <span aria-hidden="true">✓</span>
+                        }
+                    </button>
+                }
+            </div>
+        </section>
+    </div>
+}

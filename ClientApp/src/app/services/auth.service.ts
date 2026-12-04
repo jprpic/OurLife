@@ -6,7 +6,7 @@ import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-    private readonly client = createClient(environment.supabaseUrl, environment.supabasePublishableKey, {
+    readonly client = createClient(environment.supabaseUrl, environment.supabasePublishableKey, {
         auth: {
             flowType: 'pkce',
             detectSessionInUrl: true,

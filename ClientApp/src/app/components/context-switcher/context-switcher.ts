@@ -1,0 +1,76 @@
+import { Component, DestroyRef, ElementRef, NgZone, inject, signal, viewChild } from '@angular/core';
+
+import {
+    HouseholdContextService,
+    HouseholdMembership,
+} from '../../services/household-context.service';
+
+@Component({
+    selector: 'app-context-switcher',
+    imports: [],
+    templateUrl: './context-switcher.html',
+    styleUrl: './context-switcher.css',
+})
+export class ContextSwitcherComponent {
+    protected readonly context = inject(HouseholdContextService);
+    private readonly zone = inject(NgZone);
+    protected readonly open = signal(false);
+    protected selectionError: 'unavailable' | 'persistence-failure' | null = null;
+    protected readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => {
+            document.removeEventListener('keydown', this.onKeyDown);
+        });
+    }
+
+    protected openSheet(): void {
+        this.open.set(true);
+        this.selectionError = null;
+        void this.context.refreshMemberships();
+        document.addEventListener('keydown', this.onKeyDown);
+        queueMicrotask(() => {
+            document.querySelector<HTMLButtonElement>('[data-context-sheet-close]')?.focus();
+        });
+    }
+
+    protected closeSheet(): void {
+        this.open.set(false);
+        document.removeEventListener('keydown', this.onKeyDown);
+        queueMicrotask(() => this.trigger()?.nativeElement.focus());
+    }
+
+    protected async selectPersonal(): Promise<void> {
+        await this.select({ kind: 'personal' });
+    }
+
+    protected async selectHousehold(membership: HouseholdMembership): Promise<void> {
+        await this.select({ kind: 'household', id: membership.id });
+    }
+
+    protected activeLabel(): string {
+        const active = this.context.activeContext();
+        return active.kind === 'personal' ? 'Personal' : active.name;
+    }
+
+    protected isActiveHousehold(id: string): boolean {
+        const active = this.context.activeContext();
+        return active.kind === 'household' && active.id === id;
+    }
+
+    private async select(request: { kind: 'personal' } | { kind: 'household'; id: string }): Promise<void> {
+        const result = await this.context.selectContext(request);
+        if (result === 'selected') {
+            this.selectionError = null;
+            this.closeSheet();
+            return;
+        }
+        this.selectionError = result;
+    }
+
+    private readonly onKeyDown = (event: KeyboardEvent): void => {
+        if (event.key === 'Escape') {
+            this.zone.run(() => this.closeSheet());
+        }
+    };
+}
