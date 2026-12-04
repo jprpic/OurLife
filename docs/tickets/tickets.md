@@ -67,14 +67,16 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Create a Household.
 
-- [ ] Opening an invitation shows the join flow for that Household rather than a general application screen.
-- [ ] Signed-out recipients complete Google sign-in before any slot choice is shown.
-- [ ] OAuth completion resumes the preserved join action and opens the claimed Household on success.
-- [ ] The join view shows only unclaimed named slots.
-- [ ] Claiming a slot is atomic and prevents another account or repeated action from claiming it twice.
-- [ ] A stale, revoked, already-claimed, or full-invitations link reports the failure clearly.
-- [ ] An account cannot claim more than one slot in the same Household.
-- [ ] Tests cover sign-in continuation, unclaimed-only choices, duplicate prevention, stale links, and full invitations.
+**Implementation design:** [Join a Household from an Invitation](./join-a-household-from-an-invitation-implementation-design.md)
+
+- [x] Opening an invitation shows the join flow for that Household rather than a general application screen.
+- [x] Signed-out recipients complete Google sign-in before any slot choice is shown.
+- [x] OAuth completion resumes the preserved join action and opens the claimed Household on success.
+- [x] The join view shows only unclaimed named slots.
+- [x] Claiming a slot is atomic and prevents another account or repeated action from claiming it twice.
+- [x] A stale, revoked, already-claimed, or full-invitations link reports the failure clearly.
+- [x] An account cannot claim more than one slot in the same Household.
+- [x] Tests cover sign-in continuation, unclaimed-only choices, duplicate prevention, stale links, and full invitations.
 
 ## Manage Household Membership and Invitations
 
