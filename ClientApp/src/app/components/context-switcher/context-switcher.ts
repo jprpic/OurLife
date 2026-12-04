@@ -1,27 +1,40 @@
-import { Component, DestroyRef, ElementRef, NgZone, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, NgZone, OnInit, inject, signal, viewChild } from '@angular/core';
 
 import {
     HouseholdContextService,
     HouseholdMembership,
 } from '../../services/household-context.service';
+import { CreateHouseholdComponent } from '../create-household/create-household';
 
 @Component({
     selector: 'app-context-switcher',
-    imports: [],
+    imports: [CreateHouseholdComponent],
     templateUrl: './context-switcher.html',
     styleUrl: './context-switcher.css',
 })
-export class ContextSwitcherComponent {
+export class ContextSwitcherComponent implements OnInit {
     protected readonly context = inject(HouseholdContextService);
     private readonly zone = inject(NgZone);
     protected readonly open = signal(false);
     protected selectionError: 'unavailable' | 'persistence-failure' | null = null;
     protected readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+    protected readonly creating = signal(false);
 
     constructor() {
         inject(DestroyRef).onDestroy(() => {
             document.removeEventListener('keydown', this.onKeyDown);
         });
+    }
+
+    ngOnInit(): void {
+        if (new URLSearchParams(window.location.search).has('create-household')) {
+            this.open.set(true);
+            this.creating.set(true);
+            document.addEventListener('keydown', this.onKeyDown);
+            queueMicrotask(() => {
+                document.querySelector<HTMLButtonElement>('[data-context-sheet-close]')?.focus();
+            });
+        }
     }
 
     protected openSheet(): void {
@@ -36,6 +49,7 @@ export class ContextSwitcherComponent {
 
     protected closeSheet(): void {
         this.open.set(false);
+        this.creating.set(false);
         document.removeEventListener('keydown', this.onKeyDown);
         queueMicrotask(() => this.trigger()?.nativeElement.focus());
     }

@@ -1,0 +1,72 @@
+:host {
+    display: block;
+}
+
+.create-household {
+    display: grid;
+    gap: 12px;
+}
+
+.create-household h3 {
+    margin: 4px 0;
+}
+
+.create-household label,
+.slot-fields {
+    display: grid;
+    gap: 7px;
+}
+
+.slot-fields {
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.create-household input[type="text"],
+.create-household input[type="number"] {
+    min-height: 42px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 8px 10px;
+    background: transparent;
+    color: var(--text);
+}
+
+.claim-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    font: 700 .78rem Arial, sans-serif;
+}
+
+.action-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.action-row button,
+.create-household > button {
+    min-height: 42px;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 8px 12px;
+    background: transparent;
+    color: var(--text);
+    font: 700 .86rem Arial, sans-serif;
+}
+
+.primary-button {
+    background: var(--nav-active) !important;
+    color: var(--text-on-action) !important;
+}
+
+.invitation-link {
+    width: 100%;
+}
+
+.error-message {
+    margin: 0;
+    color: var(--text);
+}

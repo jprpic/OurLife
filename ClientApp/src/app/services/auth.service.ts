@@ -27,11 +27,11 @@ export class AuthService {
         this.destroyRef.onDestroy(() => subscription.unsubscribe());
     }
 
-    async signInWithGoogle(): Promise<void> {
+    async signInWithGoogle(returnTarget = '/account'): Promise<void> {
         const { error } = await this.client.auth.signInWithOAuth({
             provider: 'google',
             options: {
-                redirectTo: `${window.location.origin}/account`,
+                redirectTo: `${window.location.origin}${returnTarget.startsWith('/') ? returnTarget : `/${returnTarget}`}`,
             },
         });
 

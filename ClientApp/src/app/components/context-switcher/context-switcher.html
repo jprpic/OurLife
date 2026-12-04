@@ -31,6 +31,10 @@
                 >×</button>
             </div>
 
+            @if (creating()) {
+                <app-create-household (cancelled)="closeSheet()"></app-create-household>
+            } @else {
+
             @if (context.error()) {
                 <div class="context-error" role="alert">
                     <span>{{ context.error() }}</span>
@@ -74,7 +78,16 @@
                         }
                     </button>
                 }
+
+                <button type="button" class="create-household-button" (click)="creating.set(true)">
+                    <span>
+                        <strong>Create Household</strong>
+                        <small>Start a named Household</small>
+                    </span>
+                    <span aria-hidden="true">+</span>
+                </button>
             </div>
+            }
         </section>
     </div>
 }

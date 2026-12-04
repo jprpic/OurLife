@@ -134,6 +134,25 @@ export class HouseholdContextService {
         return 'selected';
     }
 
+    async registerAndActivateMembership(membership: HouseholdMembership):
+        Promise<'activated' | 'persistence-failure'> {
+        try {
+            this.writeSavedHouseholdId(membership.id);
+        } catch {
+            return 'persistence-failure';
+        }
+
+        if (!this.memberships().some((item) => item.id === membership.id)) {
+            this.memberships.set([...this.memberships(), membership]);
+        }
+        this.activeContext.set({
+            kind: 'household',
+            id: membership.id,
+            name: membership.name,
+        });
+        return 'activated';
+    }
+
     private parseMemberships(data: unknown): HouseholdMembership[] {
         if (!Array.isArray(data)) return [];
 

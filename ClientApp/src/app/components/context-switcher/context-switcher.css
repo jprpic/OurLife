@@ -102,6 +102,10 @@
     color: var(--text-muted);
 }
 
+.create-household-button {
+    border-style: dashed !important;
+}
+
 .context-error {
     display: flex;
     align-items: center;

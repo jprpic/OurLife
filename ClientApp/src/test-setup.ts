@@ -6,5 +6,13 @@ import { BrowserDynamicTestingModule, platformBrowserDynamicTesting } from '@ang
 import { beforeAll } from 'vitest';
 
 beforeAll(() => {
+    if (!globalThis.crypto.subtle) {
+        Object.defineProperty(globalThis.crypto, 'subtle', {
+            configurable: true,
+            value: {
+                digest: async () => new Uint8Array(32).buffer,
+            },
+        });
+    }
     TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
 });
