@@ -60,7 +60,7 @@ The account page at `/account` provides a Google OAuth login/logout test using S
 
 Before testing locally:
 
-1. In Supabase Auth URL Configuration, add `http://localhost:4200/account` to the allowed redirect URLs.
+1. In Supabase Auth URL Configuration, set the Site URL to `https://jprpic.github.io/OurLife/` and add `https://jprpic.github.io/OurLife/**` and `http://localhost:4200/**` to the allowed redirect URLs.
 2. In the Google OAuth client settings, ensure the authorized redirect URI is `https://mpywthnrnpuaiircjayd.supabase.co/auth/v1/callback`.
 3. Run `npm start` and open `http://localhost:4200/account`.
 

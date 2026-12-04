@@ -4,6 +4,11 @@ import type { User } from '@supabase/supabase-js';
 
 import { environment } from '../../environments/environment';
 
+export function buildOAuthRedirectUrl(returnTarget: string, baseUrl: string): string {
+    const relativeTarget = returnTarget.replace(/^\/+/, '');
+    return new URL(`./${relativeTarget}`, baseUrl).toString();
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
     readonly client = createClient(environment.supabaseUrl, environment.supabasePublishableKey, {
@@ -31,7 +36,7 @@ export class AuthService {
         const { error } = await this.client.auth.signInWithOAuth({
             provider: 'google',
             options: {
-                redirectTo: `${window.location.origin}${returnTarget.startsWith('/') ? returnTarget : `/${returnTarget}`}`,
+                redirectTo: buildOAuthRedirectUrl(returnTarget, document.baseURI),
             },
         });
 

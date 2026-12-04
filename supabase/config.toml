@@ -1,1 +1,8 @@
 project_id = "ourlife"
+
+[auth]
+site_url = "https://jprpic.github.io/OurLife/"
+additional_redirect_urls = [
+  "http://localhost:4200/**",
+  "https://jprpic.github.io/OurLife/**",
+]

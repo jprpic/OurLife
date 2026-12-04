@@ -28,6 +28,7 @@
           },
           "configurations": {
             "production": {
+              "baseHref": "/OurLife/",
               "budgets": [
                 {
                   "type": "initial",
