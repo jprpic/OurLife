@@ -28,6 +28,7 @@ export class TodoDetailPageComponent {
     protected readonly todo = signal<TodoItem | null>(null);
     protected readonly steps = signal<TodoStep[]>([]);
     protected readonly error = signal<string | null>(null);
+    protected readonly cachedAt = signal<string | null>(null);
     private routeId: string | null = null;
     protected readonly isSaving = signal(false);
     protected readonly note = signal('');
@@ -90,10 +91,21 @@ export class TodoDetailPageComponent {
 
     private async loadTodo(id: string, loadSequence: number): Promise<void> {
         try {
-            const todos = await this.todoService.getTodos();
+            const todoRead = await this.todoService.getTodos();
+            const todos = Array.isArray(todoRead) ? todoRead : todoRead.items;
             if (loadSequence !== this.routeLoadSequence) return;
             const item = todos.find((todo) => todo.id === id) ?? null;
-            const steps = item ? await this.todoService.getTodoSteps(item.id) : [];
+            const stepRead = item ? await this.todoService.getTodoSteps(item.id) : null;
+            const steps = stepRead
+                ? (Array.isArray(stepRead) ? stepRead : stepRead.items)
+                : [];
+            if (!Array.isArray(todoRead) && todoRead.source === 'cached') {
+                this.cachedAt.set(todoRead.cachedAt);
+            } else if (!Array.isArray(stepRead) && stepRead?.source === 'cached') {
+                this.cachedAt.set(stepRead.cachedAt);
+            } else {
+                this.cachedAt.set(null);
+            }
             if (loadSequence !== this.routeLoadSequence) return;
             this.todo.set(item);
             this.note.set(item?.note ?? '');
@@ -369,7 +381,8 @@ export class TodoDetailPageComponent {
             if (snapshot) this.steps.set(snapshot);
             else {
                 try {
-                    this.steps.set(await this.todoService.getTodoSteps(current.id));
+                    const stepRead = await this.todoService.getTodoSteps(current.id);
+                    this.steps.set(Array.isArray(stepRead) ? stepRead : stepRead.items);
                 } catch {
                     // Keep the visible write-error state when the read also fails.
                 }

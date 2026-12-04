@@ -60,8 +60,8 @@ describe('TodoDetailPageComponent step checklist', () => {
         routeParams = new BehaviorSubject(convertToParamMap({ id: todo.id }));
         router = { navigateByUrl: vi.fn() };
         service = {
-            getTodos: vi.fn().mockResolvedValue([todo]),
-            getTodoSteps: vi.fn().mockResolvedValue([firstStep]),
+            getTodos: vi.fn().mockResolvedValue({ source: 'personal', items: [todo] }),
+            getTodoSteps: vi.fn().mockResolvedValue({ source: 'personal', items: [firstStep] }),
             addTodoStep: vi.fn(),
             toggleTodoStep: vi.fn(),
             updateTodoStepTitle: vi.fn(),

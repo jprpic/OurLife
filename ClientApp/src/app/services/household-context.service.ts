@@ -3,6 +3,9 @@ import { Injectable, effect, inject, signal } from '@angular/core';
 import { AuthService } from './auth.service';
 
 export const HOUSEHOLD_CONTEXT_STORAGE_KEY = 'ourlife-active-household-id';
+export const HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY = 'ourlife-active-household-selection';
+export type HouseholdSelectionStatus = 'verified' | 'unverified';
+type SavedHouseholdSelection = { accountId: string; householdId: string; name: string };
 
 export type PersonalContext = { kind: 'personal' };
 export type HouseholdContext = { kind: 'household'; id: string; name: string };
@@ -25,6 +28,7 @@ export class HouseholdContextService {
     readonly memberships = signal<HouseholdMembership[]>([]);
     readonly loading = signal(false);
     readonly error = signal<string | null>(null);
+    readonly selectionStatus = signal<HouseholdSelectionStatus>('verified');
 
     constructor() {
         effect(() => {
@@ -39,6 +43,7 @@ export class HouseholdContextService {
                 this.memberships.set([]);
                 this.loading.set(false);
                 this.error.set(null);
+                this.selectionStatus.set('verified');
                 return;
             }
 
@@ -57,6 +62,7 @@ export class HouseholdContextService {
             this.memberships.set([]);
             this.loading.set(false);
             this.error.set(null);
+            this.selectionStatus.set('verified');
             return;
         }
 
@@ -72,10 +78,24 @@ export class HouseholdContextService {
         if (requestRevision !== this.revision) return;
 
         if (error) {
+            const saved = this.readSavedHouseholdSelection();
+            if (this.isNetworkError(error) && saved?.accountId === user.id) {
+                this.memberships.set([]);
+                this.activeContext.set({
+                    kind: 'household',
+                    id: saved.householdId,
+                    name: saved.name,
+                });
+                this.selectionStatus.set('unverified');
+                this.loading.set(false);
+                this.error.set('Could not verify Household membership. Showing saved data only.');
+                return;
+            }
             this.activeContext.set({ kind: 'personal' });
             this.memberships.set([]);
             this.loading.set(false);
             this.error.set('Could not load Household memberships.');
+            this.selectionStatus.set('verified');
             return;
         }
 
@@ -86,6 +106,7 @@ export class HouseholdContextService {
         const savedId = this.readSavedHouseholdId();
         if (!savedId) {
             this.activeContext.set({ kind: 'personal' });
+            this.selectionStatus.set('verified');
             return;
         }
 
@@ -96,6 +117,8 @@ export class HouseholdContextService {
                 id: matchingMembership.id,
                 name: matchingMembership.name,
             });
+            this.selectionStatus.set('verified');
+            this.writeSavedHouseholdSelection(user.id, matchingMembership);
         } else {
             try {
                 this.removeSavedHouseholdId();
@@ -103,6 +126,7 @@ export class HouseholdContextService {
                 // Keep Personal active even if storage cannot clear a stale ID.
             }
             this.activeContext.set({ kind: 'personal' });
+            this.selectionStatus.set('verified');
         }
     }
 
@@ -110,10 +134,12 @@ export class HouseholdContextService {
         if (request.kind === 'personal') {
             try {
                 this.removeSavedHouseholdId();
+                this.removeSavedHouseholdSelection();
             } catch {
                 return 'persistence-failure';
             }
             this.activeContext.set({ kind: 'personal' });
+            this.selectionStatus.set('verified');
             return 'selected';
         }
 
@@ -122,6 +148,8 @@ export class HouseholdContextService {
 
         try {
             this.writeSavedHouseholdId(membership.id);
+            const user = this.auth.user();
+            if (user) this.writeSavedHouseholdSelection(user.id, membership);
         } catch {
             return 'persistence-failure';
         }
@@ -131,6 +159,7 @@ export class HouseholdContextService {
             id: membership.id,
             name: membership.name,
         });
+        this.selectionStatus.set('verified');
         return 'selected';
     }
 
@@ -138,6 +167,8 @@ export class HouseholdContextService {
         Promise<'activated' | 'persistence-failure'> {
         try {
             this.writeSavedHouseholdId(membership.id);
+            const user = this.auth.user();
+            if (user) this.writeSavedHouseholdSelection(user.id, membership);
         } catch {
             return 'persistence-failure';
         }
@@ -150,6 +181,7 @@ export class HouseholdContextService {
             id: membership.id,
             name: membership.name,
         });
+        this.selectionStatus.set('verified');
         return 'activated';
     }
 
@@ -160,6 +192,8 @@ export class HouseholdContextService {
         const active = this.activeContext();
         if (active.kind === 'household' && active.id === householdId) {
             this.activeContext.set({ kind: 'household', id: householdId, name });
+            const user = this.auth.user();
+            if (user) this.writeSavedHouseholdSelection(user.id, { id: householdId, name });
         }
     }
 
@@ -169,10 +203,12 @@ export class HouseholdContextService {
         if (active.kind === 'household' && active.id === householdId) {
             try {
                 this.removeSavedHouseholdId();
+                this.removeSavedHouseholdSelection();
             } catch {
                 // Personal is authoritative in memory even if stale storage cannot be cleared.
             }
             this.activeContext.set({ kind: 'personal' });
+            this.selectionStatus.set('verified');
         }
     }
 
@@ -213,5 +249,50 @@ export class HouseholdContextService {
 
     private removeSavedHouseholdId(): void {
         window.localStorage.removeItem(HOUSEHOLD_CONTEXT_STORAGE_KEY);
+    }
+
+    private readSavedHouseholdSelection(): SavedHouseholdSelection | null {
+        try {
+            const raw = window.localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw) as Partial<SavedHouseholdSelection>;
+            if (
+                typeof parsed.accountId !== 'string'
+                || typeof parsed.householdId !== 'string'
+                || typeof parsed.name !== 'string'
+            ) return null;
+            return {
+                accountId: parsed.accountId,
+                householdId: parsed.householdId,
+                name: parsed.name,
+            };
+        } catch {
+            return null;
+        }
+    }
+
+    private writeSavedHouseholdSelection(accountId: string, membership: HouseholdMembership): void {
+        window.localStorage.setItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY, JSON.stringify({
+            accountId,
+            householdId: membership.id,
+            name: membership.name,
+        } satisfies SavedHouseholdSelection));
+    }
+
+    private removeSavedHouseholdSelection(): void {
+        window.localStorage.removeItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY);
+    }
+
+    private isNetworkError(error: unknown): boolean {
+        if (!error || typeof error !== 'object') return false;
+        if (!navigator.onLine) return true;
+        const record = error as Record<string, unknown>;
+        const message = typeof record['message'] === 'string' ? record['message'].toLowerCase() : '';
+        const status = record['status'];
+        return status === 0
+            || message.includes('offline')
+            || message.includes('network')
+            || message.includes('fetch')
+            || message.includes('connection');
     }
 }

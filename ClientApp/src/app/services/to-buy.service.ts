@@ -4,15 +4,23 @@ import { createStore, get, set } from 'idb-keyval';
 import { ShoppingCategoryId, ShoppingItem } from '../models/shopping.model';
 import { capitalizeTodoTitle } from '../utils/todo-title.utils';
 import { AuthService } from './auth.service';
-import { HouseholdContextService } from './household-context.service';
+import { HouseholdContextService, HouseholdSelectionStatus } from './household-context.service';
 
 const toBuyStore = createStore('our-life-to-buy-db', 'to-buy-store');
 const toBuyKey = 'shopping-items';
 
 export type ShoppingDataErrorReason = 'needs-connection' | 'unavailable-membership';
 
+export type ShoppingReadResult =
+    | { source: 'personal' | 'live'; items: ShoppingItem[] }
+    | { source: 'cached'; items: ShoppingItem[]; cachedAt: string };
+
+type ShoppingSnapshot = { items: ShoppingItem[]; cachedAt: string };
+const SHOPPING_CACHE_FRESHNESS_MS = 7 * 24 * 60 * 60 * 1000;
+const shoppingSnapshotKeyPrefix = 'household-shopping:';
+
 export class ShoppingDataError extends Error {
-    constructor(readonly reason: ShoppingDataErrorReason) {
+    constructor(readonly reason: ShoppingDataErrorReason, readonly originalCause?: unknown) {
         super(reason);
         this.name = 'ShoppingDataError';
     }
@@ -26,21 +34,21 @@ export class ToBuyService {
         @Optional() private readonly context: HouseholdContextService | null = null,
     ) { }
 
-    async getItems(): Promise<ShoppingItem[]> {
+    async getItems(): Promise<ShoppingReadResult> {
         const household = this.activeHousehold();
-        if (household) return this.getHouseholdItems(household.id);
+        if (household) return this.getHouseholdItemsRead(household);
         if (!this.hasIndexedDb) {
-            return [];
+            return { source: 'personal', items: [] };
         }
 
         const items = await get<ShoppingItem[]>(toBuyKey, toBuyStore);
-        return items ?? [];
+        return { source: 'personal', items: items ?? [] };
     }
 
     async addItem(title: string, categoryId: ShoppingCategoryId): Promise<ShoppingItem[]> {
         const trimmed = title.trim();
         if (!trimmed) {
-            return this.getItems();
+            return this.readItems();
         }
 
         const household = this.activeHousehold();
@@ -62,7 +70,7 @@ export class ToBuyService {
             return this.getHouseholdItems(household.id);
         }
 
-        const items = await this.getItems();
+        const items = await this.readItems();
         const item: ShoppingItem = {
             id: crypto.randomUUID(),
             title: capitalizeTodoTitle(trimmed),
@@ -97,7 +105,7 @@ export class ToBuyService {
             return this.getHouseholdItems(household.id);
         }
 
-        const items = await this.getItems();
+        const items = await this.readItems();
         const categoryItems = items.filter((item) => item.categoryId === categoryId);
         const orderedIds = new Set(orderedItemIds);
 
@@ -137,7 +145,7 @@ export class ToBuyService {
             return this.getHouseholdItems(household.id);
         }
 
-        const items = await this.getItems();
+        const items = await this.readItems();
         const updated = items.map((item) => item.id === id ? { ...item, checked: !item.checked } : item);
         return this.saveItems(updated);
     }
@@ -157,7 +165,7 @@ export class ToBuyService {
             return this.getHouseholdItems(household.id);
         }
 
-        const items = await this.getItems();
+        const items = await this.readItems();
         const remaining = items.filter((item) => !item.checked);
         return this.saveItems(remaining);
     }
@@ -175,7 +183,11 @@ export class ToBuyService {
         if (!this.context) return null;
         const active = this.context.activeContext();
         if (active.kind !== 'household') return null;
-        if (!this.context.memberships().some((membership) => membership.id === active.id)) {
+        const selectionStatus = (this.context as HouseholdContextService & {
+            selectionStatus?: () => HouseholdSelectionStatus;
+        }).selectionStatus?.();
+        if (selectionStatus !== 'unverified'
+            && !this.context.memberships().some((membership) => membership.id === active.id)) {
             this.context.reconcileRemovedMembership(active.id);
             throw new ShoppingDataError('unavailable-membership');
         }
@@ -187,6 +199,52 @@ export class ToBuyService {
         return this.auth.client;
     }
 
+    private async readItems(): Promise<ShoppingItem[]> {
+        return (await this.getItems()).items;
+    }
+
+    private snapshotKey(householdId: string): string {
+        const accountId = this.auth?.user()?.id ?? 'signed-out';
+        return `${shoppingSnapshotKeyPrefix}${accountId}:${householdId}:shopping-items`;
+    }
+
+    private async getHouseholdItemsRead(
+        household: { kind: 'household'; id: string; name: string },
+    ): Promise<ShoppingReadResult> {
+        const key = this.snapshotKey(household.id);
+        try {
+            const items = await this.getHouseholdItems(household.id);
+            await set(key, {
+                items,
+                cachedAt: new Date().toISOString(),
+            } satisfies ShoppingSnapshot, toBuyStore);
+            return { source: 'live', items };
+        } catch (error) {
+            if (!this.isNetworkError(error)) throw new ShoppingDataError('needs-connection');
+            const snapshot = await get<ShoppingSnapshot>(key, toBuyStore);
+            if (snapshot && Date.now() - new Date(snapshot.cachedAt).getTime() <= SHOPPING_CACHE_FRESHNESS_MS) {
+                return { source: 'cached', items: snapshot.items, cachedAt: snapshot.cachedAt };
+            }
+            throw new ShoppingDataError('needs-connection');
+        }
+    }
+
+    private isNetworkError(error: unknown): boolean {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
+        if (error instanceof ShoppingDataError) {
+            if (error.originalCause) return this.isNetworkError(error.originalCause);
+            return false;
+        }
+        if (!error || typeof error !== 'object') return false;
+        const record = error as Record<string, unknown>;
+        const message = typeof record['message'] === 'string' ? record['message'].toLowerCase() : '';
+        return record['status'] === 0
+            || message.includes('offline')
+            || message.includes('network')
+            || message.includes('fetch')
+            || message.includes('connection');
+    }
+
     private async getHouseholdItems(householdId: string): Promise<ShoppingItem[]> {
         const client = this.requireClient();
         const { data, error } = await client
@@ -196,7 +254,7 @@ export class ToBuyService {
             .order('category_id', { ascending: true })
             .order('position', { ascending: true })
             .order('created_at', { ascending: false });
-        if (error || !Array.isArray(data)) throw new ShoppingDataError('needs-connection');
+        if (error || !Array.isArray(data)) throw new ShoppingDataError('needs-connection', error);
 
         return data.flatMap((row) => {
             if (!row || typeof row !== 'object') return [];

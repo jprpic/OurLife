@@ -27,7 +27,7 @@ describe('ToBuyPageComponent', () => {
 
     beforeEach(async () => {
         service = {
-            getItems: vi.fn().mockResolvedValue(items),
+            getItems: vi.fn().mockResolvedValue({ source: 'personal', items }),
             addItem: vi.fn().mockImplementation(async (title: string, categoryId: string) => [
                 { id: 'new-1', title, categoryId, checked: false, createdAt: '2026-12-04T12:00:00.000Z' },
                 ...items,

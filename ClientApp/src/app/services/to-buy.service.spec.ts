@@ -29,7 +29,7 @@ describe('ToBuyService ordering', () => {
         ];
         await set(shoppingKey, legacyItems, shoppingStore);
 
-        const items = await service.getItems();
+        const items = (await service.getItems()).items;
         expect(items).toEqual(legacyItems);
         expect(await get<ShoppingItem[]>(shoppingKey, shoppingStore)).toEqual(legacyItems);
     });
@@ -56,6 +56,59 @@ describe('ToBuyService ordering', () => {
 });
 
 describe('ToBuyService Household scope', () => {
+    it('uses live Shopping rows first and a fresh scoped snapshot only for network failure', async () => {
+        let shoppingResult: { data: unknown; error: { message: string } | null } = {
+            data: [{
+                id: 'item-1',
+                household_id: 'household-1',
+                title: 'Milk',
+                category_id: 'groceries',
+                position: 0,
+                checked: false,
+                created_at: '2026-12-04T12:00:00.000Z',
+            }],
+            error: null,
+        };
+        const order3 = vi.fn(async () => shoppingResult);
+        const order2 = vi.fn(() => ({ order: order3 }));
+        const order1 = vi.fn(() => ({ order: order2 }));
+        const eq = vi.fn(() => ({ order: order1 }));
+        const select = vi.fn(() => ({ eq }));
+
+        TestBed.configureTestingModule({
+            providers: [
+                ToBuyService,
+                {
+                    provide: AuthService,
+                    useValue: {
+                        user: signal({ id: 'user-1' }),
+                        client: { from: vi.fn(() => ({ select })) },
+                    },
+                },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
+                        selectionStatus: signal('verified'),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        });
+
+        const service = TestBed.inject(ToBuyService);
+        expect((await service.getItems()).source).toBe('live');
+
+        shoppingResult = { data: null, error: { message: 'offline' } };
+        const cached = await service.getItems();
+        expect(cached.source).toBe('cached');
+        expect(cached.items).toMatchObject([{ id: 'item-1', title: 'Milk' }]);
+
+        shoppingResult = { data: [], error: null };
+        expect(await service.getItems()).toEqual({ source: 'live', items: [] });
+    });
+
     it('adds and maps an item with its selected category', async () => {
         const insert = vi.fn(() => ({
             select: vi.fn(async () => ({

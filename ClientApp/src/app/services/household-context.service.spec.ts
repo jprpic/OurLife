@@ -161,7 +161,12 @@ describe('HouseholdContextService', () => {
 
         membershipResult = { data: null, error: { message: 'offline' } };
         await service.refreshMemberships();
-        expect(service.activeContext()).toEqual({ kind: 'personal' });
+        expect(service.activeContext()).toEqual({
+            kind: 'household',
+            id: 'household-1',
+            name: 'Family',
+        });
+        expect(service.selectionStatus()).toBe('unverified');
         expect(service.memberships()).toEqual([]);
         expect(localStorage.getItem(HOUSEHOLD_CONTEXT_STORAGE_KEY)).toBe('household-1');
     });

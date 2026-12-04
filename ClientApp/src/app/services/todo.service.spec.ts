@@ -10,6 +10,65 @@ import { HouseholdContextService } from './household-context.service';
 import { TODO_STORE, TodoService, TodoWriteError } from './todo.service';
 
 describe('TodoService Household scope', () => {
+    it('prefers live Todo reads and falls back to a fresh scoped snapshot only on network failure', async () => {
+        let todoResult: { data: unknown; error: { message: string } | null } = {
+            data: [{
+                id: 'todo-1',
+                household_id: 'household-1',
+                title: 'Cached task',
+                description: null,
+                created_at: '2026-12-04T12:00:00.000Z',
+                completed_at: null,
+                favorite: false,
+            }],
+            error: null,
+        };
+        const order = vi.fn(async () => todoResult);
+        const eq = vi.fn(() => ({ order }));
+        const select = vi.fn(() => ({ eq }));
+
+        TestBed.configureTestingModule({
+            providers: [
+                TodoService,
+                { provide: TODO_STORE, useValue: createStore(`todo-cache-${crypto.randomUUID()}`, 'test-store') },
+                {
+                    provide: AuthService,
+                    useValue: {
+                        user: signal({ id: 'user-1' }),
+                        client: { from: vi.fn(() => ({ select })) },
+                    },
+                },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
+                        selectionStatus: signal('verified'),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        });
+
+        const service = TestBed.inject(TodoService);
+        const live = await service.getTodos();
+        expect(live.source).toBe('live');
+        expect(live.items).toMatchObject([{ id: 'todo-1', title: 'Cached task' }]);
+
+        todoResult = { data: null, error: { message: 'offline' } };
+        const cached = await service.getTodos();
+        expect(cached.source).toBe('cached');
+        expect(cached.items).toMatchObject([{ id: 'todo-1', title: 'Cached task' }]);
+
+        todoResult = { data: [], error: null };
+        const emptyLive = await service.getTodos();
+        expect(emptyLive).toEqual({ source: 'live', items: [] });
+
+        todoResult = { data: null, error: { message: 'offline' } };
+        const emptyCached = await service.getTodos();
+        expect(emptyCached).toEqual(expect.objectContaining({ source: 'cached', items: [] }));
+    });
+
     it('adds a Todo to the active Household after a confirming row is returned', async () => {
         const insert = vi.fn(() => ({
             select: vi.fn(async () => ({
@@ -155,7 +214,7 @@ describe('TodoService todo steps', () => {
         expect(await service.addTodoStep(todo.id, '   ')).toBeNull();
 
         const reloaded = new TodoService(store);
-        const steps = await reloaded.getTodoSteps(todo.id);
+        const steps = (await reloaded.getTodoSteps(todo.id)).items;
         expect(steps.map(({ title, position }) => ({ title, position }))).toEqual([
             { title: 'Prepare ingredients', position: 0 },
             { title: 'Chop vegetables', position: 1 },
@@ -175,12 +234,12 @@ describe('TodoService todo steps', () => {
         await service.reorderTodoSteps(firstTodo.id, [secondStep!.id, firstStep!.id]);
 
         const reloaded = new TodoService(store);
-        const reordered = await reloaded.getTodoSteps(firstTodo.id);
+        const reordered = (await reloaded.getTodoSteps(firstTodo.id)).items;
         expect(reordered.map(({ id, position, completed }) => ({ id, position, completed }))).toEqual([
             { id: secondStep!.id, position: 0, completed: true },
             { id: firstStep!.id, position: 1, completed: false },
         ]);
-        expect(await reloaded.getTodoSteps(secondTodo.id)).toMatchObject([
+        expect((await reloaded.getTodoSteps(secondTodo.id)).items).toMatchObject([
             { id: otherStep!.id, title: 'Other todo', position: 0, completed: false },
         ]);
     });
@@ -204,7 +263,7 @@ describe('TodoService todo steps', () => {
         ]);
 
         const reloaded = new TodoService(store);
-        expect(await reloaded.getTodoSteps(todo.id)).toMatchObject([
+        expect((await reloaded.getTodoSteps(todo.id)).items).toMatchObject([
             { id: remainingStep!.id, title: 'Keep this', position: 0 },
         ]);
     });
@@ -216,20 +275,20 @@ describe('TodoService todo steps', () => {
         const step = await service.addTodoStep(todos[0].id, 'child action');
 
         await service.toggleTodoStep(step!.id);
-        expect((await service.getTodos())[0].completedAt).toBeNull();
-        expect((await service.getTodoSteps(todos[0].id))[0].completed).toBe(true);
+        expect((await service.getTodos()).items[0].completedAt).toBeNull();
+        expect((await service.getTodoSteps(todos[0].id)).items[0].completed).toBe(true);
 
         await service.toggleTodo(todos[0].id);
-        expect((await service.getTodos())[0].completedAt).not.toBeNull();
-        expect((await service.getTodoSteps(todos[0].id))[0].completed).toBe(true);
+        expect((await service.getTodos()).items[0].completedAt).not.toBeNull();
+        expect((await service.getTodoSteps(todos[0].id)).items[0].completed).toBe(true);
 
         await service.toggleTodo(todos[0].id);
-        expect((await service.getTodos())[0].completedAt).toBeNull();
-        expect((await service.getTodoSteps(todos[0].id))[0].completed).toBe(true);
+        expect((await service.getTodos()).items[0].completedAt).toBeNull();
+        expect((await service.getTodoSteps(todos[0].id)).items[0].completed).toBe(true);
 
         await service.toggleTodoStep(step!.id);
-        expect((await service.getTodos())[0].completedAt).toBeNull();
-        expect((await service.getTodoSteps(todos[0].id))[0].completed).toBe(false);
+        expect((await service.getTodos()).items[0].completedAt).toBeNull();
+        expect((await service.getTodoSteps(todos[0].id)).items[0].completed).toBe(false);
     });
 
     it('removes a deleted todo and its steps without affecting other todos', async () => {
@@ -243,9 +302,9 @@ describe('TodoService todo steps', () => {
         await service.deleteTodo(deletedTodo.id);
 
         const reloaded = new TodoService(store);
-        expect((await reloaded.getTodos()).map(({ id }) => id)).toEqual([retainedTodo.id]);
-        expect(await reloaded.getTodoSteps(deletedTodo.id)).toEqual([]);
-        expect(await reloaded.getTodoSteps(retainedTodo.id)).toMatchObject([
+        expect((await reloaded.getTodos()).items.map(({ id }) => id)).toEqual([retainedTodo.id]);
+        expect((await reloaded.getTodoSteps(deletedTodo.id)).items).toEqual([]);
+        expect((await reloaded.getTodoSteps(retainedTodo.id)).items).toMatchObject([
             { id: retainedStep!.id, title: 'Keep this step', position: 0 },
         ]);
     });

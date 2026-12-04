@@ -142,10 +142,12 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Share Todo and Todo Steps in a Household; Share the Shopping List in a Household.
 
-- [ ] Personal IndexedDB Todo, Todo step, and Shopping item actions remain available offline.
-- [ ] Household reads may use recent cached data only as continuity while clearly remaining secondary to live data.
-- [ ] Cached Household reads are read-only during an outage and are never presented as successful Household mutations.
-- [ ] Household writes show a needs-connection error and make no optimistic success claim.
+**Implementation design:** [Harden Household Continuity and Offline Behavior](./harden-household-continuity-and-offline-behavior-implementation-design.md)
+
+- [x] Personal IndexedDB Todo, Todo step, and Shopping item actions remain available offline.
+- [x] Household reads may use recent cached data only as continuity while clearly remaining secondary to live data.
+- [x] Cached Household reads are read-only during an outage and are never presented as successful Household mutations.
+- [x] Household writes show a needs-connection error and make no optimistic success claim.
 - [ ] Loading, success, and error states are named, visible, keyboard usable, and accessible in the sheet and content screens.
 - [ ] Google OAuth failure leaves the user signed in with a recoverable create or join error.
 - [ ] The sheet and app shell fit small screens with safe-area spacing and remain usable with keyboard and assistive technology.

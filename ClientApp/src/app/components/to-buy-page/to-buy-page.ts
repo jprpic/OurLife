@@ -26,6 +26,7 @@ export class ToBuyPageComponent {
     protected readonly reorderAnnouncement = signal('');
     protected readonly loading = signal(false);
     protected readonly error = signal<string | null>(null);
+    protected readonly cachedAt = signal<string | null>(null);
     private keyboardReorderSnapshot: ShoppingItem[] | null = null;
 
     protected readonly visibleCategories = computed(() =>
@@ -217,9 +218,11 @@ export class ToBuyPageComponent {
         this.loading.set(true);
         this.items.set([]);
         try {
-            const items = await this.toBuyService.getItems();
+            const result = await this.toBuyService.getItems();
+            const items = Array.isArray(result) ? result : result.items;
             if (revision !== this.loadRevision) return;
             this.items.set(items);
+            this.cachedAt.set(!Array.isArray(result) && result.source === 'cached' ? result.cachedAt : null);
             this.error.set(null);
         } catch (error) {
             if (revision !== this.loadRevision) return;

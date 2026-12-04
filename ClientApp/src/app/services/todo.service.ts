@@ -5,7 +5,7 @@ import { TodoItem } from '../models/todo.model';
 import { TodoStep } from '../models/todo-step.model';
 import { capitalizeTodoTitle } from '../utils/todo-title.utils';
 import { AuthService } from './auth.service';
-import { HouseholdContextService } from './household-context.service';
+import { HouseholdContextService, HouseholdSelectionStatus } from './household-context.service';
 
 export const TODO_STORE = new InjectionToken<UseStore>('TODO_STORE', {
     providedIn: 'root',
@@ -16,8 +16,19 @@ const todoStepKeyPrefix = 'todo-step:';
 
 export type TodoWriteErrorReason = 'needs-connection' | 'unavailable-membership';
 
+export type TodoReadResult =
+    | { source: 'personal' | 'live'; items: TodoItem[] }
+    | { source: 'cached'; items: TodoItem[]; cachedAt: string };
+
+export type TodoStepReadResult =
+    | { source: 'personal' | 'live'; items: TodoStep[] }
+    | { source: 'cached'; items: TodoStep[]; cachedAt: string };
+
+type HouseholdSnapshot<T> = { items: T[]; cachedAt: string };
+const HOUSEHOLD_CACHE_FRESHNESS_MS = 7 * 24 * 60 * 60 * 1000;
+
 export class TodoWriteError extends Error {
-    constructor(readonly reason: TodoWriteErrorReason) {
+    constructor(readonly reason: TodoWriteErrorReason, readonly originalCause?: unknown) {
         super(reason);
         this.name = 'TodoWriteError';
     }
@@ -31,20 +42,21 @@ export class TodoService {
         @Optional() private readonly context: HouseholdContextService | null = null,
     ) { }
 
-    async getTodos(): Promise<TodoItem[]> {
-        if (this.activeHousehold()) {
-            return this.getHouseholdTodos(this.activeHousehold()!.id);
-        }
+    async getTodos(): Promise<TodoReadResult> {
+        const household = this.activeHousehold();
+        if (household) return this.getHouseholdTodosRead(household);
         const todos = await get<TodoItem[]>(todosKey, this.store);
-        return todos ?? [];
+        return { source: 'personal', items: todos ?? [] };
     }
 
-    async getTodoSteps(todoId: string): Promise<TodoStep[]> {
-        if (this.activeHousehold()) {
-            return this.getHouseholdTodoSteps(this.activeHousehold()!.id, todoId);
-        }
+    async getTodoSteps(todoId: string): Promise<TodoStepReadResult> {
+        const household = this.activeHousehold();
+        if (household) return this.getHouseholdTodoStepsRead(household, todoId);
         const steps = await this.getAllTodoSteps();
-        return steps.filter((step) => step.todoId === todoId).sort((left, right) => left.position - right.position);
+        return {
+            source: 'personal',
+            items: steps.filter((step) => step.todoId === todoId).sort((left, right) => left.position - right.position),
+        };
     }
 
     async addTodoStep(todoId: string, title: string): Promise<TodoStep | null> {
@@ -68,7 +80,7 @@ export class TodoService {
             const row = Array.isArray(data) ? data[0] : null;
             return row ? this.mapTodoStep(row) : null;
         }
-        if (!(await this.getTodos()).some((todo) => todo.id === todoId)) return null;
+        if (!(await this.readTodoItems()).some((todo) => todo.id === todoId)) return null;
 
         const steps = await this.getAllTodoSteps();
         const todoSteps = steps.filter((step) => step.todoId === todoId);
@@ -210,7 +222,7 @@ export class TodoService {
     }
 
     async addTodo(title: string): Promise<TodoItem[]> {
-        if (!title.trim()) return this.getTodos();
+        if (!title.trim()) return this.readTodoItems();
         const household = this.activeHousehold();
         if (household) {
             const { data, error } = await this.auth!.client
@@ -227,7 +239,7 @@ export class TodoService {
             if (!row) throw new TodoWriteError('needs-connection');
             return this.getHouseholdTodos(household.id);
         }
-        const todos = await this.getTodos();
+        const todos = await this.readTodoItems();
         const todo: TodoItem = {
             id: crypto.randomUUID(),
             title: capitalizeTodoTitle(title),
@@ -240,7 +252,7 @@ export class TodoService {
     }
 
     async updateTodo(todo: TodoItem): Promise<TodoItem[]> {
-        if (!todo.title.trim()) return this.getTodos();
+        if (!todo.title.trim()) return this.readTodoItems();
         const household = this.activeHousehold();
         if (household) {
             const existing = await this.getHouseholdTodos(household.id);
@@ -261,7 +273,7 @@ export class TodoService {
             if (!row) throw new TodoWriteError('needs-connection');
             return this.getHouseholdTodos(household.id);
         }
-        const todos = await this.getTodos();
+        const todos = await this.readTodoItems();
         const updatedTodo = { ...todo, title: capitalizeTodoTitle(todo.title) };
         const updated = todos.map((item) => item.id === todo.id ? { ...item, ...updatedTodo } : item);
         return this.saveTodos(updated);
@@ -281,7 +293,7 @@ export class TodoService {
             if (error) throw new TodoWriteError('needs-connection');
             return this.getHouseholdTodos(household.id);
         }
-        const todos = await this.getTodos();
+        const todos = await this.readTodoItems();
         const steps = await this.getAllTodoSteps();
         await Promise.all(steps
             .filter((step) => step.todoId === id)
@@ -312,7 +324,7 @@ export class TodoService {
             if (!Array.isArray(data) || data.length !== 1) throw new TodoWriteError('needs-connection');
             return this.getHouseholdTodos(household.id);
         }
-        const todos = await this.getTodos();
+        const todos = await this.readTodoItems();
         const updated = todos.map((todo) => {
             if (todo.id !== id) return todo;
 
@@ -350,7 +362,7 @@ export class TodoService {
             if (!Array.isArray(data) || data.length !== 1) throw new TodoWriteError('needs-connection');
             return this.getHouseholdTodos(household.id);
         }
-        const todos = await this.getTodos();
+        const todos = await this.readTodoItems();
         const updated = todos.map((todo) => todo.id === id
             ? { ...todo, favorite: !todo.favorite }
             : todo);
@@ -366,7 +378,11 @@ export class TodoService {
         if (!this.context) return null;
         const active = this.context.activeContext();
         if (active.kind !== 'household') return null;
-        if (!this.context.memberships().some((membership) => membership.id === active.id)) {
+        const selectionStatus = (this.context as HouseholdContextService & {
+            selectionStatus?: () => HouseholdSelectionStatus;
+        }).selectionStatus?.();
+        if (selectionStatus !== 'unverified'
+            && !this.context.memberships().some((membership) => membership.id === active.id)) {
             this.context.reconcileRemovedMembership(active.id);
             throw new TodoWriteError('unavailable-membership');
         }
@@ -378,6 +394,71 @@ export class TodoService {
         return this.auth.client;
     }
 
+    private async readTodoItems(): Promise<TodoItem[]> {
+        return (await this.getTodos()).items;
+    }
+
+    private accountId(): string | null {
+        return this.auth?.user()?.id ?? null;
+    }
+
+    private snapshotKey(householdId: string, resource: string): string {
+        return `household:${this.accountId() ?? 'signed-out'}:${householdId}:${resource}`;
+    }
+
+    private async getHouseholdTodosRead(
+        household: { kind: 'household'; id: string; name: string },
+    ): Promise<TodoReadResult> {
+        const key = this.snapshotKey(household.id, 'todos');
+        try {
+            const items = await this.getHouseholdTodos(household.id);
+            await set(key, { items, cachedAt: new Date().toISOString() } satisfies HouseholdSnapshot<TodoItem>, this.store);
+            return { source: 'live', items };
+        } catch (error) {
+            if (!this.isNetworkError(error)) throw new TodoWriteError('needs-connection');
+            const snapshot = await get<HouseholdSnapshot<TodoItem>>(key, this.store);
+            if (snapshot && Date.now() - new Date(snapshot.cachedAt).getTime() <= HOUSEHOLD_CACHE_FRESHNESS_MS) {
+                return { source: 'cached', items: snapshot.items, cachedAt: snapshot.cachedAt };
+            }
+            throw new TodoWriteError('needs-connection');
+        }
+    }
+
+    private async getHouseholdTodoStepsRead(
+        household: { kind: 'household'; id: string; name: string },
+        todoId: string,
+    ): Promise<TodoStepReadResult> {
+        const key = this.snapshotKey(household.id, `todo-steps:${todoId}`);
+        try {
+            const items = await this.getHouseholdTodoSteps(household.id, todoId);
+            await set(key, { items, cachedAt: new Date().toISOString() } satisfies HouseholdSnapshot<TodoStep>, this.store);
+            return { source: 'live', items };
+        } catch (error) {
+            if (!this.isNetworkError(error)) throw new TodoWriteError('needs-connection');
+            const snapshot = await get<HouseholdSnapshot<TodoStep>>(key, this.store);
+            if (snapshot && Date.now() - new Date(snapshot.cachedAt).getTime() <= HOUSEHOLD_CACHE_FRESHNESS_MS) {
+                return { source: 'cached', items: snapshot.items, cachedAt: snapshot.cachedAt };
+            }
+            throw new TodoWriteError('needs-connection');
+        }
+    }
+
+    private isNetworkError(error: unknown): boolean {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
+        if (error instanceof TodoWriteError) {
+            if (error.originalCause) return this.isNetworkError(error.originalCause);
+            return false;
+        }
+        if (!error || typeof error !== 'object') return false;
+        const record = error as Record<string, unknown>;
+        const message = typeof record['message'] === 'string' ? record['message'].toLowerCase() : '';
+        return record['status'] === 0
+            || message.includes('offline')
+            || message.includes('network')
+            || message.includes('fetch')
+            || message.includes('connection');
+    }
+
     private async getHouseholdTodos(householdId: string): Promise<TodoItem[]> {
         const client = this.requireClient();
         const { data, error } = await client
@@ -385,7 +466,7 @@ export class TodoService {
             .select('id, household_id, title, description, created_at, completed_at, favorite')
             .eq('household_id', householdId)
             .order('created_at', { ascending: false });
-        if (error || !Array.isArray(data)) throw new TodoWriteError('needs-connection');
+        if (error || !Array.isArray(data)) throw new TodoWriteError('needs-connection', error);
         return data.flatMap((row) => {
             if (!row || typeof row !== 'object') return [];
             const record = row as Record<string, unknown>;
@@ -402,7 +483,7 @@ export class TodoService {
             .eq('household_id', householdId)
             .eq('todo_id', todoId)
             .order('position', { ascending: true });
-        if (error || !Array.isArray(data)) throw new TodoWriteError('needs-connection');
+        if (error || !Array.isArray(data)) throw new TodoWriteError('needs-connection', error);
         return data.flatMap((row) => {
             if (!row || typeof row !== 'object') return [];
             const record = row as Record<string, unknown>;
