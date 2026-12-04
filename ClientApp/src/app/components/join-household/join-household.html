@@ -1,0 +1,41 @@
+<section class="join-household" aria-live="polite">
+  @if (busy()) {
+    <h2>Opening invitation...</h2>
+    <p>Checking the Household and available slots.</p>
+  } @else if (result(); as current) {
+    @if (current.kind === 'sign-in-required') {
+      <h2>Join this Household</h2>
+      <p>Sign in with Google before choosing an available slot.</p>
+      <button type="button" class="primary-button" (click)="continueWithGoogle()">
+        Continue with Google
+      </button>
+    } @else if (current.kind === 'authentication-started') {
+      <h2>Continue in Google</h2>
+      <p>Complete sign-in, then return to this invitation.</p>
+    } @else if (current.kind === 'ready') {
+      <h2>Join {{ current.household.name }}</h2>
+      @if (current.unclaimedSlots.length) {
+        <p>Choose one available slot:</p>
+        <div class="slot-list">
+          @for (slot of current.unclaimedSlots; track slot.key) {
+            <button type="button" (click)="claimSlot(slot.key)">
+              {{ slot.name }}
+            </button>
+          }
+        </div>
+      } @else {
+        <p>This invitation has no available slots.</p>
+      }
+    } @else if (current.kind === 'joined') {
+      <h2>{{ current.household.name }} is open</h2>
+      <p>{{ current.alreadyMember ? 'You are already a member.' : 'Your slot is claimed.' }}</p>
+      <button type="button" class="primary-button" (click)="openHousehold()">Open Household</button>
+    } @else if (current.kind === 'failed') {
+      <h2>Could not join</h2>
+      <p class="error-message" role="alert">{{ errorMessage() }}</p>
+      @if (current.recoverable) {
+        <button type="button" (click)="retry()">Retry</button>
+      }
+    }
+  }
+</section>

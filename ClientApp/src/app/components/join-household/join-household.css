@@ -1,0 +1,18 @@
+.join-household {
+  max-width: 32rem;
+}
+
+.slot-list,
+.join-household {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.slot-list button,
+.join-household button {
+  min-height: 2.75rem;
+}
+
+.error-message {
+  color: var(--danger, #b42318);
+}
