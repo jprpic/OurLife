@@ -14,12 +14,12 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Implementation design:** [Establish the Household Data Foundation](./establish-the-household-data-foundation-implementation-design.md)
 
-- [ ] The database defines households, fixed named member slots, household membership, shared Todo, Todo step, and Shopping item records, and invitation tokens.
-- [ ] Database constraints enforce unique member slots, one-slot-per-account membership, valid foreign keys, active invitation-token behavior, and Todo step ownership.
-- [ ] Deleting a household Todo removes its household Todo steps.
-- [ ] Row-level security allows reads and mutations only to current claimed members of the target household.
-- [ ] Unauthenticated users and unrelated accounts receive no household row access.
-- [ ] Integration tests cover constraints, delete cascading, and household isolation.
+- [x] The database defines households, fixed named member slots, household membership, shared Todo, Todo step, and Shopping item records, and invitation tokens.
+- [x] Database constraints enforce unique member slots, one-slot-per-account membership, valid foreign keys, active invitation-token behavior, and Todo step ownership.
+- [x] Deleting a household Todo removes its household Todo steps.
+- [x] Row-level security allows reads and mutations only to current claimed members of the target household.
+- [x] Unauthenticated users and unrelated accounts receive no household row access.
+- [x] Integration tests cover constraints, delete cascading, and household isolation.
 
 ## Add Personal and Household Context Switching
 
