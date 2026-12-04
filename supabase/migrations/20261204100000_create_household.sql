@@ -17,7 +17,7 @@ create or replace function public.create_household(
 returns table (household_id uuid, household_name text)
 language plpgsql
 security definer
-set search_path = pg_catalog, pg_temp
+set search_path = pg_catalog, extensions, pg_temp
 as $$
 declare
     v_user_id uuid := auth.uid();

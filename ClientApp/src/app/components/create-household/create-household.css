@@ -9,6 +9,7 @@
 
 .create-household h3 {
     margin: 4px 0;
+    color: var(--accent);
 }
 
 .create-household label,
@@ -17,19 +18,43 @@
     gap: 7px;
 }
 
+.create-household > label {
+    color: var(--text-muted);
+    font-weight: 700;
+}
+
 .slot-fields {
     max-height: 260px;
     overflow-y: auto;
 }
 
+.slot-fields > label {
+    border: 1px solid var(--border-muted);
+    border-radius: 12px;
+    padding: 10px;
+    background: var(--surface-raised);
+}
+
 .create-household input[type="text"],
 .create-household input[type="number"] {
+    box-sizing: border-box;
+    width: 100%;
     min-height: 42px;
     border: 1px solid var(--border-strong);
     border-radius: 10px;
     padding: 8px 10px;
-    background: transparent;
+    background: var(--surface);
     color: var(--text);
+}
+
+.create-household input[type="text"]:focus,
+.create-household input[type="number"]:focus {
+    border-color: var(--accent);
+    outline: 2px solid var(--focus-ring);
+}
+
+.create-household input[type="radio"] {
+    accent-color: var(--accent);
 }
 
 .claim-option {
@@ -55,15 +80,45 @@
     background: transparent;
     color: var(--text);
     font: 700 .86rem Arial, sans-serif;
+    cursor: pointer;
+    transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+.action-row button:not(.primary-button):hover {
+    border-color: var(--accent);
+    background: var(--surface-raised);
 }
 
 .primary-button {
-    background: var(--nav-active) !important;
+    border-color: transparent !important;
+    background: var(--accent-action) !important;
     color: var(--text-on-action) !important;
+}
+
+.primary-button:hover:not(:disabled) {
+    background: var(--accent-action-hover) !important;
+    transform: translateY(-1px);
 }
 
 .invitation-link {
     width: 100%;
+    font-size: .82rem;
+}
+
+.copy-feedback {
+    margin: 0;
+    border-radius: 10px;
+    padding: 10px;
+}
+
+.copy-feedback.success {
+    background: var(--success-glow);
+    color: var(--success);
+}
+
+.copy-feedback.error {
+    background: var(--nav-hover);
+    color: var(--text);
 }
 
 .error-message {

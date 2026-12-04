@@ -33,7 +33,9 @@
       @for (slot of slots(); track slot.key) {
         <div class="slot">
           <strong>{{ slot.name }}</strong>
-          <span>{{ slot.status === 'claimed' ? 'Claimed' : 'Unclaimed' }}</span>
+          <span [class.claimed]="slot.status === 'claimed'" [class.unclaimed]="slot.status === 'unclaimed'">
+            {{ slot.status === 'claimed' ? 'Claimed' : 'Unclaimed' }}
+          </span>
         </div>
       }
     }

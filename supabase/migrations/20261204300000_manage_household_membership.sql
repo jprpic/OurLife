@@ -29,7 +29,7 @@ begin
     ) then
         return query select 'unavailable_membership'::text;
         return;
-    end;
+    end if;
 
     perform pg_advisory_xact_lock(hashtextextended(p_household_id::text, 0));
 
@@ -41,7 +41,7 @@ begin
     ) then
         return query select 'unavailable_membership'::text;
         return;
-    end;
+    end if;
 
     update public.household_invitation_tokens
     set active = false,
@@ -106,7 +106,7 @@ begin
     ) then
         return query select 'unavailable_membership'::text;
         return;
-    end;
+    end if;
 
     update public.household_members
     set user_id = null

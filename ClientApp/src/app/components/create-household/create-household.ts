@@ -19,6 +19,8 @@ export class CreateHouseholdComponent implements OnInit {
 
     protected readonly busy = signal(false);
     protected readonly result = signal<HouseholdCreationResult | null>(null);
+    protected readonly copySuccess = signal(false);
+    protected readonly copyError = signal(false);
     protected draftName = '';
     protected slotCount = 2;
     protected slotNames = ['', ''];
@@ -57,7 +59,15 @@ export class CreateHouseholdComponent implements OnInit {
     protected async copyInvitation(): Promise<void> {
         const current = this.result();
         if (current?.kind !== 'created') return;
-        await navigator.clipboard?.writeText(current.invitationUrl);
+        this.copySuccess.set(false);
+        this.copyError.set(false);
+        try {
+            if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+            await navigator.clipboard.writeText(current.invitationUrl);
+            this.copySuccess.set(true);
+        } catch {
+            this.copyError.set(true);
+        }
     }
 
     protected async shareInvitation(): Promise<void> {

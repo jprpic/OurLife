@@ -80,7 +80,7 @@ begin
                null::text,
                null::text;
         return;
-    end;
+    end if;
 
     return query
     select 'ready'::text,

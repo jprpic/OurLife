@@ -62,7 +62,7 @@ begin
             )
         ) then
         raise exception 'ordered ids must contain the complete category item set exactly once';
-    end;
+    end if;
 
     for v_position in 0..cardinality(p_ordered_item_ids) - 1 loop
         update public.shopping_items
