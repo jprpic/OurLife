@@ -1,8 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 
 import { PointerReorderDirective } from '../../directives/pointer-reorder.directive';
 import { ShoppingCategoryId, shoppingCategories, ShoppingItem } from '../../models/shopping.model';
-import { ToBuyService } from '../../services/to-buy.service';
+import { HouseholdContextService } from '../../services/household-context.service';
+import { ShoppingDataError, ToBuyService } from '../../services/to-buy.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 
 @Component({
@@ -14,6 +15,8 @@ import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../u
 })
 export class ToBuyPageComponent {
     private readonly toBuyService = inject(ToBuyService);
+    private readonly context = inject(HouseholdContextService);
+    private loadRevision = 0;
     protected readonly shoppingCategories = shoppingCategories;
     protected readonly items = signal<ShoppingItem[]>([]);
     protected readonly draft = signal('');
@@ -21,6 +24,8 @@ export class ToBuyPageComponent {
     protected readonly openDrawers = signal<Record<string, boolean>>({ groceries: true });
     protected readonly keyboardPickedUpItemId = signal<string | null>(null);
     protected readonly reorderAnnouncement = signal('');
+    protected readonly loading = signal(false);
+    protected readonly error = signal<string | null>(null);
     private keyboardReorderSnapshot: ShoppingItem[] | null = null;
 
     protected readonly visibleCategories = computed(() =>
@@ -30,7 +35,10 @@ export class ToBuyPageComponent {
     );
 
     constructor() {
-        void this.loadItems();
+        effect(() => {
+            this.context.activeContext();
+            void this.loadItems();
+        });
     }
 
     protected itemsForCategory(categoryId: ShoppingCategoryId): ShoppingItem[] {
@@ -45,15 +53,19 @@ export class ToBuyPageComponent {
         return !!this.openDrawers()[categoryId];
     }
 
-    protected onGlobalAdd(): void {
+    protected async onGlobalAdd(): Promise<void> {
         const value = this.draft().trim();
         if (!value) return;
 
-        void this.toBuyService.addItem(value, this.categoryDraft()).then((items) => {
+        try {
+            const items = await this.toBuyService.addItem(value, this.categoryDraft());
             this.items.set(items);
             this.draft.set('');
             this.openDrawers.update((current) => ({ ...current, [this.categoryDraft()]: true }));
-        });
+            this.error.set(null);
+        } catch (error) {
+            this.setError(error);
+        }
     }
 
     protected updateCategoryDraft(value: string): void {
@@ -68,11 +80,21 @@ export class ToBuyPageComponent {
     }
 
     protected async toggleItem(id: string): Promise<void> {
-        this.items.set(await this.toBuyService.toggleChecked(id));
+        try {
+            this.items.set(await this.toBuyService.toggleChecked(id));
+            this.error.set(null);
+        } catch (error) {
+            this.setError(error);
+        }
     }
 
     protected async clearChecked(): Promise<void> {
-        this.items.set(await this.toBuyService.clearChecked());
+        try {
+            this.items.set(await this.toBuyService.clearChecked());
+            this.error.set(null);
+        } catch (error) {
+            this.setError(error);
+        }
     }
 
     protected handlePointerReorder(drop: ReorderDrop, categoryId: ShoppingCategoryId): void {
@@ -122,12 +144,15 @@ export class ToBuyPageComponent {
 
     private async dropKeyboardReorder(id: string, categoryId: ShoppingCategoryId): Promise<void> {
         const item = this.itemsForCategory(categoryId).find((candidate) => candidate.id === id);
-        this.keyboardPickedUpItemId.set(null);
-        this.keyboardReorderSnapshot = null;
-        await this.persistItemOrder(categoryId);
-        if (item) {
-            const position = this.itemsForCategory(categoryId).findIndex((candidate) => candidate.id === id) + 1;
-            this.reorderAnnouncement.set(`${item.title} moved to position ${position} of ${this.itemsForCategory(categoryId).length}`);
+        try {
+            await this.persistItemOrder(categoryId);
+            if (item) {
+                const position = this.itemsForCategory(categoryId).findIndex((candidate) => candidate.id === id) + 1;
+                this.reorderAnnouncement.set(`${item.title} moved to position ${position} of ${this.itemsForCategory(categoryId).length}`);
+            }
+        } finally {
+            this.keyboardPickedUpItemId.set(null);
+            this.keyboardReorderSnapshot = null;
         }
     }
 
@@ -153,9 +178,14 @@ export class ToBuyPageComponent {
         if (from < 0 || from === to) return;
 
         const item = reordered[to];
+        const snapshot = [...this.items()];
         this.applyCategoryOrder(categoryId, reordered);
-        await this.persistItemOrder(categoryId);
-        this.reorderAnnouncement.set(`${item.title} moved to position ${to + 1} of ${reordered.length}`);
+        try {
+            await this.persistItemOrder(categoryId);
+            this.reorderAnnouncement.set(`${item.title} moved to position ${to + 1} of ${reordered.length}`);
+        } catch {
+            this.items.set(snapshot);
+        }
     }
 
     private applyCategoryOrder(categoryId: ShoppingCategoryId, orderedItems: ShoppingItem[]): void {
@@ -166,14 +196,47 @@ export class ToBuyPageComponent {
     }
 
     private async persistItemOrder(categoryId: ShoppingCategoryId): Promise<void> {
-        const reordered = await this.toBuyService.reorderItems(
-            categoryId,
-            this.itemsForCategory(categoryId).map((item) => item.id),
-        );
-        this.items.set(reordered);
+        try {
+            const reordered = await this.toBuyService.reorderItems(
+                categoryId,
+                this.itemsForCategory(categoryId).map((item) => item.id),
+            );
+            this.items.set(reordered);
+            this.error.set(null);
+        } catch (error) {
+            if (this.keyboardReorderSnapshot) {
+                this.items.set(this.keyboardReorderSnapshot);
+            }
+            this.setError(error);
+            throw error;
+        }
     }
 
     private async loadItems(): Promise<void> {
-        this.items.set(await this.toBuyService.getItems());
+        const revision = ++this.loadRevision;
+        this.loading.set(true);
+        this.items.set([]);
+        try {
+            const items = await this.toBuyService.getItems();
+            if (revision !== this.loadRevision) return;
+            this.items.set(items);
+            this.error.set(null);
+        } catch (error) {
+            if (revision !== this.loadRevision) return;
+            this.items.set([]);
+            this.setError(error);
+        } finally {
+            if (revision === this.loadRevision) this.loading.set(false);
+        }
+    }
+
+    private setError(error: unknown): void {
+        if (error instanceof ShoppingDataError) {
+            this.error.set(error.reason === 'unavailable-membership'
+                ? 'This Household membership is no longer available.'
+                : 'Could not connect to Household data.');
+            return;
+        }
+        this.error.set('Could not connect to Household data.');
     }
 }

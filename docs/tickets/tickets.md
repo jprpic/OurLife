@@ -125,12 +125,14 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Manage Household Membership and Invitations.
 
-- [ ] In Household mode, members can add a Shopping item with a selected Shopping category through the existing global entry pattern.
-- [ ] A saved Shopping item keeps its assigned category and the category drawer remains a view rather than a creation surface.
-- [ ] Household members can reorder items within a category, check items, and clear checked items.
-- [ ] The active context selects the Shopping item data source: Personal uses IndexedDB and Household uses live Household storage; switching shows and mutates only the selected scope, without copying or merging records.
-- [ ] Household writes fail visibly offline and do not appear to save successfully.
-- [ ] Tests cover category assignment, reorder, check, clear checked, and context isolation.
+**Implementation design:** [Share the Shopping List in a Household](./share-the-shopping-list-in-a-household-implementation-design.md)
+
+- [x] In Household mode, members can add a Shopping item with a selected Shopping category through the existing global entry pattern.
+- [x] A saved Shopping item keeps its assigned category and the category drawer remains a view rather than a creation surface.
+- [x] Household members can reorder items within a category, check items, and clear checked items.
+- [x] The active context selects the Shopping item data source: Personal uses IndexedDB and Household uses live Household storage; switching shows and mutates only the selected scope, without copying or merging records.
+- [x] Household writes fail visibly offline and do not appear to save successfully.
+- [x] Tests cover category assignment, reorder, check, clear checked, and context isolation.
 
 ## Harden Household Continuity and Offline Behavior
 

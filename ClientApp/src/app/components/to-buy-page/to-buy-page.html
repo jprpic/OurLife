@@ -1,4 +1,10 @@
 <section class="shopping-page" aria-label="To-buy shopping list">
+    @if (error(); as message) {
+    <p class="shopping-error" role="alert">{{ message }}</p>
+    }
+    @if (loading()) {
+    <p class="shopping-loading" role="status">Loading shopping items...</p>
+    }
     <div class="add-bar" aria-label="Add item globally">
         <input type="text" [value]="draft()" (input)="draft.set($any($event.target).value)" placeholder="Add an item..."
             aria-label="New shopping item" (keydown.enter)="onGlobalAdd()" />

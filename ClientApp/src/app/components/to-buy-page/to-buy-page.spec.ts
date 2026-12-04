@@ -1,8 +1,10 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ShoppingItem } from '../../models/shopping.model';
+import { HouseholdContextService } from '../../services/household-context.service';
 import { ToBuyService } from '../../services/to-buy.service';
 import { ToBuyPageComponent } from './to-buy-page';
 
@@ -10,6 +12,7 @@ describe('ToBuyPageComponent', () => {
     let fixture: ComponentFixture<ToBuyPageComponent>;
     let service: {
         getItems: ReturnType<typeof vi.fn>;
+        addItem: ReturnType<typeof vi.fn>;
         toggleChecked: ReturnType<typeof vi.fn>;
         clearChecked: ReturnType<typeof vi.fn>;
         reorderItems: ReturnType<typeof vi.fn>;
@@ -25,6 +28,10 @@ describe('ToBuyPageComponent', () => {
     beforeEach(async () => {
         service = {
             getItems: vi.fn().mockResolvedValue(items),
+            addItem: vi.fn().mockImplementation(async (title: string, categoryId: string) => [
+                { id: 'new-1', title, categoryId, checked: false, createdAt: '2026-12-04T12:00:00.000Z' },
+                ...items,
+            ]),
             toggleChecked: vi.fn().mockResolvedValue(items),
             clearChecked: vi.fn().mockResolvedValue(items),
             reorderItems: vi.fn().mockImplementation(async (categoryId: string, orderedIds: string[]) => {
@@ -39,7 +46,15 @@ describe('ToBuyPageComponent', () => {
 
         await TestBed.configureTestingModule({
             imports: [ToBuyPageComponent],
-            providers: [{ provide: ToBuyService, useValue: service }],
+            providers: [
+                { provide: ToBuyService, useValue: service },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'personal' }),
+                    },
+                },
+            ],
         }).compileComponents();
 
         fixture = TestBed.createComponent(ToBuyPageComponent);
@@ -60,6 +75,20 @@ describe('ToBuyPageComponent', () => {
         const householdOption = Array.from(categoryPicker.options).find((option) => option.value === 'household');
 
         expect(householdOption?.textContent).toContain('Household');
+    });
+
+    it('adds through global entry and opens the selected category after confirmation', async () => {
+        const input = fixture.nativeElement.querySelector('[aria-label="New shopping item"]') as HTMLInputElement;
+        input.value = 'Bananas';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+
+        await (fixture.componentInstance as unknown as { onGlobalAdd: () => Promise<void> }).onGlobalAdd();
+        fixture.detectChanges();
+
+        expect(service.addItem).toHaveBeenCalledWith('Bananas', 'groceries');
+        expect(input.value).toBe('');
+        expect(fixture.nativeElement.textContent).toContain('Bananas');
     });
 
     it('should not render per-category add controls', () => {

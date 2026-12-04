@@ -7,6 +7,23 @@
     gap: 18px;
 }
 
+.shopping-error,
+.shopping-loading {
+    margin: 0;
+    border-radius: 12px;
+    padding: 10px 12px;
+}
+
+.shopping-error {
+    border: 1px solid var(--danger);
+    background: var(--danger-surface);
+    color: var(--danger);
+}
+
+.shopping-loading {
+    color: var(--text-muted);
+}
+
 .add-bar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 170px auto;

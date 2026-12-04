@@ -1,10 +1,14 @@
 import 'fake-indexeddb/auto';
 
 import { createStore, get, set } from 'idb-keyval';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
 import { ShoppingItem } from '../models/shopping.model';
-import { ToBuyService } from './to-buy.service';
+import { AuthService } from './auth.service';
+import { HouseholdContextService } from './household-context.service';
+import { ToBuyService, ShoppingDataError } from './to-buy.service';
 
 const shoppingStore = createStore('our-life-to-buy-db', 'to-buy-store');
 const shoppingKey = 'shopping-items';
@@ -48,5 +52,130 @@ describe('ToBuyService ordering', () => {
         expect(withNewItem.filter((item) => item.categoryId === 'groceries').map(({ title }) => title))
             .toEqual(['Milk', 'Bread', 'Apples']);
         expect(withNewItem.filter((item) => item.categoryId === 'hygiene').map(({ id }) => id)).toEqual(['other']);
+    });
+});
+
+describe('ToBuyService Household scope', () => {
+    it('adds and maps an item with its selected category', async () => {
+        const insert = vi.fn(() => ({
+            select: vi.fn(async () => ({
+                data: [{
+                    id: 'shopping-household-1',
+                    household_id: 'household-1',
+                    title: 'Milk',
+                    category_id: 'groceries',
+                    position: 0,
+                    checked: false,
+                    created_at: '2026-12-04T12:00:00.000Z',
+                }],
+                error: null,
+            })),
+        }));
+        const from = vi.fn(() => ({
+            insert,
+            select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                    order: vi.fn(() => ({
+                        order: vi.fn(() => ({
+                            order: vi.fn(async () => ({
+                                data: [{
+                                    id: 'shopping-household-1',
+                                    household_id: 'household-1',
+                                    title: 'Milk',
+                                    category_id: 'groceries',
+                                    position: 0,
+                                    checked: false,
+                                    created_at: '2026-12-04T12:00:00.000Z',
+                                }],
+                                error: null,
+                            })),
+                        })),
+                    })),
+                })),
+            })),
+        }));
+
+        TestBed.configureTestingModule({
+            providers: [
+                ToBuyService,
+                { provide: AuthService, useValue: { client: { from } } },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        });
+
+        const items = await TestBed.inject(ToBuyService).addItem(' milk ', 'groceries');
+
+        expect(insert).toHaveBeenCalledWith({
+            household_id: 'household-1',
+            title: 'Milk',
+            category_id: 'groceries',
+            position: 0,
+            checked: false,
+        });
+        expect(items).toEqual([{
+            id: 'shopping-household-1',
+            title: 'Milk',
+            categoryId: 'groceries',
+            checked: false,
+            createdAt: '2026-12-04T12:00:00.000Z',
+        }]);
+    });
+
+    it('throws needs-connection when a Household write is not confirmed', async () => {
+        const insert = vi.fn(() => ({
+            select: vi.fn(async () => ({ data: null, error: { message: 'offline' } })),
+        }));
+
+        TestBed.configureTestingModule({
+            providers: [
+                ToBuyService,
+                { provide: AuthService, useValue: { client: { from: vi.fn(() => ({ insert })) } } },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        });
+
+        await expect(TestBed.inject(ToBuyService).addItem('Milk', 'groceries')).rejects.toEqual(
+            expect.objectContaining<ShoppingDataError>({ reason: 'needs-connection' }),
+        );
+    });
+
+    it('reconciles and rejects operations when membership disappeared', async () => {
+        const reconcileRemovedMembership = vi.fn();
+        const from = vi.fn();
+
+        TestBed.configureTestingModule({
+            providers: [
+                ToBuyService,
+                { provide: AuthService, useValue: { client: { from } } },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([]),
+                        reconcileRemovedMembership,
+                    },
+                },
+            ],
+        });
+
+        await expect(TestBed.inject(ToBuyService).getItems()).rejects.toEqual(
+            expect.objectContaining<ShoppingDataError>({ reason: 'unavailable-membership' }),
+        );
+        expect(reconcileRemovedMembership).toHaveBeenCalledWith('household-1');
+        expect(from).not.toHaveBeenCalled();
     });
 });
