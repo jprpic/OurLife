@@ -1,6 +1,6 @@
 {
   "configVersion": 1,
-  "timestamp": 1796378373957,
+  "timestamp": 1796378781402,
   "index": "https://jprpic.github.io/OurLife/index.html",
   "assetGroups": [
     {
@@ -15,7 +15,7 @@
         "https://jprpic.github.io/OurLife/index.html",
         "https://jprpic.github.io/OurLife/main-WXAGFFLX.js",
         "https://jprpic.github.io/OurLife/manifest.webmanifest",
-        "https://jprpic.github.io/OurLife/styles-TXDPCGK7.css"
+        "https://jprpic.github.io/OurLife/styles-N7KFNOKT.css"
       ],
       "patterns": []
     },
@@ -50,10 +50,10 @@
     "https://jprpic.github.io/OurLife/icons/icon-512x512.png": "2ea3f212a753ee39360ed9e749eb9d45a14323f3",
     "https://jprpic.github.io/OurLife/icons/icon-72x72.png": "5aa10b21daf378bc002e501375d42b5213dbe056",
     "https://jprpic.github.io/OurLife/icons/icon-96x96.png": "7737a3e586e0221a5826b0d597543d5473f75a77",
-    "https://jprpic.github.io/OurLife/index.html": "86c0d41fdf50968e919c2fb0b9a29f295d9ec884",
+    "https://jprpic.github.io/OurLife/index.html": "a4e28ee636e77d8667eda25be67efdb7418bb720",
     "https://jprpic.github.io/OurLife/main-WXAGFFLX.js": "d3baae72015c2ecef35a37ec96982e93212df3f2",
     "https://jprpic.github.io/OurLife/manifest.webmanifest": "1dc77769eab328a9d1849e25d83343e5c5a8caa6",
-    "https://jprpic.github.io/OurLife/styles-TXDPCGK7.css": "05a7194982b71d03cd0d40757df8098fc082203c"
+    "https://jprpic.github.io/OurLife/styles-N7KFNOKT.css": "2dba8582a0fd357871b274d9ec1697e778235a57"
   },
   "navigationUrls": [
     {
