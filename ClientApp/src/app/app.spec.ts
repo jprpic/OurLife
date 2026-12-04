@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { App } from './app';
@@ -33,6 +33,18 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('a[replaceurl]');
 
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(3);
+  });
+
+  it('should load the account page instead of redirecting to the to-do page', async () => {
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/account');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/account');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-account-page')).not.toBeNull();
   });
 });

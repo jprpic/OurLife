@@ -45,9 +45,9 @@ h1 {
     bottom: calc(14px + env(safe-area-inset-bottom));
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 8px;
-    width: min(92vw, 420px);
+    width: min(92vw, 480px);
     padding: 8px;
     transform: translateX(-50%);
     border: 1px solid var(--border-strong);

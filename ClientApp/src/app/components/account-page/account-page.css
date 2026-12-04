@@ -1,0 +1,77 @@
+.account-page {
+    max-width: 620px;
+    margin: 0 auto;
+}
+
+.eyebrow {
+    margin: 0 0 8px;
+    color: var(--accent);
+    font: 700 .72rem/1.2 Arial, sans-serif;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+}
+
+h2 {
+    margin: 0 0 24px;
+    font-size: clamp(2.35rem, 9vw, 4rem);
+    line-height: .98;
+    letter-spacing: -.06em;
+}
+
+.account-card {
+    display: grid;
+    gap: 12px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--surface-raised);
+    box-shadow: var(--surface-shadow);
+    font-family: Arial, sans-serif;
+}
+
+.account-card h3,
+.account-card p {
+    margin: 0;
+}
+
+.account-card h3 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.3rem;
+}
+
+.account-card p,
+.status-message {
+    color: var(--text-muted);
+}
+
+.primary-button {
+    min-height: 48px;
+    margin-top: 8px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent-action);
+    color: var(--text-on-action);
+    font: 700 1rem Arial, sans-serif;
+    cursor: pointer;
+}
+
+.primary-button:hover:not(:disabled) {
+    background: var(--accent-action-hover);
+}
+
+.primary-button:disabled {
+    cursor: wait;
+    opacity: .65;
+}
+
+.primary-button:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+.error-message {
+    margin-top: 16px;
+    color: var(--danger);
+    font: 1rem/1.45 Arial, sans-serif;
+}

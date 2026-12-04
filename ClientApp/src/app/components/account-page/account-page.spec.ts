@@ -1,0 +1,61 @@
+import '@angular/compiler';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { User } from '@supabase/supabase-js';
+
+import { AuthService } from '../../services/auth.service';
+import { AccountPageComponent } from './account-page';
+
+describe('AccountPageComponent', () => {
+    const testUser: User = {
+        id: 'user-id',
+        app_metadata: {},
+        user_metadata: {},
+        aud: 'authenticated',
+        created_at: '2026-12-04T00:00:00.000Z',
+        email: 'test@example.com',
+    };
+    let authService: {
+        initialized: ReturnType<typeof signal<boolean>>;
+        user: ReturnType<typeof signal<User | null>>;
+        signInWithGoogle: ReturnType<typeof vi.fn<() => Promise<void>>>;
+        signOut: ReturnType<typeof vi.fn<() => Promise<void>>>;
+    };
+
+    beforeEach(async () => {
+        authService = {
+            initialized: signal(true),
+            user: signal<User | null>(null),
+            signInWithGoogle: vi.fn(async () => undefined),
+            signOut: vi.fn(async () => undefined),
+        };
+
+        await TestBed.configureTestingModule({
+            imports: [AccountPageComponent],
+            providers: [{ provide: AuthService, useValue: authService }],
+        }).compileComponents();
+    });
+
+    it('starts Google sign-in from the account page', async () => {
+        const fixture = TestBed.createComponent(AccountPageComponent);
+        fixture.detectChanges();
+
+        (fixture.nativeElement as HTMLElement).querySelector('button')?.click();
+        await fixture.whenStable();
+
+        expect(authService.signInWithGoogle).toHaveBeenCalledOnce();
+    });
+
+    it('shows the signed-in user and supports signing out', async () => {
+        authService.user.set(testUser);
+        const fixture = TestBed.createComponent(AccountPageComponent);
+        fixture.detectChanges();
+
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain('test@example.com');
+        (fixture.nativeElement as HTMLElement).querySelector('button')?.click();
+        await fixture.whenStable();
+
+        expect(authService.signOut).toHaveBeenCalledOnce();
+    });
+});
