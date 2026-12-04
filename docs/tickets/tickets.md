@@ -29,14 +29,16 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Establish the Household Data Foundation.
 
-- [ ] A new or signed-out user opens directly to Personal To-Do behavior without a setup prompt.
-- [ ] Personal remains the active and clearly identified context for local IndexedDB Todo, Todo step, and Shopping item actions.
-- [ ] The header shows a compact current-context control beside the `OurLife` title.
-- [ ] The control opens a mobile-safe bottom sheet containing Personal and available Household choices.
-- [ ] Switching contexts changes only the active data scope and does not copy or merge records.
-- [ ] A persisted Household selection is restored after reload only while its membership remains valid; otherwise Personal is used.
-- [ ] The app shell keeps only the To-Do, To-Buy, and Account bottom-navigation destinations.
-- [ ] Tests cover Personal default, active context labels, switching, persisted selection, and sheet accessibility.
+**Implementation design:** [Add Personal and Household Context Switching](./add-personal-and-household-context-switching-implementation-design.md)
+
+- [x] A new or signed-out user opens directly to Personal To-Do behavior without a setup prompt.
+- [x] Personal remains the active and clearly identified context for local IndexedDB Todo, Todo step, and Shopping item actions.
+- [x] The header shows a compact current-context control beside the `OurLife` title.
+- [x] The control opens a mobile-safe bottom sheet containing Personal and available Household choices.
+- [x] Switching contexts changes only the active data scope and does not copy or merge records.
+- [x] A persisted Household selection is restored after reload only while its membership remains valid; otherwise Personal is used.
+- [x] The app shell keeps only the To-Do, To-Buy, and Account bottom-navigation destinations.
+- [x] Tests cover Personal default, active context labels, switching, persisted selection, and sheet accessibility.
 
 ## Create a Household
 
@@ -94,12 +96,12 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Why:** Household members need all existing Todo behavior in a shared context, including independent Todo steps.
 
-**What to build:** Todo and Todo step parity for Household mode, with live Household writes, existing completion and Favorite behavior, and deletion cascading.
+**What to build:** Todo and Todo step parity for Household mode, with the active context selecting the Personal IndexedDB or live Household data source, existing completion and Favorite behavior, and deletion cascading.
 
 **Blocked by:** Manage Household Membership and Invitations.
 
 - [ ] In Household mode, members can add, edit, describe, Favorite, complete, reopen, archive, and delete Todo items.
-- [ ] Personal and Household Todo records remain isolated when switching contexts.
+- [ ] The active context selects the Todo and Todo step data source: Personal uses IndexedDB and Household uses live Household storage; switching shows and mutates only the selected scope, without copying or merging records.
 - [ ] Household members can add, edit, reorder, complete, reopen, and remove Todo steps independently of parent completion.
 - [ ] Completing or reopening a parent Todo does not alter Todo step completion states.
 - [ ] Adding a step places it at the end, while completed steps keep their position.
@@ -111,14 +113,14 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Why:** Household members need the existing Shopping category workflow as a shared list.
 
-**What to build:** Shared Household Shopping items with existing category entry, stable category assignment, reorder, check, and clear-checked behavior.
+**What to build:** Shared Household Shopping items with the active context selecting the Personal IndexedDB or live Household data source, existing category entry, stable category assignment, reorder, check, and clear-checked behavior.
 
 **Blocked by:** Manage Household Membership and Invitations.
 
 - [ ] In Household mode, members can add a Shopping item with a selected Shopping category through the existing global entry pattern.
 - [ ] A saved Shopping item keeps its assigned category and the category drawer remains a view rather than a creation surface.
 - [ ] Household members can reorder items within a category, check items, and clear checked items.
-- [ ] Personal and Household Shopping items remain isolated when switching contexts.
+- [ ] The active context selects the Shopping item data source: Personal uses IndexedDB and Household uses live Household storage; switching shows and mutates only the selected scope, without copying or merging records.
 - [ ] Household writes fail visibly offline and do not appear to save successfully.
 - [ ] Tests cover category assignment, reorder, check, clear checked, and context isolation.
 
