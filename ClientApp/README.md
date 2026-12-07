@@ -2,6 +2,8 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.24.
 
+Node version v22.14.0
+
 ## Development server
 
 To start a local development server, run:
@@ -10,7 +12,7 @@ To start a local development server, run:
 ng serve
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+The development server uses the local Supabase endpoint and publishable key. Start the local Supabase stack first; an unavailable local service does not fall back to the hosted project. Open `http://localhost:4200/` after the server starts.
 
 ## Code scaffolding
 
@@ -34,15 +36,17 @@ To build the project run:
 ng build
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+This builds the production configuration with the hosted Supabase endpoint and publishable key. For a development build that uses local Supabase, run `ng build --configuration development`. Angular's `serve` target defaults to development.
 
 ## Running unit tests
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+To execute unit tests with the [Vitest](https://vitest.dev/) test runner and verify both emitted Supabase build configurations, run:
 
 ```bash
-ng test
+npm test
 ```
+
+To run only the build-configuration verification, run `npm run test:build-config`.
 
 ## Local Supabase test environment
 
@@ -60,15 +64,14 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 
 ## Google sign-in
 
-The account page at `/account` provides a Google OAuth login/logout test using Supabase Auth.
+The account page at `/account` provides a Google OAuth login/logout test using Supabase Auth. This flow uses the hosted project and is available only in the production build; `ng serve` uses local Supabase.
 
 Before testing locally:
 
 1. In Supabase Auth URL Configuration, set the Site URL to `https://jprpic.github.io/OurLife/` and add `https://jprpic.github.io/OurLife/**` and `http://localhost:4200/**` to the allowed redirect URLs.
 2. In the Google OAuth client settings, ensure the authorized redirect URI is `https://mpywthnrnpuaiircjayd.supabase.co/auth/v1/callback`.
-3. Run `npm start` and open `http://localhost:4200/account`.
 
-The Supabase URL and `sb_publishable_...` key in `src/environments/environment.ts` are public client configuration included in the browser bundle. Do not put a Supabase `service_role` or secret key in this app. This slice only tests authentication; it does not add route protection, database ownership, or `user_id` columns.
+The Supabase URL and `sb_publishable_...` key in the selected environment file are public client configuration included in the browser bundle. The development build contains only the local values. Do not put a Supabase `service_role` or secret key in this app. This slice only tests authentication; it does not add route protection, database ownership, or `user_id` columns.
 
 ## Additional Resources
 

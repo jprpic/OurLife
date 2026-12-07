@@ -80,4 +80,4 @@ Invoke-RestMethod -Method Post `
   -Body '{"email":"invitee@ourlife.test","password":"LocalInvitee123!"}'
 ```
 
-Both requests should return a distinct user ID and a real access token. Do not add the service-role key or publishable key to documentation or browser source.
+Both requests should return a distinct user ID and a real access token. The local publishable key is public configuration included only in the Angular development build. Never add the local service-role key or any Supabase secret key to browser source or documentation.

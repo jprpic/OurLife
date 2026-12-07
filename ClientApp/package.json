@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "vitest run",
+    "test": "vitest run && npm run test:build-config",
+    "test:build-config": "node verify-build-config.mjs",
     "test:watch": "vitest",
     "start-pwa": "ng build --configuration production && http-server -p 8080 -c-1 dist/ClientApp/browser"
   },

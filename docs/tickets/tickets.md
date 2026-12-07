@@ -183,11 +183,13 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Establish a Repeatable Local Supabase Reset.
 
-- [ ] Development configuration defaults to the isolated local Supabase URL and publishable key.
-- [ ] Production configuration continues to use the hosted Supabase URL and publishable key.
-- [ ] A failed local connection does not fall back to the hosted environment.
-- [ ] Local Auth administration or service-role credentials are absent from browser code and the production build.
-- [ ] Tests verify build-specific configuration and the absence of a local-to-production fallback.
+**Implementation design:** [Separate Local and Production App Configuration](./separate-local-and-production-app-configuration-implementation-design.md)
+
+- [x] Development configuration defaults to the isolated local Supabase URL and publishable key.
+- [x] Production configuration continues to use the hosted Supabase URL and publishable key.
+- [x] A failed local connection does not fall back to the hosted environment.
+- [x] Local Auth administration or service-role credentials are absent from browser code and the production build.
+- [x] Tests verify build-specific configuration and the absence of a local-to-production fallback.
 
 ## Add Local Password Sign-in to Account
 
