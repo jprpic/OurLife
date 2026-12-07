@@ -119,3 +119,9 @@ The reset replaces disposable local Household and list state. Finish the databas
    ```
 
 The existing SQL test suite is the authorization proof for cross-Household and unrelated-account denial. The browser smoke run only needs to confirm normal shared data behavior and visible local-service failures.
+
+## Production boundary
+
+The password credentials and fixture invitation token in this guide are for local Docker data only. They must not be added to hosted Supabase or reused as production account credentials.
+
+The production Angular build remains connected to hosted Supabase and Google-only for sign-in. It does not contain the local password form or the local fixture credentials. If a local action fails, stop and diagnose the local CLI or application output; do not switch the browser back to hosted Supabase.

@@ -232,8 +232,10 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Establish a Repeatable Local Supabase Reset.
 
-- [ ] Instructions identify Docker and Supabase CLI prerequisites and local startup and shutdown commands.
-- [ ] Instructions explain database reset, fixture recreation, SQL authorization test execution, and how to recognize migration or seed failures.
-- [ ] Instructions document the dummy credential pair for each fixture account and clearly mark the credentials as local-only.
-- [ ] Instructions explain how to start the Angular development build against local Supabase and document the manual member, sign-out, invitee, and slot-claim flow.
-- [ ] Instructions describe the local-only invitation token and the production Google-only authentication boundary.
+**Implementation design:** [Document the Local Test Environment Workflow](./document-the-local-test-environment-workflow-implementation-design.md)
+
+- [x] Instructions identify Docker and Supabase CLI prerequisites and local startup and shutdown commands.
+- [x] Instructions explain database reset, fixture recreation, SQL authorization test execution, and how to recognize migration or seed failures.
+- [x] Instructions document the dummy credential pair for each fixture account and clearly mark the credentials as local-only.
+- [x] Instructions explain how to start the Angular development build against local Supabase and document the manual member, sign-out, invitee, and slot-claim flow.
+- [x] Instructions describe the local-only invitation token and the production Google-only authentication boundary.
