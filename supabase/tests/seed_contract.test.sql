@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(12);
 
 select is(
   (select count(*)::integer
@@ -63,8 +63,20 @@ select is(
    from public.household_invitation_tokens
    where household_id = '51000000-0000-0000-0000-000000000001'
      and active),
-  encode(digest('ourlife-local-invitation-2026', 'sha256'), 'hex'),
+  encode(digest('ourlife-local-invitation-fixture-2026-ABCDE', 'sha256'), 'hex'),
   'only the deterministic invitation digest is stored'
+);
+
+select is(
+  length('ourlife-local-invitation-fixture-2026-ABCDE'),
+  43,
+  'the fixture invitation token is exactly 43 characters'
+);
+
+select is(
+  'ourlife-local-invitation-fixture-2026-ABCDE' ~ '^[A-Za-z0-9_-]{43}$',
+  true,
+  'the fixture invitation token uses the join route URL-safe format'
 );
 
 set local role authenticated;
@@ -75,7 +87,7 @@ select set_config('request.jwt.claim.sub',
 select is(
   (select count(*)::integer
    from public.resolve_household_invitation(
-     encode(digest('ourlife-local-invitation-2026', 'sha256'), 'hex')
+     encode(digest('ourlife-local-invitation-fixture-2026-ABCDE', 'sha256'), 'hex')
    )
    where status = 'ready'
      and slot_key in ('slot-2', 'slot-3')),
@@ -86,7 +98,7 @@ select is(
 select is(
   (select status
    from public.claim_household_slot(
-     encode(digest('ourlife-local-invitation-2026', 'sha256'), 'hex'),
+     encode(digest('ourlife-local-invitation-fixture-2026-ABCDE', 'sha256'), 'hex'),
      'slot-2')),
   'joined',
   'the invitee can claim an unclaimed slot with the fixture invitation'
@@ -97,7 +109,7 @@ reset role;
 select is(
   (select count(*)::integer
    from public.household_invitation_tokens
-   where token_digest = 'ourlife-local-invitation-2026'),
+   where token_digest = 'ourlife-local-invitation-fixture-2026-ABCDE'),
   0,
   'the raw invitation token is not stored'
 );

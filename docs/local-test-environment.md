@@ -55,10 +55,11 @@ The reset creates `Local Test Household` with:
 The fixture invitation raw token is:
 
 ```text
-ourlife-local-invitation-2026
+ourlife-local-invitation-fixture-2026-ABCDE
 ```
 
-The token is local test data. The database stores only its SHA-256 digest.
+The token is local test data and satisfies the 43-character URL-safe join-link format.
+The database stores only its SHA-256 digest.
 
 ## Password smoke check
 
@@ -81,3 +82,40 @@ Invoke-RestMethod -Method Post `
 ```
 
 Both requests should return a distinct user ID and a real access token. The local publishable key is public configuration included only in the Angular development build. Never add the local service-role key or any Supabase secret key to browser source or documentation.
+
+## Household browser smoke test
+
+The reset replaces disposable local Household and list state. Finish the database test suite before starting browser verification.
+
+1. Start the local app from `ClientApp`:
+
+   ```bash
+   npm start
+   ```
+
+2. Open `http://127.0.0.1:4200` and sign in as `member@ourlife.test` with `LocalMember123!` through Account.
+3. Open the context chooser and confirm `Local Test Household` is available. Select it.
+4. Create one uniquely named Todo and one uniquely named shopping item through the normal Todo and To-Buy pages.
+5. Reload both pages and confirm the rows persist.
+6. Sign out through Account, then sign in as `invitee@ourlife.test` with `LocalInvitee123!`.
+7. Open:
+
+   ```text
+   http://127.0.0.1:4200/join?token=ourlife-local-invitation-fixture-2026-ABCDE
+   ```
+
+   Confirm that only the named unclaimed slots Bea and Casey are offered.
+8. Claim Bea. Confirm the Household is active and the member-created Todo and shopping item are visible.
+9. Edit one of those shared items and reload. Confirm the edit persists.
+10. Reopen the fixture invitation URL. Confirm the invitee is already a member and no additional slot is offered.
+11. Confirm the context chooser contains only households the account is actually a member of. Do not treat direct database inserts or mock sessions as evidence.
+12. From the `OurLife` repository root, stop local Supabase with `npx --yes supabase stop`. Attempt a new Household write. The app must show a visible failure and must not look successful or redirect to hosted Supabase.
+13. Restart and reset the local stack before another clean smoke run:
+
+   ```bash
+   npx --yes supabase start
+   npx --yes supabase db reset
+   npx --yes supabase test db
+   ```
+
+The existing SQL test suite is the authorization proof for cross-Household and unrelated-account denial. The browser smoke run only needs to confirm normal shared data behavior and visible local-service failures.

@@ -216,11 +216,13 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Add Local Password Sign-in to Account.
 
-- [ ] The seeded member signs in and sees the seeded Household and its data.
-- [ ] The tester signs out, signs in as the invited account, resolves the fixture invitation, and claims the unclaimed named slot.
-- [ ] Subsequent Household reads and writes use the real local Supabase session and pass through row-level security.
-- [ ] The claimed invitee cannot access Household data outside the seeded Household or claim additional slots incorrectly.
-- [ ] Stopping local Supabase makes authenticated actions fail visibly and never redirects to the hosted database.
+**Implementation design:** [Smoke-test Seeded Household Access and Invitation Joining](./smoke-test-seeded-household-access-and-invitation-joining-implementation-design.md)
+
+- [x] The seeded member signs in and sees the seeded Household and its data.
+- [x] The tester signs out, signs in as the invited account, resolves the fixture invitation, and claims the unclaimed named slot.
+- [x] Subsequent Household reads and writes use the real local Supabase session and pass through row-level security.
+- [x] The claimed invitee cannot access Household data outside the seeded Household or claim additional slots incorrectly.
+- [x] Stopping local Supabase makes authenticated actions fail visibly and never redirects to the hosted database.
 
 ## Document the Local Test Environment Workflow
 

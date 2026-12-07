@@ -152,5 +152,5 @@ insert into public.household_invitation_tokens (
 )
 values (
     '51000000-0000-0000-0000-000000000001',
-    encode(digest('ourlife-local-invitation-2026', 'sha256'), 'hex')
+    encode(digest('ourlife-local-invitation-fixture-2026-ABCDE', 'sha256'), 'hex')
 );
