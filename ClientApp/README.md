@@ -44,6 +44,10 @@ To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use th
 ng test
 ```
 
+## Local Supabase test environment
+
+Use [the local test environment guide](../../docs/local-test-environment.md) to start Docker-backed local Supabase, reset deterministic Auth/Household fixtures, run the SQL authorization suite, and stop the stack.
+
 ## Running end-to-end tests
 
 For end-to-end (e2e) testing, run:
