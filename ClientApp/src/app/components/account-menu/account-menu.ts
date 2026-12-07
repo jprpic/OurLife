@@ -1,5 +1,6 @@
 import { Component, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
 
 @Component({
@@ -10,6 +11,7 @@ import { AuthService } from '../../services/auth.service';
 })
 export class AccountMenuComponent {
     protected readonly auth = inject(AuthService);
+    protected readonly localPasswordSignInEnabled = environment.localPasswordSignIn;
     protected readonly busy = signal(false);
     protected readonly errorMessage = signal('');
     protected readonly open = signal(false);
@@ -23,6 +25,25 @@ export class AccountMenuComponent {
 
     protected async signInWithGoogle(): Promise<void> {
         await this.performAuthAction(() => this.auth.signInWithGoogle('/todo'));
+    }
+
+    protected async signInWithPassword(
+        emailField: HTMLInputElement,
+        passwordField: HTMLInputElement,
+        event: SubmitEvent,
+    ): Promise<void> {
+        event.preventDefault();
+        if (this.busy()) return;
+
+        const email = emailField.value.trim();
+        const password = passwordField.value;
+        emailField.value = email;
+        if (!emailField.validity.valid || !password) {
+            this.errorMessage.set('Enter a valid email address and password.');
+            return;
+        }
+
+        await this.performAuthAction(() => this.auth.signInWithPassword(email, password));
     }
 
     protected async signOut(): Promise<void> {

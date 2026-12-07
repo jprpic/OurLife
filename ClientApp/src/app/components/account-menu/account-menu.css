@@ -59,6 +59,32 @@
     margin: 0;
 }
 
+.account-form {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.account-field {
+    display: grid;
+    gap: 6px;
+    color: var(--text-subtle);
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+.account-field input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 0 10px;
+    background: var(--surface-raised);
+    color: var(--text);
+    font: 400 .9rem Arial, sans-serif;
+}
+
 .account-copy,
 .account-status,
 .account-email {
@@ -84,7 +110,7 @@
 .account-action {
     width: 100%;
     min-height: 44px;
-    margin-top: 14px;
+    margin-top: 0;
     border: 0;
     border-radius: 12px;
     padding: 0 14px;
@@ -92,6 +118,10 @@
     color: var(--text-on-action);
     font: 700 .9rem Arial, sans-serif;
     cursor: pointer;
+}
+
+.account-panel > .account-action {
+    margin-top: 14px;
 }
 
 .account-action:hover:not(:disabled) {

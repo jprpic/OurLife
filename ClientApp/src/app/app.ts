@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ContextSwitcherComponent } from './components/context-switcher/context-switcher';
-import { AccountMenuComponent } from './components/account-menu/account-menu';
+import { AccountMenuComponent } from './components/account-menu/account-menu.entry';
 
 @Component({
   selector: 'app-root',

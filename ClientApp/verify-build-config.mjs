@@ -64,8 +64,8 @@ function verifyBuild(configuration, expectedValues, excludedValues) {
 }
 
 try {
-    verifyBuild('development', [localUrl, localKey], [hostedUrl, hostedKey]);
-    verifyBuild('production', [hostedUrl, hostedKey], [localUrl, localKey]);
+    verifyBuild('development', [localUrl, localKey, 'Sign in with email', 'current-password'], [hostedUrl, hostedKey]);
+    verifyBuild('production', [hostedUrl, hostedKey, 'Continue with Google'], [localUrl, localKey, 'Sign in with email', 'current-password']);
 } finally {
     rmSync(outputRoot, { recursive: true, force: true });
 }

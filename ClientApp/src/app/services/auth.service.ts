@@ -39,6 +39,11 @@ export class AuthService {
         if (error) throw error;
     }
 
+    async signInWithPassword(email: string, password: string): Promise<void> {
+        const { error } = await this.client.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+    }
+
     async signOut(): Promise<void> {
         const { error } = await this.client.auth.signOut();
         if (error) throw error;

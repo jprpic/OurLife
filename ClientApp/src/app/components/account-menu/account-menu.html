@@ -24,6 +24,37 @@
                 <button class="account-action" type="button" [disabled]="busy()" (click)="signOut()">
                     {{ busy() ? 'Signing out…' : 'Sign out' }}
                 </button>
+            } @else if (localPasswordSignInEnabled) {
+                <p class="account-copy">
+                    Use a local test account to access shared household features. Personal lists work without an account.
+                </p>
+                <form class="account-form" novalidate (submit)="signInWithPassword(emailField, passwordField, $event)">
+                    <label class="account-field" for="account-email">
+                        Email
+                        <input
+                            #emailField
+                            id="account-email"
+                            type="email"
+                            name="email"
+                            autocomplete="username"
+                            required
+                        >
+                    </label>
+                    <label class="account-field" for="account-password">
+                        Password
+                        <input
+                            #passwordField
+                            id="account-password"
+                            type="password"
+                            name="password"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </label>
+                    <button class="account-action" type="submit" [disabled]="busy()">
+                        {{ busy() ? 'Signing in…' : 'Sign in with email' }}
+                    </button>
+                </form>
             } @else {
                 <p class="account-copy">
                     Sign in with Google only when creating or joining a shared household. Personal lists work without an account.

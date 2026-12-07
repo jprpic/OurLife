@@ -199,12 +199,14 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Blocked by:** Establish a Repeatable Local Supabase Reset; Separate Local and Production App Configuration.
 
-- [ ] The development Account experience exposes email/password sign-in for the fixture accounts.
-- [ ] Local account registration is disabled and public sign-up is not offered.
-- [ ] The production Account experience remains Google-only and contains no password sign-in form.
-- [ ] Signing out clears the real local session, and signing in again switches the active account.
-- [ ] Authentication and local-service errors are visible and recoverable rather than presented as successful actions.
-- [ ] Focused Angular tests cover local sign-in behavior and verify that build-specific authentication remains separated.
+**Implementation design:** [Add Local Password Sign-in to Account](./add-local-password-sign-in-to-account-implementation-design.md)
+
+- [x] The development Account experience exposes email/password sign-in for the fixture accounts.
+- [x] Local account registration is disabled and public sign-up is not offered.
+- [x] The production Account experience remains Google-only and contains no password sign-in form.
+- [x] Signing out clears the real local session, and signing in again switches the active account.
+- [x] Authentication and local-service errors are visible and recoverable rather than presented as successful actions.
+- [x] Focused Angular tests cover local sign-in behavior and verify that build-specific authentication remains separated.
 
 ## Smoke-test Seeded Household Access and Invitation Joining
 
