@@ -152,3 +152,80 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 - [ ] Google OAuth failure leaves the user signed in with a recoverable create or join error.
 - [ ] The sheet and app shell fit small screens with safe-area spacing and remain usable with keyboard and assistive technology.
 - [ ] Tests cover Personal offline actions, cached-read precedence, Household write failures, OAuth recovery, and app-shell accessibility.
+
+# Tickets: Local Test Environment
+
+Create a repeatable, isolated local Household test environment for developers and agents. These tickets implement the behavior in [Local Test Environment](../features/local-test-env.md).
+
+Work the frontier: any ticket whose blockers are all done. For this linear sequence, work top to bottom.
+
+## Establish a Repeatable Local Supabase Reset
+
+**Why:** Household development needs a real, deterministic database and authentication state that never depends on production data.
+
+**What to build:** A local Supabase stack managed by the Supabase CLI and Docker, built from existing migrations and recreated on reset with two real disposable email/password accounts, a Household membership, an unclaimed named slot, and a usable invitation.
+
+**Blocked by:** None - can start immediately.
+
+- [ ] The local stack starts and stops through the Supabase CLI and Docker, and no custom Supabase container or Compose stack is required.
+- [ ] A clean reset builds the schema from the existing migrations and reports migration or seed failures clearly.
+- [ ] Reset recreates two real local Auth accounts with fixed dummy credentials documented for local use only.
+- [ ] The fixture contains one claimed Household member slot, at least one unclaimed named slot, and an active invitation with a valid local-only token.
+- [ ] The existing SQL authorization tests run against the reset local database and pass.
+
+## Separate Local and Production App Configuration
+
+**Why:** Local development must remain unable to read or modify hosted Household data, while deployed builds must keep their existing hosted configuration.
+
+**What to build:** Separate Angular build configuration for local development and production, with local builds using only the local Supabase endpoint and production builds using only the hosted Supabase endpoint.
+
+**Blocked by:** Establish a Repeatable Local Supabase Reset.
+
+- [ ] Development configuration defaults to the isolated local Supabase URL and publishable key.
+- [ ] Production configuration continues to use the hosted Supabase URL and publishable key.
+- [ ] A failed local connection does not fall back to the hosted environment.
+- [ ] Local Auth administration or service-role credentials are absent from browser code and the production build.
+- [ ] Tests verify build-specific configuration and the absence of a local-to-production fallback.
+
+## Add Local Password Sign-in to Account
+
+**Why:** Household testers need a documented way to exercise real local Auth sessions and RLS without Google OAuth.
+
+**What to build:** A local-only email/password sign-in interaction in the existing Account experience, preserving Google sign-in for production and keeping Personal lists accessible without authentication.
+
+**Blocked by:** Establish a Repeatable Local Supabase Reset; Separate Local and Production App Configuration.
+
+- [ ] The development Account experience exposes email/password sign-in for the fixture accounts.
+- [ ] Local account registration is disabled and public sign-up is not offered.
+- [ ] The production Account experience remains Google-only and contains no password sign-in form.
+- [ ] Signing out clears the real local session, and signing in again switches the active account.
+- [ ] Authentication and local-service errors are visible and recoverable rather than presented as successful actions.
+- [ ] Focused Angular tests cover local sign-in behavior and verify that build-specific authentication remains separated.
+
+## Smoke-test Seeded Household Access and Invitation Joining
+
+**Why:** A successful reset must prove that a tester can exercise complete authenticated Household behavior with real sessions and database authorization.
+
+**What to build:** A manual browser verification path through the seeded member account, invitation recipient account, unclaimed slot, and real local Household actions.
+
+**Blocked by:** Add Local Password Sign-in to Account.
+
+- [ ] The seeded member signs in and sees the seeded Household and its data.
+- [ ] The tester signs out, signs in as the invited account, resolves the fixture invitation, and claims the unclaimed named slot.
+- [ ] Subsequent Household reads and writes use the real local Supabase session and pass through row-level security.
+- [ ] The claimed invitee cannot access Household data outside the seeded Household or claim additional slots incorrectly.
+- [ ] Stopping local Supabase makes authenticated actions fail visibly and never redirects to the hosted database.
+
+## Document the Local Test Environment Workflow
+
+**Why:** Developers and agents need a repeatable setup and browser workflow from a clean machine.
+
+**What to build:** Clear local environment instructions covering tools, startup, reset, database tests, app startup, fixture credentials, and manual Household verification.
+
+**Blocked by:** Establish a Repeatable Local Supabase Reset.
+
+- [ ] Instructions identify Docker and Supabase CLI prerequisites and local startup and shutdown commands.
+- [ ] Instructions explain database reset, fixture recreation, SQL authorization test execution, and how to recognize migration or seed failures.
+- [ ] Instructions document the dummy credential pair for each fixture account and clearly mark the credentials as local-only.
+- [ ] Instructions explain how to start the Angular development build against local Supabase and document the manual member, sign-out, invitee, and slot-claim flow.
+- [ ] Instructions describe the local-only invitation token and the production Google-only authentication boundary.
