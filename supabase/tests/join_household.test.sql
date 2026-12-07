@@ -95,11 +95,6 @@ select throws_ok(
   'clients cannot directly mutate Household slots'
 );
 
-update public.household_members
-set user_id = null
-where household_id = '90000000-0000-0000-0000-000000000001'
-  and slot_key = 'slot-2';
-
 reset role;
 
 set local role authenticated;
@@ -122,7 +117,7 @@ select is(
      'slot-2')
    where status = 'already_member'),
   1,
-  'a full existing membership resolves safely'
+  'an existing member cannot claim a second slot'
 );
 
 reset role;

@@ -17,8 +17,8 @@ insert into public.household_members (household_id, slot_key, display_name, user
   ('b0000000-0000-0000-0000-000000000002', 'slot-1', 'Only', 'a0000000-0000-0000-0000-000000000001');
 
 insert into public.household_invitation_tokens (household_id, token_digest) values
-  ('b0000000-0000-0000-0000-000000000001', 'c00000000000000000000000000000000000000000000000000000000000000'),
-  ('b0000000-0000-0000-0000-000000000002', 'd00000000000000000000000000000000000000000000000000000000000000');
+  ('b0000000-0000-0000-0000-000000000001', repeat('c', 64)),
+  ('b0000000-0000-0000-0000-000000000002', repeat('d', 64));
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub',
@@ -29,10 +29,12 @@ select is(
   (select status
    from public.rotate_household_invitation(
      'b0000000-0000-0000-0000-000000000001',
-     'e00000000000000000000000000000000000000000000000000000000000000')),
+     repeat('e', 64))),
   'rotated',
   'any claimed member can rotate the invitation'
 );
+
+reset role;
 
 select is(
   (select count(*)::integer
@@ -48,9 +50,14 @@ select is(
    from public.household_invitation_tokens
    where household_id = 'b0000000-0000-0000-0000-000000000001'
      and active),
-  'e00000000000000000000000000000000000000000000000000000000000000',
+  repeat('e', 64),
   'rotation activates the replacement digest'
 );
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub',
+                  'a0000000-0000-0000-0000-000000000001',
+                  true);
 
 select is(
   (select status
@@ -67,6 +74,8 @@ select is(
   null,
   'leave clears exactly the caller slot'
 );
+
+reset role;
 
 select is(
   (select count(*)::integer
@@ -86,6 +95,11 @@ select is(
   'other membership remains after leave'
 );
 
+set local role authenticated;
+select set_config('request.jwt.claim.sub',
+                  'a0000000-0000-0000-0000-000000000001',
+                  true);
+
 select is(
   (select count(*)::integer
    from public.households
@@ -100,6 +114,8 @@ select is(
   'left',
   'the final member can leave'
 );
+
+reset role;
 
 select is(
   (select count(*)::integer

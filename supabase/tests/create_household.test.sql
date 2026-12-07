@@ -50,6 +50,8 @@ select is(
   'exactly one creator claim is created'
 );
 
+reset role;
+
 select is(
   (select count(*)::integer
    from public.household_invitation_tokens
@@ -61,6 +63,11 @@ select is(
   1,
   'only the digest is stored for the active invitation'
 );
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub',
+                  '60000000-0000-0000-0000-000000000001',
+                  true);
 
 select is(
   (select household_id

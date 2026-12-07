@@ -2,27 +2,35 @@
 
 ## Prerequisites
 
-- Docker Desktop or Docker Engine running
-- Supabase CLI installed
+- Docker Desktop installed and running
+- Node.js and npm (the repository's existing ClientApp prerequisite; `npx` downloads the Supabase CLI when needed)
 - Local port `4200` available for the Angular app
+
+On Windows, install Docker Desktop with:
+
+```powershell
+winget install --id Docker.DockerDesktop --exact
+```
+
+Docker Desktop uses WSL 2. If prompted, enable the Windows **Virtual Machine Platform** feature from an administrator PowerShell, install or update WSL with `wsl --update`, and restart Windows.
 
 ## Start and reset
 
 From the `OurLife` repository root:
 
 ```bash
-supabase start
-supabase db reset
-supabase test db
+npx --yes supabase start
+npx --yes supabase db reset
+npx --yes supabase test db
 ```
 
 Stop the local services with:
 
 ```bash
-supabase stop
+npx --yes supabase stop
 ```
 
-`supabase db reset` is the repeatable starting point. It applies every migration and then runs `supabase/seed.sql`. Reset failures return an unsuccessful CLI command and database error.
+`npx --yes supabase db reset` is the repeatable starting point. It applies every migration and then runs `supabase/seed.sql`. Reset failures return an unsuccessful CLI command and database error.
 
 ## Local credentials
 
@@ -54,7 +62,7 @@ The token is local test data. The database stores only its SHA-256 digest.
 
 ## Password smoke check
 
-After `supabase start`, obtain the local Auth URL and anon publishable key from `supabase status`. Use the local Auth endpoint with the password grant for both accounts:
+After `npx --yes supabase start`, obtain the local Auth URL and anon publishable key from `npx --yes supabase status`. Use the local Auth endpoint with the password grant for both accounts:
 
 Use PowerShell's `Invoke-RestMethod` for both password-grant smoke checks:
 

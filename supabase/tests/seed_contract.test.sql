@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(10);
 
 select is(
   (select count(*)::integer
@@ -66,6 +66,33 @@ select is(
   encode(digest('ourlife-local-invitation-2026', 'sha256'), 'hex'),
   'only the deterministic invitation digest is stored'
 );
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub',
+                  '50000000-0000-0000-0000-000000000002',
+                  true);
+
+select is(
+  (select count(*)::integer
+   from public.resolve_household_invitation(
+     encode(digest('ourlife-local-invitation-2026', 'sha256'), 'hex')
+   )
+   where status = 'ready'
+     and slot_key in ('slot-2', 'slot-3')),
+  2,
+  'the invitee can resolve both named unclaimed slots'
+);
+
+select is(
+  (select status
+   from public.claim_household_slot(
+     encode(digest('ourlife-local-invitation-2026', 'sha256'), 'hex'),
+     'slot-2')),
+  'joined',
+  'the invitee can claim an unclaimed slot with the fixture invitation'
+);
+
+reset role;
 
 select is(
   (select count(*)::integer

@@ -169,11 +169,11 @@ Work the frontier: any ticket whose blockers are all done. For this linear seque
 
 **Implementation design:** [Establish a Repeatable Local Supabase Reset](./establish-a-repeatable-local-supabase-reset-implementation-design.md)
 
-- [ ] The local stack starts and stops through the Supabase CLI and Docker, and no custom Supabase container or Compose stack is required.
-- [ ] A clean reset builds the schema from the existing migrations and reports migration or seed failures clearly.
-- [ ] Reset recreates two real local Auth accounts with fixed dummy credentials documented for local use only.
-- [ ] The fixture contains one claimed Household member slot, at least one unclaimed named slot, and an active invitation with a valid local-only token.
-- [ ] The existing SQL authorization tests run against the reset local database and pass.
+- [x] The local stack starts and stops through the Supabase CLI and Docker, and no custom Supabase container or Compose stack is required.
+- [x] A clean reset builds the schema from the existing migrations and reports migration or seed failures clearly.
+- [x] Reset recreates two real local Auth accounts with fixed dummy credentials documented for local use only.
+- [x] The fixture contains one claimed Household member slot, at least one unclaimed named slot, and an active invitation with a valid local-only token.
+- [x] The existing SQL authorization tests run against the reset local database and pass.
 
 ## Separate Local and Production App Configuration
 
