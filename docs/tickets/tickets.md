@@ -137,9 +137,9 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Implementation design:** [Complete stale-device reconciliation design](./complete-stale-device-reconciliation-implementation-design.md).
 
-- [ ] Stale-cursor handling pushes unsent intent before full snapshot reconciliation.
-- [ ] Pending creates and pending field values are retained during full snapshot reconciliation.
-- [ ] Confirmed local state is replaced by confirmed remote state for records still present remotely.
-- [ ] External identities absent from the full snapshot are removed or hidden locally.
-- [ ] Remote deletions represented by tombstones or snapshot absence remove local entities regardless of pending field edits.
-- [ ] Full snapshot fallback tests cover stale cursors, created records, pending fields, remote changes, deletions, and tombstone cleanup.
+- [x] Stale-cursor handling pushes unsent intent before full snapshot reconciliation.
+- [x] Pending creates and pending field values are retained during full snapshot reconciliation.
+- [x] Confirmed local state is replaced by confirmed remote state for records still present remotely.
+- [x] External identities absent from the full snapshot are removed or hidden locally.
+- [x] Remote deletions represented by tombstones or snapshot absence remove local entities regardless of pending field edits.
+- [x] Full snapshot fallback tests cover stale cursors, created records, pending fields, remote changes, deletions, and tombstone cleanup.

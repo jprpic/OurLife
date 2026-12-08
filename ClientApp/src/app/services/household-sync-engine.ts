@@ -411,19 +411,118 @@ export class HouseholdSyncRepository {
         await this.write([syncEntityStoreName, syncOutboxStoreName], (transaction, complete) => {
             const entities = transaction.objectStore(syncEntityStoreName);
             const outbox = transaction.objectStore(syncOutboxStoreName);
-            const key = entityKey(scope, entityType, localId);
-            const request = entities.get(key);
-            request.onsuccess = () => {
-                const current = request.result as SyncEntity | undefined;
-                if (current) {
-                    entities.put({
-                        ...current,
-                        externalId: remote.entityId,
-                        serverRevision: remote.serverRevision,
-                    } satisfies SyncEntity);
-                }
+            const entitiesRequest = entities.getAll();
+            const outboxRequest = outbox.getAll();
+            let entitiesReady = false;
+            let outboxReady = false;
+            let currentEntities: SyncEntity[] = [];
+            let operations: OutboxOperation[] = [];
+            const commit = () => {
+                if (!entitiesReady || !outboxReady) return;
+                const currentScope = scopeKey(scope);
+                const scopedEntities = currentEntities.filter((entity) =>
+                    entity.scopeKey === currentScope && entity.entityType === entityType,
+                );
+                const acknowledged = scopedEntities.find((entity) => entity.localId === localId);
                 outbox.delete(operationKey(scope, entityType, localId, 'create'));
+                if (!acknowledged) {
+                    complete(undefined);
+                    return;
+                }
+
+                const survivor: SyncEntity = {
+                    ...acknowledged,
+                    externalId: remote.entityId,
+                    serverRevision: Math.max(acknowledged.serverRevision ?? 0, remote.serverRevision),
+                    fields: { ...acknowledged.fields },
+                };
+                const acknowledgedOperations = operations.filter((operation) =>
+                    operation.scopeKey === currentScope
+                    && operation.entityType === entityType
+                    && operation.localId === localId,
+                );
+                const pendingPatches = new Map<string, OutboxOperation>();
+                for (const operation of acknowledgedOperations) {
+                    if (operation.kind === 'patch' && operation.field) {
+                        pendingPatches.set(operation.field, operation);
+                    }
+                }
+
+                const duplicates = scopedEntities.filter((entity) =>
+                    entity.localId !== localId && entity.externalId === remote.entityId,
+                );
+                let deleteRequested = false;
+                for (const duplicate of duplicates) {
+                    const duplicateOperations = operations.filter((operation) =>
+                        operation.scopeKey === currentScope
+                        && operation.entityType === entityType
+                        && operation.localId === duplicate.localId,
+                    );
+                    for (const [field, value] of Object.entries(duplicate.fields)) {
+                        if (pendingPatches.has(field)) continue;
+                        survivor.fields[field] = value;
+                    }
+                    for (const operation of duplicateOperations) {
+                        if (operation.kind !== 'patch' || !operation.field) continue;
+                        const existing = pendingPatches.get(operation.field);
+                        if (existing && operation.createdAt < existing.createdAt) continue;
+                        const merged: OutboxOperation = {
+                            ...operation,
+                            key: operationKey(scope, entityType, localId, 'patch', operation.field),
+                            scopeKey: currentScope,
+                            accountId: scope.accountId,
+                            householdId: scope.householdId,
+                            entityType,
+                            localId,
+                        };
+                        outbox.put(merged);
+                        pendingPatches.set(operation.field, merged);
+                        survivor.fields[operation.field] = operation.value;
+                    }
+                    if (duplicateOperations.some((operation) => operation.kind === 'delete')) {
+                        deleteRequested = true;
+                    }
+                    survivor.serverRevision = Math.max(
+                        survivor.serverRevision ?? 0,
+                        duplicate.serverRevision ?? 0,
+                    );
+                    entities.delete(duplicate.key);
+                    for (const operation of duplicateOperations) outbox.delete(operation.key);
+                }
+
+                if (deleteRequested) {
+                    survivor.deletedLocally = true;
+                    for (const operation of pendingPatches.values()) outbox.delete(operation.key);
+                    outbox.put({
+                        key: operationKey(scope, entityType, localId, 'delete'),
+                        scopeKey: currentScope,
+                        accountId: scope.accountId,
+                        householdId: scope.householdId,
+                        entityType,
+                        localId,
+                        kind: 'delete',
+                        field: null,
+                        value: null,
+                        version: 1,
+                        operationId: null,
+                        submitted: false,
+                        createFields: null,
+                        failed: false,
+                        createdAt: Date.now(),
+                    } satisfies OutboxOperation);
+                }
+                entities.put(survivor);
                 complete(undefined);
+            };
+            entitiesRequest.onsuccess = () => {
+                currentEntities = entitiesRequest.result as SyncEntity[];
+                entitiesReady = true;
+                commit();
+            };
+            outboxRequest.onsuccess = () => {
+                operations = outboxRequest.result as OutboxOperation[];
+                outboxReady = true;
+                commit();
             };
         });
     }

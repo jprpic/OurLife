@@ -661,4 +661,488 @@ describe('HouseholdSyncEngine', () => {
             await Promise.all([first, second]);
         });
     });
+
+    describe('stale-device reconciliation', () => {
+        const staleScope: SyncScope = { accountId: 'stale-account', householdId: 'stale-household' };
+        const isolatedScope: SyncScope = { accountId: 'stale-account', householdId: 'stale-household-2' };
+
+        function createRepository(): HouseholdSyncRepository {
+            return new HouseholdSyncRepository(`sync-test-${crypto.randomUUID()}`);
+        }
+
+        function createEngineWith(
+            rpc: HouseholdSyncRpcAdapter,
+            repository: HouseholdSyncRepository,
+        ): HouseholdSyncEngine {
+            return new HouseholdSyncEngine(repository, rpc, { handleError: vi.fn() } as ErrorHandler);
+        }
+
+        function fieldsFor(title: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+            return {
+                title,
+                note: null,
+                createdAt: '2026-12-08T10:00:00.000Z',
+                completedAt: null,
+                favorite: false,
+                ...overrides,
+            };
+        }
+
+        function seedEntity(
+            target: SyncScope,
+            entityType: SyncEntityType,
+            localId: string,
+            fields: Record<string, unknown>,
+        ) {
+            return {
+                key: JSON.stringify([target.accountId, target.householdId, entityType, localId]),
+                scopeKey: JSON.stringify([target.accountId, target.householdId]),
+                accountId: target.accountId,
+                householdId: target.householdId,
+                entityType,
+                localId,
+                externalId: null,
+                serverRevision: null,
+                fields,
+                parentLocalId: null,
+                parentExternalId: null,
+                deletedLocally: false,
+            };
+        }
+
+        async function seedConfirmed(
+            repository: HouseholdSyncRepository,
+            target: SyncScope,
+            entityType: SyncEntityType,
+            localId: string,
+            externalId: string,
+            fields: Record<string, unknown>,
+            revision: number,
+        ): Promise<void> {
+            await repository.create(target, seedEntity(target, entityType, localId, fields));
+            const createOperation = (await repository.listOutbox(target))
+                .find((operation) => operation.localId === localId && operation.kind === 'create');
+            if (!createOperation) throw new Error('Missing seeded create operation.');
+            await repository.markCreateSubmitted(target, createOperation);
+            await repository.acknowledgeCreate(
+                target,
+                localId,
+                entityType,
+                createRemote(entityType, externalId, fields, revision),
+            );
+        }
+
+        it('pushes unsent creates and field edits before pulling a full snapshot', async () => {
+            const repository = createRepository();
+            await seedConfirmed(
+                repository,
+                staleScope,
+                'todo',
+                'confirmed-todo',
+                'external-confirmed',
+                fieldsFor('Confirmed title'),
+                3,
+            );
+            await repository.patch(staleScope, 'todo', 'confirmed-todo', 'title', 'Unsent edit');
+            await repository.create(staleScope, seedEntity(staleScope, 'todo', 'unsent-todo', fieldsFor('Unsent todo')));
+            const rpc = createRpc({
+                create: vi.fn(async () => { throw new Error('offline'); }),
+                patch: vi.fn(async () => { throw new Error('offline'); }),
+                pullDelta: vi.fn(async (_pullScope, entityType, afterRevision) => entityType === 'todo'
+                    ? { status: 'cursor_expired', entityType, entities: [], highWaterRevision: 9 }
+                    : { status: 'ok', entityType, entities: [], highWaterRevision: afterRevision }),
+                pullSnapshot: vi.fn(async (_pullScope, entityType) => ({
+                    status: 'ok',
+                    entityType,
+                    entities: [],
+                    highWaterRevision: 9,
+                })),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await expect(engine.processHousehold(staleScope)).rejects.toThrow(
+                'Some Household sync operations remain pending.',
+            );
+
+            const createOrder = (rpc.create as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0];
+            const patchOrder = (rpc.patch as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0];
+            const snapshotOrder = (rpc.pullSnapshot as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0];
+            expect(createOrder).toBeLessThan(snapshotOrder);
+            expect(patchOrder).toBeLessThan(snapshotOrder);
+            expect(rpc.pullSnapshot).toHaveBeenCalledWith(staleScope, 'todo');
+            expect(await repository.getCursor(staleScope, 'todo')).toBe(9);
+        });
+
+        it('retains an unsent create through a full snapshot and acknowledges it afterwards', async () => {
+            const repository = createRepository();
+            let releaseCreate: ((remote: SyncRemoteEntity) => void) | undefined;
+            const rpc = createRpc({
+                create: vi.fn((_pullScope, entity) => new Promise<SyncRemoteEntity>((resolve) => {
+                    releaseCreate = () => resolve(
+                        createRemote(entity.entityType, 'external-unsent', entity.fields, 4),
+                    );
+                })),
+            });
+            const engine = createEngineWith(rpc, repository);
+            await repository.create(staleScope, seedEntity(staleScope, 'todo', 'unsent-todo', fieldsFor('Unsent')));
+
+            const run = engine.processHousehold(staleScope);
+            await vi.waitFor(() => expect(rpc.create).toHaveBeenCalledOnce());
+            await repository.reconcile(staleScope, 'todo', [], 6, true);
+
+            expect(await engine.read(staleScope, 'todo')).toMatchObject([{
+                localId: 'unsent-todo',
+                externalId: null,
+                syncStatus: 'pending',
+            }]);
+            expect(await repository.getCursor(staleScope, 'todo')).toBe(6);
+
+            releaseCreate!();
+            await run;
+
+            expect(await engine.read(staleScope, 'todo')).toMatchObject([{
+                localId: 'unsent-todo',
+                externalId: 'external-unsent',
+                syncStatus: 'synced',
+            }]);
+        });
+
+        it('applies snapshot values to non-pending fields and replaces the revision', async () => {
+            const repository = createRepository();
+            await seedConfirmed(
+                repository,
+                staleScope,
+                'todo',
+                'confirmed-todo',
+                'external-confirmed',
+                fieldsFor('Remote title'),
+                3,
+            );
+            await repository.patch(staleScope, 'todo', 'confirmed-todo', 'title', 'Pending local title');
+            const rpc = createRpc({
+                patch: vi.fn(async () => { throw new Error('offline'); }),
+                pullDelta: vi.fn(async (_pullScope, entityType, afterRevision) => entityType === 'todo'
+                    ? { status: 'cursor_expired', entityType, entities: [], highWaterRevision: 10 }
+                    : { status: 'ok', entityType, entities: [], highWaterRevision: afterRevision }),
+                pullSnapshot: vi.fn(async (_pullScope, entityType) => ({
+                    status: 'ok',
+                    entityType,
+                    entities: entityType === 'todo'
+                        ? [createRemote(
+                            'todo',
+                            'external-confirmed',
+                            fieldsFor('Remote title', { note: 'Remote note', favorite: true }),
+                            10,
+                        )]
+                        : [],
+                    highWaterRevision: 10,
+                })),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await expect(engine.processHousehold(staleScope)).rejects.toThrow(
+                'Some Household sync operations remain pending.',
+            );
+
+            const [todo] = await engine.read(staleScope, 'todo');
+            expect(todo.fields).toMatchObject({
+                title: 'Pending local title',
+                note: 'Remote note',
+                favorite: true,
+            });
+            expect(todo.serverRevision).toBe(10);
+            expect(todo.pendingFields).toContain('title');
+            expect(await repository.getCursor(staleScope, 'todo')).toBe(10);
+        });
+
+        it('removes confirmed records absent from the snapshot together with their outbox work', async () => {
+            const repository = createRepository();
+            await seedConfirmed(
+                repository,
+                staleScope,
+                'todo',
+                'confirmed-todo',
+                'external-confirmed',
+                fieldsFor('Remote title'),
+                3,
+            );
+            await repository.patch(staleScope, 'todo', 'confirmed-todo', 'title', 'Unsent edit');
+            let todoPulls = 0;
+            const rpc = createRpc({
+                patch: vi.fn(async () => { throw new Error('offline'); }),
+                pullDelta: vi.fn(async (_pullScope, entityType, afterRevision) => {
+                    if (entityType !== 'todo') {
+                        return { status: 'ok' as const, entityType, entities: [], highWaterRevision: afterRevision };
+                    }
+                    todoPulls++;
+                    return todoPulls === 1
+                        ? { status: 'cursor_expired' as const, entityType, entities: [], highWaterRevision: 12 }
+                        : { status: 'ok' as const, entityType, entities: [], highWaterRevision: 12 };
+                }),
+                pullSnapshot: vi.fn(async (_pullScope, entityType) => ({
+                    status: 'ok' as const,
+                    entityType,
+                    entities: [],
+                    highWaterRevision: 12,
+                })),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await expect(engine.processHousehold(staleScope)).rejects.toThrow(
+                'Some Household sync operations remain pending.',
+            );
+
+            expect(await engine.read(staleScope, 'todo')).toEqual([]);
+            expect(await repository.listOutbox(staleScope)).toEqual([]);
+
+            (rpc.patch as ReturnType<typeof vi.fn>).mockClear();
+            await engine.processHousehold(staleScope);
+
+            expect(rpc.patch).not.toHaveBeenCalled();
+        });
+
+        it('commits the snapshot high-water revision and requests the next delta from it', async () => {
+            const repository = createRepository();
+            const rpc = createRpc({
+                pullDelta: vi.fn(async (_pullScope, entityType, afterRevision) =>
+                    entityType === 'todo' && afterRevision < 9
+                        ? { status: 'cursor_expired' as const, entityType, entities: [], highWaterRevision: 9 }
+                        : { status: 'ok' as const, entityType, entities: [], highWaterRevision: afterRevision }),
+                pullSnapshot: vi.fn(async (_pullScope, entityType) => ({
+                    status: 'ok' as const,
+                    entityType,
+                    entities: [],
+                    highWaterRevision: 9,
+                })),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await engine.processHousehold(staleScope);
+            expect(await repository.getCursor(staleScope, 'todo')).toBe(9);
+
+            await engine.processHousehold(staleScope);
+            expect(rpc.pullDelta).toHaveBeenCalledWith(staleScope, 'todo', 9);
+        });
+
+        it('leaves the stream cursor unchanged when the full snapshot pull fails', async () => {
+            const repository = createRepository();
+            const rpc = createRpc({
+                pullDelta: vi.fn(async (_pullScope, entityType, afterRevision) => entityType === 'todo'
+                    ? { status: 'cursor_expired' as const, entityType, entities: [], highWaterRevision: 5 }
+                    : { status: 'ok' as const, entityType, entities: [], highWaterRevision: afterRevision + 4 }),
+                pullSnapshot: vi.fn(async (_pullScope, entityType) => {
+                    if (entityType === 'todo') throw new Error('snapshot failed');
+                    return { status: 'ok' as const, entityType, entities: [], highWaterRevision: 4 };
+                }),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await expect(engine.processHousehold(staleScope)).rejects.toThrow(
+                'Some Household sync operations remain pending.',
+            );
+
+            expect(await repository.getCursor(staleScope, 'todo')).toBe(0);
+            expect(await repository.getCursor(staleScope, 'todo_step')).toBe(4);
+            expect(await repository.getCursor(staleScope, 'shopping_item')).toBe(4);
+        });
+
+        it('merges a snapshot-imported duplicate into the acknowledged create', async () => {
+            const repository = createRepository();
+            let releaseCreate: ((remote: SyncRemoteEntity) => void) | undefined;
+            const rpc = createRpc({
+                create: vi.fn((_pullScope, entity) => new Promise<SyncRemoteEntity>((resolve) => {
+                    releaseCreate = () => resolve(
+                        createRemote(entity.entityType, 'external-shared', entity.fields, 2),
+                    );
+                })),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await repository.create(
+                staleScope,
+                seedEntity(staleScope, 'todo', 'acknowledged-todo', fieldsFor('Local title')),
+            );
+            const run = engine.processHousehold(staleScope);
+            await vi.waitFor(() => expect(rpc.create).toHaveBeenCalledOnce());
+            await repository.patch(staleScope, 'todo', 'acknowledged-todo', 'title', 'Local pending title');
+            await repository.reconcile(staleScope, 'todo', [
+                createRemote('todo', 'external-shared', fieldsFor('Server title', { note: 'Server note' }), 5),
+            ], 5, true);
+            expect(await repository.read(staleScope, 'todo')).toHaveLength(2);
+
+            releaseCreate!();
+            await run;
+
+            const todos = await repository.read(staleScope, 'todo');
+            expect(todos).toHaveLength(1);
+            expect(todos[0]).toMatchObject({
+                localId: 'acknowledged-todo',
+                externalId: 'external-shared',
+                serverRevision: 5,
+                fields: { title: 'Local pending title', note: 'Server note' },
+            });
+            expect(todos[0].pendingFields).toContain('title');
+        });
+
+        it('moves a duplicate pending edit onto the survivor and keeps the later edit', async () => {
+            const repository = createRepository();
+            let releaseCreate: ((remote: SyncRemoteEntity) => void) | undefined;
+            const rpc = createRpc({
+                create: vi.fn((_pullScope, entity) => new Promise<SyncRemoteEntity>((resolve) => {
+                    releaseCreate = () => resolve(
+                        createRemote(entity.entityType, 'external-shared', entity.fields, 2),
+                    );
+                })),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await repository.create(
+                staleScope,
+                seedEntity(staleScope, 'todo', 'acknowledged-todo', fieldsFor('Local title')),
+            );
+            const run = engine.processHousehold(staleScope);
+            await vi.waitFor(() => expect(rpc.create).toHaveBeenCalledOnce());
+            await repository.patch(staleScope, 'todo', 'acknowledged-todo', 'title', 'Earlier pending title');
+            await repository.reconcile(staleScope, 'todo', [
+                createRemote('todo', 'external-shared', fieldsFor('Server title'), 5),
+            ], 5, true);
+            const duplicate = (await repository.read(staleScope, 'todo'))
+                .find((entity) => entity.localId !== 'acknowledged-todo');
+            expect(duplicate).toBeDefined();
+            await repository.patch(staleScope, 'todo', duplicate!.localId, 'title', 'Later pending title');
+
+            releaseCreate!();
+            await run;
+
+            const todos = await repository.read(staleScope, 'todo');
+            expect(todos).toHaveLength(1);
+            expect(todos[0].localId).toBe('acknowledged-todo');
+            expect(todos[0].fields['title']).toBe('Later pending title');
+            const patches = (await repository.listOutbox(staleScope))
+                .filter((operation) => operation.kind === 'patch');
+            expect(patches).toHaveLength(1);
+            expect(patches[0]).toMatchObject({
+                localId: 'acknowledged-todo',
+                field: 'title',
+                value: 'Later pending title',
+            });
+        });
+
+        it('transfers a duplicate delete intent and sends the delete after acknowledgment', async () => {
+            const repository = createRepository();
+            await seedConfirmed(
+                repository,
+                staleScope,
+                'todo',
+                'duplicate-todo',
+                'external-shared',
+                fieldsFor('Server title'),
+                4,
+            );
+            await repository.delete(staleScope, 'todo', 'duplicate-todo');
+            await repository.create(
+                staleScope,
+                seedEntity(staleScope, 'todo', 'acknowledged-todo', fieldsFor('Local title')),
+            );
+            const rpc = createRpc({
+                create: vi.fn(async (_pullScope, entity) => createRemote(
+                    entity.entityType,
+                    'external-shared',
+                    entity.fields,
+                    1,
+                )),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await engine.processHousehold(staleScope);
+
+            expect(await repository.read(staleScope, 'todo')).toEqual([]);
+            expect(rpc.delete).not.toHaveBeenCalled();
+            expect(await repository.getEntity(staleScope, 'todo', 'acknowledged-todo')).toMatchObject({
+                externalId: 'external-shared',
+                deletedLocally: true,
+            });
+
+            await engine.processHousehold(staleScope);
+
+            expect(rpc.delete).toHaveBeenCalledWith(staleScope, 'todo', 'external-shared');
+            expect(await repository.read(staleScope, 'todo')).toEqual([]);
+            expect(await repository.listOutbox(staleScope)).toEqual([]);
+        });
+
+        it('keeps snapshot absence and duplicate merging isolated to the reconciled scope', async () => {
+            const repository = createRepository();
+            await seedConfirmed(
+                repository,
+                isolatedScope,
+                'todo',
+                'other-todo',
+                'external-shared',
+                fieldsFor('Other title'),
+                6,
+            );
+            await repository.patch(isolatedScope, 'todo', 'other-todo', 'title', 'Other pending edit');
+            await repository.reconcile(isolatedScope, 'todo', [], 7, false);
+            let releaseCreate: ((remote: SyncRemoteEntity) => void) | undefined;
+            const rpc = createRpc({
+                create: vi.fn((_pullScope, entity) => new Promise<SyncRemoteEntity>((resolve) => {
+                    releaseCreate = () => resolve(
+                        createRemote(entity.entityType, 'external-shared', entity.fields, 2),
+                    );
+                })),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await repository.create(
+                staleScope,
+                seedEntity(staleScope, 'todo', 'acknowledged-todo', fieldsFor('Local title')),
+            );
+            const run = engine.processHousehold(staleScope);
+            await vi.waitFor(() => expect(rpc.create).toHaveBeenCalledOnce());
+            await repository.reconcile(staleScope, 'todo', [
+                createRemote('todo', 'external-shared', fieldsFor('Server title'), 5),
+            ], 5, true);
+
+            releaseCreate!();
+            await run;
+
+            const other = await repository.read(isolatedScope, 'todo');
+            expect(other).toHaveLength(1);
+            expect(other[0]).toMatchObject({
+                localId: 'other-todo',
+                externalId: 'external-shared',
+                fields: { title: 'Other pending edit' },
+            });
+            expect(other[0].pendingFields).toContain('title');
+            expect(await repository.getCursor(isolatedScope, 'todo')).toBe(7);
+        });
+
+        it('reconciles the same full snapshot idempotently', async () => {
+            const repository = createRepository();
+            await seedConfirmed(
+                repository,
+                staleScope,
+                'todo',
+                'confirmed-todo',
+                'external-confirmed',
+                fieldsFor('Remote title'),
+                3,
+            );
+            await repository.patch(staleScope, 'todo', 'confirmed-todo', 'title', 'Pending local title');
+            const snapshot = [
+                createRemote('todo', 'external-confirmed', fieldsFor('Remote title', { note: 'Remote note' }), 10),
+            ];
+
+            await repository.reconcile(staleScope, 'todo', snapshot, 10, true);
+            const first = await repository.read(staleScope, 'todo');
+            await repository.reconcile(staleScope, 'todo', snapshot, 10, true);
+            const second = await repository.read(staleScope, 'todo');
+
+            expect(second).toEqual(first);
+            expect(first).toMatchObject([{
+                fields: { title: 'Pending local title', note: 'Remote note' },
+                serverRevision: 10,
+            }]);
+        });
+    });
 });
