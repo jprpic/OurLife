@@ -5,10 +5,11 @@ import {
     HouseholdCreationResult,
     HouseholdCreationService,
 } from '../../services/household-creation.service';
+import { LocalSignInComponent } from '../local-sign-in/local-sign-in.entry';
 
 @Component({
     selector: 'app-create-household',
-    imports: [FormsModule],
+    imports: [FormsModule, LocalSignInComponent],
     templateUrl: './create-household.html',
     styleUrl: './create-household.css',
 })
@@ -99,6 +100,12 @@ export class CreateHouseholdComponent implements OnInit {
     }
 
     protected async retryActivation(): Promise<void> {
+        this.busy.set(true);
+        this.result.set(await this.creation.resumeAfterOAuth());
+        this.busy.set(false);
+    }
+
+    protected async finishAfterSignIn(): Promise<void> {
         this.busy.set(true);
         this.result.set(await this.creation.resumeAfterOAuth());
         this.busy.set(false);

@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
+import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import { HouseholdContextService } from './household-context.service';
 import { buildAppUrl } from '../utils/app-url.utils';
@@ -14,6 +15,7 @@ export type HouseholdCreationDraft = {
 
 export type HouseholdCreationResult =
     | { kind: 'authentication-started' }
+    | { kind: 'sign-in-required' }
     | { kind: 'created'; householdId: string; name: string; invitationUrl: string }
     | { kind: 'failed'; phase: 'validation' | 'authentication' | 'setup' | 'activation'; recoverable: boolean };
 
@@ -59,6 +61,11 @@ export class HouseholdCreationService {
         }
 
         if (!this.auth.initialized() || !this.auth.user()) {
+            if (environment.localPasswordSignIn) {
+                // The local stack has no Google provider. The draft stays saved while
+                // the caller collects a local email/password sign-in.
+                return { kind: 'sign-in-required' };
+            }
             try {
                 await this.auth.signInWithGoogle('/?create-household=1');
                 return { kind: 'authentication-started' };

@@ -43,6 +43,8 @@ These accounts exist only in the local Supabase stack:
 
 Public sign-up is disabled for local Auth. Both credentials use the local-only email/password provider.
 
+The local stack has no Google provider. Anything that needs an account (creating a Household, opening an invitation) shows an inline local email/password form instead of redirecting to Google, and continues the action after sign-in. The hosted build keeps Google-only sign-in; it swaps in an inert version of that form.
+
 ## Seeded Household
 
 The reset creates `Local Test Household` with:
@@ -93,30 +95,34 @@ The reset replaces disposable local Household and list state. Finish the databas
    npm start
    ```
 
-2. Open `http://127.0.0.1:4200` and sign in as `member@ourlife.test` with `LocalMember123!` through Account.
-3. Open the context chooser and confirm `Local Test Household` is available. Select it.
-4. Create one uniquely named Todo and one uniquely named shopping item through the normal Todo and To-Buy pages.
-5. Reload both pages and confirm the rows persist.
-6. Sign out through Account, then sign in as `invitee@ourlife.test` with `LocalInvitee123!`.
-7. Open:
+2. Open `http://127.0.0.1:4200` while signed out. In the context chooser use **Create Household**, enter a name and two slot names, and submit. Confirm the app asks for local email/password sign-in; it must not redirect to Google or show `provider is not enabled`.
+3. Sign in as `member@ourlife.test` with `LocalMember123!` in that form. Confirm the Household is created, its invitation link is shown, and it becomes the active context.
+4. Sign out through Account, then open the invitation link from step 3 while signed out. Confirm the same local sign-in form appears, sign in as `invitee@ourlife.test` with `LocalInvitee123!`, and confirm only the unclaimed slot is offered. Claim it.
+5. Sign in as `member@ourlife.test` again. Open the context chooser and confirm `Local Test Household` is available. Select it.
+6. Create one uniquely named Todo and one uniquely named shopping item through the normal Todo and To-Buy pages.
+7. Reload both pages and confirm the rows persist.
+8. Sign out through Account, then sign in as `invitee@ourlife.test` with `LocalInvitee123!`.
+9. Open:
 
    ```text
    http://127.0.0.1:4200/join?token=ourlife-local-invitation-fixture-2026-ABCDE
    ```
 
    Confirm that only the named unclaimed slots Bea and Casey are offered.
-8. Claim Bea. Confirm the Household is active and the member-created Todo and shopping item are visible.
-9. Edit one of those shared items and reload. Confirm the edit persists.
-10. Reopen the fixture invitation URL. Confirm the invitee is already a member and no additional slot is offered.
-11. Confirm the context chooser contains only households the account is actually a member of. Do not treat direct database inserts or mock sessions as evidence.
-12. From the `OurLife` repository root, stop local Supabase with `npx --yes supabase stop`. Attempt a new Household write. The app must show a visible failure and must not look successful or redirect to hosted Supabase.
-13. Restart and reset the local stack before another clean smoke run:
+10. Claim Bea. Confirm the Household is active and the member-created Todo and shopping item are visible.
+11. Edit one of those shared items and reload. Confirm the edit persists.
+12. Reopen the fixture invitation URL. Confirm the invitee is already a member and no additional slot is offered.
+13. Confirm the context chooser contains only households the account is actually a member of. Do not treat direct database inserts or mock sessions as evidence.
+14. From the `OurLife` repository root, stop local Supabase with `npx --yes supabase stop`. Attempt a new Household write. The app must show a visible failure and must not look successful or redirect to hosted Supabase.
+15. Restart and reset the local stack before another clean smoke run:
 
    ```bash
    npx --yes supabase start
    npx --yes supabase db reset
    npx --yes supabase test db
    ```
+
+Steps 2–4 cover the signed-out paths. Both Household creation and invitation joining previously started Google OAuth unconditionally, which the local stack cannot complete, so a smoke run that only used the seeded Household and a signed-in join link never exercised them.
 
 The existing SQL test suite is the authorization proof for cross-Household and unrelated-account denial. The browser smoke run only needs to confirm normal shared data behavior and visible local-service failures.
 

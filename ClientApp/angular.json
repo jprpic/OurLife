@@ -24,7 +24,9 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.css"]
+            "styles": [
+              "src/styles.css"
+            ]
           },
           "configurations": {
             "production": {
@@ -47,6 +49,10 @@
                 {
                   "replace": "src/app/components/account-menu/account-menu.entry.ts",
                   "with": "src/app/components/account-menu/account-menu.production.entry.ts"
+                },
+                {
+                  "replace": "src/app/components/local-sign-in/local-sign-in.entry.ts",
+                  "with": "src/app/components/local-sign-in/local-sign-in.production.entry.ts"
                 }
               ]
             },

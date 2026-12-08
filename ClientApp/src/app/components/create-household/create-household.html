@@ -1,112 +1,65 @@
 <div class="create-household">
     @if (result(); as current) {
-        @if (current.kind === 'created') {
-            <h3>{{ current.name }} is ready</h3>
-            <p>Share this link to invite people to your Household:</p>
-            <input
-                class="invitation-link"
-                type="text"
-                readonly
-                [value]="current.invitationUrl"
-                aria-label="Household invitation link"
-            />
-            <div class="action-row">
-                <button type="button" (click)="copyInvitation()">Copy link</button>
-                <button type="button" (click)="shareInvitation()">Share</button>
-            </div>
-            @if (copySuccess()) {
-                <p class="copy-feedback success" role="status">Invitation link copied.</p>
-            }
-            @if (copyError()) {
-                <p class="copy-feedback error" role="alert">
-                    Could not copy the link. You can select and copy it manually.
-                </p>
-            }
-            <button type="button" class="primary-button" (click)="acknowledge()">Done</button>
-        } @else {
-            <h3>Create a Household</h3>
-            <label>
-                Household name
-                <input type="text" [(ngModel)]="draftName" maxlength="80" />
-            </label>
-            <label>
-                Fixed slots
-                <input
-                    type="number"
-                    min="2"
-                    max="10"
-                    [ngModel]="slotCount"
-                    (ngModelChange)="setSlotCount($event)"
-                />
-            </label>
-            <div class="slot-fields">
-                @for (slotName of slotNames; track $index) {
-                    <label>
-                        Slot {{ $index + 1 }}
-                        <input type="text" [(ngModel)]="slotNames[$index]" maxlength="80" />
-                        <span class="claim-option">
-                            <input
-                                type="radio"
-                                name="creator-slot"
-                                [value]="$index"
-                                [(ngModel)]="creatorSlotIndex"
-                            />
-                            Claim this slot
-                        </span>
-                    </label>
-                }
-            </div>
-            @if (errorMessage()) {
-                <p class="error-message" role="alert">{{ errorMessage() }}</p>
-            }
-            @if (current.kind === 'failed' && current.phase === 'activation') {
-                <button type="button" (click)="retryActivation()">Retry activation</button>
-            }
-            <div class="action-row">
-                <button type="button" [disabled]="busy()" (click)="cancelled.emit()">Cancel</button>
-                <button type="button" class="primary-button" [disabled]="busy()" (click)="submit()">
-                    {{ busy() ? 'Setting up...' : 'Create Household' }}
-                </button>
-            </div>
+    @if (current.kind === 'created') {
+    <h3>{{ current.name }} is ready</h3>
+    <p>Share this link to invite people to your Household:</p>
+    <input class="invitation-link" type="text" readonly [value]="current.invitationUrl"
+        aria-label="Household invitation link" />
+    <div class="action-row">
+        <button type="button" (click)="copyInvitation()">Copy link</button>
+        <button type="button" (click)="shareInvitation()">Share</button>
+    </div>
+    @if (copySuccess()) {
+    <p class="copy-feedback success" role="status">Invitation link copied.</p>
+    }
+    @if (copyError()) {
+    <p class="copy-feedback error" role="alert">
+        Could not copy the link. You can select and copy it manually.
+    </p>
+    }
+    <button type="button" class="primary-button" (click)="acknowledge()">Done</button>
+    }
+    }
+
+    @if (result()?.kind !== 'created') {
+    <h3>Create a Household</h3>
+    <label>
+        Household name
+        <input type="text" [(ngModel)]="draftName" maxlength="80" />
+    </label>
+    <label>
+        Fixed slots
+        <input type="number" min="2" max="10" [ngModel]="slotCount" (ngModelChange)="setSlotCount($event)" />
+    </label>
+    <div class="slot-fields">
+        @for (slotName of slotNames; track $index) {
+        <label>
+            Slot {{ $index + 1 }}
+            <input type="text" [(ngModel)]="slotNames[$index]" maxlength="80" />
+            <span class="claim-option">
+                <input type="radio" name="creator-slot" [value]="$index" [(ngModel)]="creatorSlotIndex" />
+                Claim this slot
+            </span>
+        </label>
         }
-    } @else {
-        <h3>Create a Household</h3>
-        <label>
-            Household name
-            <input type="text" [(ngModel)]="draftName" maxlength="80" />
-        </label>
-        <label>
-            Fixed slots
-            <input
-                type="number"
-                min="2"
-                max="10"
-                [ngModel]="slotCount"
-                (ngModelChange)="setSlotCount($event)"
-            />
-        </label>
-        <div class="slot-fields">
-            @for (slotName of slotNames; track $index) {
-                <label>
-                    Slot {{ $index + 1 }}
-                    <input type="text" [(ngModel)]="slotNames[$index]" maxlength="80" />
-                    <span class="claim-option">
-                        <input
-                            type="radio"
-                            name="creator-slot"
-                            [value]="$index"
-                            [(ngModel)]="creatorSlotIndex"
-                        />
-                        Claim this slot
-                    </span>
-                </label>
-            }
-        </div>
-        <div class="action-row">
-            <button type="button" [disabled]="busy()" (click)="cancelled.emit()">Cancel</button>
-            <button type="button" class="primary-button" [disabled]="busy()" (click)="submit()">
-                {{ busy() ? 'Setting up...' : 'Create Household' }}
-            </button>
-        </div>
+    </div>
+    @if (result(); as state) {
+    @if (state.kind === 'sign-in-required') {
+    <app-local-sign-in submitLabel="Sign in and create" (signedIn)="finishAfterSignIn()"></app-local-sign-in>
+    } @else if (state.kind === 'failed') {
+    <p class="error-message" role="alert">{{ errorMessage() }}</p>
+    @if (state.phase === 'activation') {
+    <button type="button" (click)="retryActivation()">Retry activation</button>
+    }
+    }
+    }
+    <div class="action-row">
+        <button type="button" [disabled]="busy()" (click)="cancelled.emit()">Cancel</button>
+        @if (result()?.kind !== 'sign-in-required') {
+        <button type="button" class="primary-button" [disabled]="busy()" (click)="submit()">
+            {{ busy() ? 'Setting up...' : 'Create Household' }}
+        </button>
+        }
+    </div>
     }
 </div>

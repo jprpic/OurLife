@@ -1,13 +1,16 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { environment } from '../../../environments/environment';
 import {
   HouseholdJoiningResult,
   HouseholdJoiningService,
 } from '../../services/household-joining.service';
+import { LocalSignInComponent } from '../local-sign-in/local-sign-in.entry';
 
 @Component({
   selector: 'app-join-household',
+  imports: [LocalSignInComponent],
   templateUrl: './join-household.html',
   styleUrl: './join-household.css',
 })
@@ -15,6 +18,7 @@ export class JoinHouseholdComponent implements OnInit {
   private readonly joining = inject(HouseholdJoiningService);
   private readonly router = inject(Router);
 
+  protected readonly localPasswordSignInEnabled = environment.localPasswordSignIn;
   protected readonly busy = signal(false);
   protected readonly result = signal<HouseholdJoiningResult | null>(null);
 
@@ -42,6 +46,12 @@ export class JoinHouseholdComponent implements OnInit {
   }
 
   protected async retry(): Promise<void> {
+    this.busy.set(true);
+    this.result.set(await this.joining.resumeAfterOAuth());
+    this.busy.set(false);
+  }
+
+  protected async finishAfterLocalSignIn(): Promise<void> {
     this.busy.set(true);
     this.result.set(await this.joining.resumeAfterOAuth());
     this.busy.set(false);

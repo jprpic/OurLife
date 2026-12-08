@@ -1,0 +1,19 @@
+<form class="local-sign-in" novalidate (submit)="submit(emailField, passwordField, $event)">
+    <p class="local-sign-in-copy">
+        The local environment signs in with a local test account instead of Google.
+    </p>
+    <label class="local-sign-in-field">
+        Email
+        <input #emailField type="email" name="email" autocomplete="username" required>
+    </label>
+    <label class="local-sign-in-field">
+        Password
+        <input #passwordField type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button class="local-sign-in-action" type="submit" [disabled]="busy()">
+        {{ busy() ? 'Signing in…' : submitLabel() }}
+    </button>
+    @if (errorMessage(); as message) {
+    <p class="local-sign-in-error" role="alert">{{ message }}</p>
+    }
+</form>

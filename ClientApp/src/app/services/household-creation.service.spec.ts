@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { User } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import {
     HOUSEHOLD_CREATION_CONTINUATION_KEY,
@@ -28,6 +29,7 @@ describe('HouseholdCreationService', () => {
     beforeEach(() => {
         const base = document.querySelector('base') ?? document.head.appendChild(document.createElement('base'));
         base.href = 'https://jprpic.github.io/OurLife/';
+        Object.assign(environment, { localPasswordSignIn: false });
         sessionStorage.clear();
         initialized = signal(false);
         user = signal<User | null>(null);
@@ -89,6 +91,23 @@ describe('HouseholdCreationService', () => {
 
         expect(result).toEqual({ kind: 'authentication-started' });
         expect(signInWithGoogle).toHaveBeenCalledWith(expect.stringContaining('create-household'));
+        expect(sessionStorage.getItem(HOUSEHOLD_CREATION_CONTINUATION_KEY)).not.toBeNull();
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('defers to local password sign-in when the local stack has no Google provider', async () => {
+        Object.assign(environment, { localPasswordSignIn: true });
+        initialized.set(true);
+        const service = TestBed.inject(HouseholdCreationService);
+
+        const result = await service.start({
+            name: 'Family',
+            slotNames: ['Alex', 'Bea'],
+            creatorSlotIndex: 0,
+        });
+
+        expect(result).toEqual({ kind: 'sign-in-required' });
+        expect(signInWithGoogle).not.toHaveBeenCalled();
         expect(sessionStorage.getItem(HOUSEHOLD_CREATION_CONTINUATION_KEY)).not.toBeNull();
         expect(rpc).not.toHaveBeenCalled();
     });
