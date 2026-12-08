@@ -270,6 +270,6 @@ Recommended ordering: `Sync created-at` before or together with `Fix legacy impo
 
 **Implementation design:** Not required - mirrors an existing maintenance function.
 
-- [ ] Expired create operations can be removed by server maintenance.
-- [ ] The function matches the tombstone prune's validation and permission style.
-- [ ] The operator page documents both maintenance calls.
+- [x] Expired create operations can be removed by server maintenance.
+- [x] The function matches the tombstone prune's validation and permission style.
+- [x] The operator page documents both maintenance calls.
