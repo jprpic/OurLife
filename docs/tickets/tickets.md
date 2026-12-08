@@ -49,12 +49,14 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Blocked by:** Create the local sync foundation
 
-- [ ] The saved Household appears immediately on startup before membership verification completes.
-- [ ] Household todo, step, and shopping snapshots load from local storage during verification.
-- [ ] A failed verification may mark the saved context unverified and retain the cached Household read.
-- [ ] A successful verification supersedes stale cached context.
-- [ ] If the saved Household is absent from current memberships, the app switches to Personal and clears stale selection state.
-- [ ] Startup restoration and stale-context removal tests pass before live membership verification.
+**Implementation design:** [Restore cached Household context design](./restore-cached-household-context-implementation-design.md).
+
+- [x] The saved Household appears immediately on startup before membership verification completes.
+- [x] Household todo, step, and shopping snapshots load from local storage during verification.
+- [x] A failed verification may mark the saved context unverified and retain the cached Household read.
+- [x] A successful verification supersedes stale cached context.
+- [x] If the saved Household is absent from current memberships, the app switches to Personal and clears stale selection state.
+- [x] Startup restoration and stale-context removal tests pass before live membership verification.
 
 ## Make Household todo items and steps offline-first
 

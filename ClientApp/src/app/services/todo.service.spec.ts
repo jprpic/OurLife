@@ -107,6 +107,51 @@ describe('TodoService Household adapter', () => {
         );
     });
 
+    it('reads Household todos and steps while the restored context is unverified', async () => {
+        const from = vi.fn();
+        const reconcileRemovedMembership = vi.fn();
+        const engine = fakeSyncEngine([
+            syncTodo('todo-local-1', {
+                title: 'Cached task',
+                note: null,
+                createdAt: '2026-12-04T12:00:00.000Z',
+                completedAt: null,
+                favorite: false,
+            }),
+            syncTodo('step-local-1', { title: 'Cached step', completed: false, position: 0 }, 'todo_step'),
+        ]);
+        TestBed.configureTestingModule({
+            providers: [
+                TodoService,
+                { provide: TODO_STORE, useValue: createStore(`todo-cache-${crypto.randomUUID()}`, 'test-store') },
+                { provide: AuthService, useValue: { user: signal({ id: 'user-1' }), client: { from } } },
+                { provide: HouseholdSyncEngine, useValue: engine },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([]),
+                        selectionStatus: signal('unverified'),
+                        reconcileRemovedMembership,
+                    },
+                },
+            ],
+        });
+
+        const service = TestBed.inject(TodoService);
+        const todos = await service.getTodos();
+        const steps = await service.getTodoSteps('todo-local-1');
+
+        expect(todos.source).toBe('local');
+        expect(todos.items.map(({ id, title }) => ({ id, title })))
+            .toEqual([{ id: 'todo-local-1', title: 'Cached task' }]);
+        expect(steps.source).toBe('local');
+        expect(steps.items.map(({ id, title }) => ({ id, title })))
+            .toEqual([{ id: 'step-local-1', title: 'Cached step' }]);
+        expect(reconcileRemovedMembership).not.toHaveBeenCalled();
+        expect(from).not.toHaveBeenCalled();
+    });
+
     it('creates a Household todo locally through the central engine', async () => {
         const engine = fakeSyncEngine();
         TestBed.configureTestingModule({
@@ -133,11 +178,11 @@ describe('TodoService Household adapter', () => {
             { accountId: 'user-1', householdId: 'household-1' },
             'todo',
             {
-            title: 'Shared task',
-            note: null,
-            createdAt: expect.any(String),
-            completedAt: null,
-            favorite: false,
+                title: 'Shared task',
+                note: null,
+                createdAt: expect.any(String),
+                completedAt: null,
+                favorite: false,
             },
         );
         expect(todos).toMatchObject([{ title: 'Shared task', note: null }]);

@@ -159,6 +159,44 @@ describe('ToBuyService Household adapter', () => {
         });
     });
 
+    it('reads Household items while the restored context is unverified', async () => {
+        const from = vi.fn();
+        const reconcileRemovedMembership = vi.fn();
+        const engine = fakeSyncEngine([
+            syncShopping('item-first', {
+                title: 'Milk',
+                categoryId: 'groceries',
+                position: 0,
+                checked: false,
+                createdAt: '2026-12-04T12:00:00.000Z',
+            }),
+        ]);
+        TestBed.configureTestingModule({
+            providers: [
+                ToBuyService,
+                { provide: AuthService, useValue: { user: signal({ id: 'user-1' }), client: { from } } },
+                { provide: HouseholdSyncEngine, useValue: engine },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([]),
+                        selectionStatus: signal('unverified'),
+                        reconcileRemovedMembership,
+                    },
+                },
+            ],
+        });
+
+        const result = await TestBed.inject(ToBuyService).getItems();
+
+        expect(result.source).toBe('local');
+        expect(result.items.map(({ id, title }) => ({ id, title })))
+            .toEqual([{ id: 'item-first', title: 'Milk' }]);
+        expect(reconcileRemovedMembership).not.toHaveBeenCalled();
+        expect(from).not.toHaveBeenCalled();
+    });
+
     it('creates a Household item locally with its selected category', async () => {
         const engine = fakeSyncEngine();
         TestBed.configureTestingModule({

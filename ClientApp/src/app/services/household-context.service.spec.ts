@@ -6,8 +6,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service';
 import {
     HOUSEHOLD_CONTEXT_STORAGE_KEY,
+    HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
     HouseholdContextService,
 } from './household-context.service';
+import { HouseholdSyncEngine } from './household-sync-engine';
+
+function savedSelection(accountId: string, householdId: string, name: string): string {
+    return JSON.stringify({ accountId, householdId, name });
+}
 
 describe('HouseholdContextService', () => {
     const testUser: User = {
@@ -238,5 +244,196 @@ describe('HouseholdContextService', () => {
         expect(service.activeContext()).toEqual({ kind: 'personal' });
         expect(service.memberships()).toEqual([]);
         expect(service.error()).toBeNull();
+    });
+
+    describe('restoring cached Household context', () => {
+        it('restores the saved Household before membership verification resolves', () => {
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-9', 'Cached family'),
+            );
+            localStorage.setItem(HOUSEHOLD_CONTEXT_STORAGE_KEY, 'outdated-legacy-id');
+            eq.mockImplementation(() => new Promise(() => undefined));
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-9',
+                name: 'Cached family',
+            });
+            expect(service.selectionStatus()).toBe('unverified');
+            expect(service.memberships()).toEqual([]);
+            expect(service.error()).toBeNull();
+            expect(localStorage.getItem(HOUSEHOLD_CONTEXT_STORAGE_KEY)).toBe('household-9');
+        });
+
+        it('never restores a selection saved by another account', async () => {
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-2', 'household-9', 'Other account'),
+            );
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+
+            await service.refreshMemberships();
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(service.selectionStatus()).toBe('verified');
+        });
+
+        it('keeps a restored Household after verification and persists the refreshed name', async () => {
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Old name'),
+            );
+            membershipResult = {
+                data: [{ household_id: 'household-1', households: { id: 'household-1', name: 'Family' } }],
+                error: null,
+            };
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            expect(service.selectionStatus()).toBe('unverified');
+
+            await service.refreshMemberships();
+
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+            expect(service.selectionStatus()).toBe('verified');
+            expect(service.memberships()).toEqual([{ id: 'household-1', name: 'Family' }]);
+            expect(service.error()).toBeNull();
+            expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY))
+                .toBe(savedSelection('user-1', 'household-1', 'Family'));
+        });
+
+        it('switches to Personal and clears both keys when the Household is absent from memberships', async () => {
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-9', 'Gone'),
+            );
+            localStorage.setItem(HOUSEHOLD_CONTEXT_STORAGE_KEY, 'household-9');
+            membershipResult = { data: [], error: null };
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            expect(service.activeContext().kind).toBe('household');
+
+            await service.refreshMemberships();
+
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(service.selectionStatus()).toBe('verified');
+            expect(service.error()).toBeNull();
+            expect(localStorage.getItem(HOUSEHOLD_CONTEXT_STORAGE_KEY)).toBeNull();
+            expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY)).toBeNull();
+        });
+
+        it('retains the restored Household and processes sync when verification fails offline', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Family'),
+            );
+            membershipResult = { data: null, error: { message: 'offline' } };
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await service.refreshMemberships();
+
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+            expect(service.selectionStatus()).toBe('unverified');
+            expect(service.memberships()).toEqual([]);
+            expect(service.error()).toBe('Could not verify Household membership. Showing saved data only.');
+            expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY)).not.toBeNull();
+            expect(processHousehold).toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-1',
+            });
+        });
+
+        it('falls back to Personal without synchronization on a non-network verification failure', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Family'),
+            );
+            membershipResult = { data: null, error: { message: 'unauthorized' } };
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await service.refreshMemberships();
+
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(service.selectionStatus()).toBe('verified');
+            expect(service.error()).toBe('Could not load Household memberships.');
+            expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY)).not.toBeNull();
+            expect(processHousehold).not.toHaveBeenCalled();
+        });
+
+        it('drops the restored context when signing out during verification', async () => {
+            let resolveOld: ((value: {
+                data: unknown;
+                error: { message: string } | null;
+            }) => void) | undefined;
+            eq.mockImplementationOnce(() => new Promise((resolve) => {
+                resolveOld = resolve;
+            }));
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Family'),
+            );
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            expect(service.activeContext().kind).toBe('household');
+
+            user.set(null);
+            TestBed.tick();
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+
+            resolveOld?.({ data: null, error: { message: 'offline' } });
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(service.memberships()).toEqual([]);
+            expect(service.error()).toBeNull();
+        });
+
+        it('shows Personal without a Household flash when nothing was saved', () => {
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(service.selectionStatus()).toBe('verified');
+        });
     });
 });

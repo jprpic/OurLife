@@ -7,6 +7,9 @@ OurLife organizes everyday tasks and shopping into user-managed lists.
 **Active context**:
 The selected data scope for the user's lists: Personal or one Household. A Household is selectable only while the current account has a valid membership. Switching contexts changes the active scope; it never copies or merges records.
 
+**Unverified Household context**:
+A Household shown from the last saved selection before the current account's membership is confirmed. It is displayed only for the account that saved it, remains usable from local data while confirmation is pending or fails, and is replaced by Personal when confirmation succeeds without that Household. _Avoid_: Temporary context, offline household.
+
 **Cached Household read**:
 A read-only snapshot of one Household resource, shown only when its live read fails due to a network problem. A successful live response, including an empty result, takes precedence. Snapshots are scoped to the account, Household, and resource, and are considered recent for at most seven days.
 

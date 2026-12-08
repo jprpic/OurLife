@@ -41,17 +41,13 @@ export class HouseholdContextService {
             if (!initialized) return;
 
             if (!user) {
-                this.activeContext.set({ kind: 'personal' });
-                this.memberships.set([]);
-                this.loading.set(false);
-                this.error.set(null);
-                this.selectionStatus.set('verified');
+                this.resetToPersonal();
                 return;
             }
 
-            this.activeContext.set({ kind: 'personal' });
-            this.memberships.set([]);
-            this.error.set(null);
+            if (!this.restoreSavedHousehold(user.id)) {
+                this.resetToPersonal();
+            }
             void this.refreshMemberships();
         });
     }
@@ -60,11 +56,7 @@ export class HouseholdContextService {
         const initialized = this.auth.initialized();
         const user = this.auth.user();
         if (!initialized || !user) {
-            this.activeContext.set({ kind: 'personal' });
-            this.memberships.set([]);
-            this.loading.set(false);
-            this.error.set(null);
-            this.selectionStatus.set('verified');
+            this.resetToPersonal();
             return;
         }
 
@@ -79,11 +71,7 @@ export class HouseholdContextService {
 
         if (requestRevision !== this.revision) return;
         if (!this.auth.initialized() || this.auth.user()?.id !== user.id) {
-            this.activeContext.set({ kind: 'personal' });
-            this.memberships.set([]);
-            this.loading.set(false);
-            this.error.set(null);
-            this.selectionStatus.set('verified');
+            this.resetToPersonal();
             return;
         }
 
@@ -102,54 +90,21 @@ export class HouseholdContextService {
                 void this.synchronizeHousehold(user.id, saved.householdId);
                 return;
             }
-            this.activeContext.set({ kind: 'personal' });
-            this.memberships.set([]);
-            this.loading.set(false);
-            this.error.set('Could not load Household memberships.');
-            this.selectionStatus.set('verified');
+            this.resetToPersonal('Could not load Household memberships.');
             return;
         }
 
         const memberships = this.parseMemberships(data);
         this.memberships.set(memberships);
         this.loading.set(false);
+        this.error.set(null);
         void this.synchronizeMemberships(user.id, memberships);
-
-        const savedId = this.readSavedHouseholdId();
-        if (!savedId) {
-            this.activeContext.set({ kind: 'personal' });
-            this.selectionStatus.set('verified');
-            return;
-        }
-
-        const matchingMembership = memberships.find((membership) => membership.id === savedId);
-        if (matchingMembership) {
-            this.activeContext.set({
-                kind: 'household',
-                id: matchingMembership.id,
-                name: matchingMembership.name,
-            });
-            this.selectionStatus.set('verified');
-            this.writeSavedHouseholdSelection(user.id, matchingMembership);
-        } else {
-            try {
-                this.removeSavedHouseholdId();
-            } catch {
-                // Keep Personal active even if storage cannot clear a stale ID.
-            }
-            this.activeContext.set({ kind: 'personal' });
-            this.selectionStatus.set('verified');
-        }
+        this.resolveVerifiedSelection(user.id, memberships);
     }
 
     async selectContext(request: ContextSelectionRequest): Promise<ContextSelectionResult> {
         if (request.kind === 'personal') {
-            try {
-                this.removeSavedHouseholdId();
-                this.removeSavedHouseholdSelection();
-            } catch {
-                return 'persistence-failure';
-            }
+            if (!this.clearSavedHouseholdSelection()) return 'persistence-failure';
             this.activeContext.set({ kind: 'personal' });
             this.selectionStatus.set('verified');
             return 'selected';
@@ -213,14 +168,84 @@ export class HouseholdContextService {
         this.memberships.set(this.memberships().filter((membership) => membership.id !== householdId));
         const active = this.activeContext();
         if (active.kind === 'household' && active.id === householdId) {
-            try {
-                this.removeSavedHouseholdId();
-                this.removeSavedHouseholdSelection();
-            } catch {
-                // Personal is authoritative in memory even if stale storage cannot be cleared.
-            }
+            // Personal is authoritative in memory even if stale storage cannot be cleared.
+            this.clearSavedHouseholdSelection();
             this.activeContext.set({ kind: 'personal' });
             this.selectionStatus.set('verified');
+        }
+    }
+
+    private restoreSavedHousehold(accountId: string): boolean {
+        const saved = this.readSavedHouseholdSelection();
+        if (!saved || saved.accountId !== accountId) return false;
+
+        try {
+            if (this.readSavedHouseholdId() !== saved.householdId) {
+                this.writeSavedHouseholdId(saved.householdId);
+            }
+        } catch {
+            // The account-scoped selection record still restores the context.
+        }
+
+        this.activeContext.set({
+            kind: 'household',
+            id: saved.householdId,
+            name: saved.name,
+        });
+        this.memberships.set([]);
+        this.selectionStatus.set('unverified');
+        this.error.set(null);
+        return true;
+    }
+
+    private resolveVerifiedSelection(accountId: string, memberships: HouseholdMembership[]): void {
+        const saved = this.readSavedHouseholdSelection();
+        let savedHouseholdId: string | null = null;
+        if (saved) {
+            // A selection saved by another account is never restored or matched.
+            if (saved.accountId === accountId) savedHouseholdId = saved.householdId;
+        } else {
+            savedHouseholdId = this.readSavedHouseholdId();
+        }
+
+        const matchingMembership = savedHouseholdId
+            ? memberships.find((membership) => membership.id === savedHouseholdId)
+            : undefined;
+
+        if (!matchingMembership) {
+            this.clearSavedHouseholdSelection();
+            this.resetToPersonal(null, { retainMemberships: true });
+            return;
+        }
+
+        this.writeSavedHouseholdId(matchingMembership.id);
+        this.writeSavedHouseholdSelection(accountId, matchingMembership);
+        this.activeContext.set({
+            kind: 'household',
+            id: matchingMembership.id,
+            name: matchingMembership.name,
+        });
+        this.selectionStatus.set('verified');
+    }
+
+    private resetToPersonal(
+        error: string | null = null,
+        options: { retainMemberships?: boolean } = {},
+    ): void {
+        this.activeContext.set({ kind: 'personal' });
+        if (!options.retainMemberships) this.memberships.set([]);
+        this.loading.set(false);
+        this.selectionStatus.set('verified');
+        this.error.set(error);
+    }
+
+    private clearSavedHouseholdSelection(): boolean {
+        try {
+            this.removeSavedHouseholdId();
+            this.removeSavedHouseholdSelection();
+            return true;
+        } catch {
+            return false;
         }
     }
 
