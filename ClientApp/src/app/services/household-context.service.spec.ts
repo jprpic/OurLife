@@ -625,4 +625,139 @@ describe('HouseholdContextService', () => {
             expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY)).toBeNull();
         });
     });
+
+    describe('synchronizing the activated Household', () => {
+        async function arrangeWithMembership(
+            processHousehold: ReturnType<typeof vi.fn>,
+        ): Promise<HouseholdContextService> {
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            membershipResult = {
+                data: [{ household_id: 'household-1', households: { id: 'household-1', name: 'Family' } }],
+                error: null,
+            };
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await service.refreshMemberships();
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-1',
+            }));
+            await service.selectContext({ kind: 'personal' });
+            processHousehold.mockClear();
+            return service;
+        }
+
+        it('schedules processing for a selected Household without awaiting it', async () => {
+            const processHousehold = vi.fn(
+                (_scope: { accountId: string; householdId: string }) => new Promise<void>(() => undefined),
+            );
+            const service = await arrangeWithMembership(processHousehold);
+
+            await expect(service.selectContext({ kind: 'household', id: 'household-1' }))
+                .resolves.toBe('selected');
+
+            expect(processHousehold).toHaveBeenCalledTimes(1);
+            expect(processHousehold).toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-1',
+            });
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+        });
+
+        it('schedules nothing when the selection is unavailable', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            const service = await arrangeWithMembership(processHousehold);
+
+            await expect(service.selectContext({ kind: 'household', id: 'missing' }))
+                .resolves.toBe('unavailable');
+
+            expect(processHousehold).not.toHaveBeenCalled();
+        });
+
+        it('schedules nothing when selection persistence fails', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            const service = await arrangeWithMembership(processHousehold);
+
+            vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new DOMException('blocked');
+            });
+            await expect(service.selectContext({ kind: 'household', id: 'household-1' }))
+                .resolves.toBe('persistence-failure');
+            await expect(service.registerAndActivateMembership({ id: 'household-2', name: 'Joined' }))
+                .resolves.toBe('persistence-failure');
+            vi.restoreAllMocks();
+
+            expect(processHousehold).not.toHaveBeenCalled();
+        });
+
+        it('schedules processing for a joined Household only', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            const service = await arrangeWithMembership(processHousehold);
+
+            await expect(service.registerAndActivateMembership({ id: 'household-2', name: 'Joined' }))
+                .resolves.toBe('activated');
+
+            expect(processHousehold).toHaveBeenCalledTimes(1);
+            expect(processHousehold).toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-2',
+            });
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-2',
+                name: 'Joined',
+            });
+            expect(service.memberships().map((membership) => membership.id))
+                .toEqual(['household-1', 'household-2']);
+        });
+
+        it('schedules processing once for a newly created Household', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            const service = await arrangeWithMembership(processHousehold);
+
+            await expect(service.registerAndActivateMembership({ id: 'household-3', name: 'New' }))
+                .resolves.toBe('activated');
+
+            expect(processHousehold).toHaveBeenCalledTimes(1);
+            expect(processHousehold).toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-3',
+            });
+        });
+
+        it('schedules nothing when selecting Personal', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            const service = await arrangeWithMembership(processHousehold);
+
+            await expect(service.selectContext({ kind: 'personal' })).resolves.toBe('selected');
+
+            expect(processHousehold).not.toHaveBeenCalled();
+        });
+
+        it('swallows an offline activation failure and keeps the activated context', async () => {
+            const processHousehold = vi.fn(async () => {
+                throw new Error('offline');
+            });
+            const service = await arrangeWithMembership(processHousehold);
+
+            await expect(service.selectContext({ kind: 'household', id: 'household-1' }))
+                .resolves.toBe('selected');
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(processHousehold).toHaveBeenCalledTimes(1);
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+            expect(service.error()).toBeNull();
+        });
+    });
 });

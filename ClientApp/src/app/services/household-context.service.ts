@@ -113,10 +113,14 @@ export class HouseholdContextService {
         const membership = this.memberships().find((item) => item.id === request.id);
         if (!membership) return 'unavailable';
 
+        let accountId: string | undefined;
         try {
             this.writeSavedHouseholdId(membership.id);
             const user = this.auth.user();
-            if (user) this.writeSavedHouseholdSelection(user.id, membership);
+            if (user) {
+                accountId = user.id;
+                this.writeSavedHouseholdSelection(user.id, membership);
+            }
         } catch {
             return 'persistence-failure';
         }
@@ -127,15 +131,20 @@ export class HouseholdContextService {
             name: membership.name,
         });
         this.selectionStatus.set('verified');
+        this.scheduleSync(accountId, membership.id);
         return 'selected';
     }
 
     async registerAndActivateMembership(membership: HouseholdMembership):
         Promise<'activated' | 'persistence-failure'> {
+        let accountId: string | undefined;
         try {
             this.writeSavedHouseholdId(membership.id);
             const user = this.auth.user();
-            if (user) this.writeSavedHouseholdSelection(user.id, membership);
+            if (user) {
+                accountId = user.id;
+                this.writeSavedHouseholdSelection(user.id, membership);
+            }
         } catch {
             return 'persistence-failure';
         }
@@ -149,6 +158,7 @@ export class HouseholdContextService {
             name: membership.name,
         });
         this.selectionStatus.set('verified');
+        this.scheduleSync(accountId, membership.id);
         return 'activated';
     }
 
@@ -318,6 +328,18 @@ export class HouseholdContextService {
 
     private removeSavedHouseholdSelection(): void {
         window.localStorage.removeItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY);
+    }
+
+    /**
+     * Background synchronization trigger for the Household that just became active.
+     *
+     * Never awaited, so activation keeps its current latency and error behaviour. Only the
+     * newly active Household is scheduled; other Households are handled by startup
+     * verification and manual refresh. The engine coalesces repeated calls per scope.
+     */
+    private scheduleSync(accountId: string | undefined, householdId: string): void {
+        if (!accountId) return;
+        void this.synchronizeHousehold(accountId, householdId);
     }
 
     /**

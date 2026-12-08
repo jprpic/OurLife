@@ -199,11 +199,11 @@ Recommended ordering: `Sync created-at` before or together with `Fix legacy impo
 
 **Implementation design:** [Sync on Household activation design](./sync-on-household-activation-implementation-design.md).
 
-- [ ] Selecting a Household schedules processing for that Household and returns without awaiting it.
-- [ ] Creating or joining a Household schedules processing for the newly active Household only.
-- [ ] Unavailable selections and persistence failures schedule nothing.
-- [ ] Offline activation failure is swallowed and retried by a later trigger.
-- [ ] No new timers, listeners, or trigger types are introduced.
+- [x] Selecting a Household schedules processing for that Household and returns without awaiting it.
+- [x] Creating or joining a Household schedules processing for the newly active Household only.
+- [x] Unavailable selections and persistence failures schedule nothing.
+- [x] Offline activation failure is swallowed and retried by a later trigger.
+- [x] No new timers, listeners, or trigger types are introduced.
 
 ## Make tombstone pruning safe
 
