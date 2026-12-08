@@ -29,6 +29,8 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Blocked by:** Add Household sync server protocol
 
+**Implementation design:** [Create the local sync foundation design](./create-local-sync-foundation-implementation-design.md).
+
 - [ ] Household todo, todo step, and shopping reads use IndexedDB immediately as the source of truth.
 - [ ] One entity and field operation exists in the outbox at a time, with create ordered before patches and delete.
 - [ ] Repeated edits replace the latest value for that field; acknowledged operations remove only their own pending field.
