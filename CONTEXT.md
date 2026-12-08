@@ -24,7 +24,10 @@ A signed-in account occupies at most one fixed, named slot in a Household. Membe
 A user-selected context for grouping an item on the to-buy list. Categories describe where or how the user intends to shop; the app does not infer a category from an item's name or store.
 
 **Global item entry**:
-The canonical way to create a shopping item is the top input bar at the top of the to-buy screen. It accepts the item title and the chosen category at creation time; the first letter of a newly added title is capitalized and the remaining text is preserved. The app keeps that category assignment stable when the item is saved; a category drawer is a view of existing items, not a separate creation surface.
+The canonical way to create a shopping item is the top input bar at the top of the to-buy screen. It accepts the item title and the chosen category at creation time; the first letter of a newly added title is capitalized and the remaining text is preserved. A category drawer is a view of existing items, not a separate creation surface.
+
+**Shopping item category reassignment**:
+A shopping item's category may change after creation. Reassigning moves the item to the target category's drawer and places it at the end of that category. _Avoid_: Stable category assignment, automatic category inference.
 
 **Household**:
 The shopping category for household goods, with examples including Jysk, Ikea, and Tedi. It is distinct from Hardware, which covers home improvement and DIY supplies.

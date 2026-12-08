@@ -84,6 +84,8 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Blocked by:** Create the local sync foundation; Restore cached Household context
 
+**Implementation design:** [Make Household shopping offline-first design](./make-household-shopping-offline-first-implementation-design.md).
+
 - [ ] Shopping mutations update IndexedDB and return visible results before RPC completion.
 - [ ] Item creation, title edits, category changes, position reorders, checked-state changes, and clears enqueue the appropriate operations.
 - [ ] Category and numeric position remain supported as synchronized field values.
