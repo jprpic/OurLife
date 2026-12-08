@@ -101,6 +101,8 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Blocked by:** Make Household todo items and steps offline-first; Make Household shopping offline-first
 
+**Implementation design:** [Synchronize all Household contexts design](./synchronize-all-household-contexts-implementation-design.md).
+
 - [ ] Startup pushes unsent intent and performs delta pulls for verified Household memberships.
 - [ ] Manual refresh retries unsent operations and pulls remote changes for every Household.
 - [ ] The active Household is synchronized before inactive Household contexts.
