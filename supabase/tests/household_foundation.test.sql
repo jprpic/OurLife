@@ -152,18 +152,14 @@ select is(
   'member cannot read another household'
 );
 
-update public.todos
-set favorite = true
-where household_id = '20000000-0000-0000-0000-000000000001'
-  and id = '30000000-0000-0000-0000-000000000003';
-
-select is(
-  (select favorite
-   from public.todos
-   where household_id = '20000000-0000-0000-0000-000000000001'
-     and id = '30000000-0000-0000-0000-000000000003'),
-  true,
-  'current household member can mutate household rows'
+select throws_ok(
+  $$ update public.todos
+     set favorite = true
+     where household_id = '20000000-0000-0000-0000-000000000001'
+       and id = '30000000-0000-0000-0000-000000000003' $$,
+  '42501',
+  null,
+  'authenticated direct todo updates are denied under RPC-only rollout'
 );
 
 reset role;

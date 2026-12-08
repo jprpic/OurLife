@@ -14,12 +14,12 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Implementation design:** [Add Household sync server protocol design](./add-household-sync-server-protocol-implementation-design.md).
 
-- [ ] Todos, todo steps, and shopping items retain external UUID identity, server revisions, and deleted-at tombstone state.
-- [ ] Dedicated create, field patch, and delete RPCs accept Household scope and requested field values and enforce member access.
-- [ ] Delta pull separates Household, entity type, and server revision cursor state and includes remote tombstones.
-- [ ] Full snapshot pull provides the confirmed server state needed for stale-cursor fallback.
-- [ ] Tombstones can be cleaned up by server maintenance after their retention period.
-- [ ] Migration, RPC, RLS, membership, tombstone, and server-revision integration tests pass.
+- [x] Todos, todo steps, and shopping items retain external UUID identity, server revisions, and deleted-at tombstone state.
+- [x] Dedicated create, field patch, and delete RPCs accept Household scope and requested field values and enforce member access.
+- [x] Delta pull separates Household, entity type, and server revision cursor state and includes remote tombstones.
+- [x] Full snapshot pull provides the confirmed server state needed for stale-cursor fallback.
+- [x] Tombstones can be cleaned up by server maintenance after their retention period.
+- [x] Migration, RPC, RLS, membership, tombstone, and server-revision integration tests pass.
 
 ## Create the local sync foundation
 
