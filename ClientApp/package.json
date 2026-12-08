@@ -9,6 +9,7 @@
     "test": "vitest run && npm run test:build-config",
     "test:build-config": "node verify-build-config.mjs",
     "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.spec.json --noEmit",
     "start-pwa": "ng build --configuration production && http-server -p 8080 -c-1 dist/ClientApp/browser"
   },
   "private": true,

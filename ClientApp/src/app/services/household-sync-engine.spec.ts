@@ -8,10 +8,14 @@ import {
     HouseholdSyncEngine,
     HouseholdSyncRepository,
     HouseholdSyncRpcAdapter,
+    SupabaseHouseholdSyncRpcAdapter,
+    SyncEntity,
     SyncEntityType,
+    SyncPullResult,
     SyncRemoteEntity,
     SyncScope,
 } from './household-sync-engine';
+import { AuthService } from './auth.service';
 
 const scope: SyncScope = { accountId: 'account-1', householdId: 'household-1' };
 
@@ -46,13 +50,13 @@ function createRpc(
         patch: vi.fn(async () => ({ serverRevision: 2 })),
         delete: vi.fn(async () => ({ serverRevision: 3 })),
         pullDelta: vi.fn(async (_scope, entityType, afterRevision) => ({
-            status: 'ok',
+            status: 'ok' as const,
             entityType,
             entities: [],
             highWaterRevision: afterRevision,
         })),
         pullSnapshot: vi.fn(async (_scope, entityType) => ({
-            status: 'ok',
+            status: 'ok' as const,
             entityType,
             entities: [],
             highWaterRevision: 0,
@@ -65,7 +69,7 @@ describe('HouseholdSyncEngine', () => {
     it('returns a local create immediately and sends its patch only after create acknowledgment', async () => {
         let releaseCreate: ((entity: SyncRemoteEntity) => void) | undefined;
         const rpc = createRpc({
-            create: vi.fn((_scope, entity) => new Promise((resolve) => {
+            create: vi.fn((_scope, entity) => new Promise<SyncRemoteEntity>((resolve) => {
                 releaseCreate = () => resolve(createRemote(entity.entityType, 'external-todo-1', entity.fields));
             })),
         });
@@ -210,7 +214,7 @@ describe('HouseholdSyncEngine', () => {
         const rpc = createRpc({
             create: vi.fn((_scope, entity) => {
                 if (entity.entityType === 'todo') {
-                    return new Promise((resolve) => {
+                    return new Promise<SyncRemoteEntity>((resolve) => {
                         releaseParentCreate = () => resolve(createRemote('todo', 'external-todo-1', entity.fields));
                     });
                 }
@@ -243,7 +247,7 @@ describe('HouseholdSyncEngine', () => {
     it('sends an already-submitted create to completion before its local delete', async () => {
         let releaseCreate: ((entity: SyncRemoteEntity) => void) | undefined;
         const rpc = createRpc({
-            create: vi.fn((_scope, entity) => new Promise((resolve) => {
+            create: vi.fn((_scope, entity) => new Promise<SyncRemoteEntity>((resolve) => {
                 releaseCreate = () => resolve(createRemote(entity.entityType, 'external-todo-1', entity.fields));
             })),
         });
@@ -277,7 +281,7 @@ describe('HouseholdSyncEngine', () => {
         const rpc = createRpc({
             create: vi.fn(async (_scope, entity) => createRemote(entity.entityType, 'external-todo-1', entity.fields)),
             pullDelta: vi.fn(async (_scope, entityType, afterRevision) => ({
-                status: 'ok',
+                status: 'ok' as const,
                 entityType,
                 entities: entityType === 'todo' ? pullEntities : [],
                 highWaterRevision: afterRevision + 1,
@@ -285,7 +289,7 @@ describe('HouseholdSyncEngine', () => {
         });
         const engine = createEngine(rpc);
 
-        const created = await engine.create(scope, 'todo', remoteTodo.fields);
+        const created = await engine.create(scope, 'todo', remoteTodo.fields as Record<string, unknown>);
         await engine.processHousehold(scope);
         expect((await engine.read(scope, 'todo'))[0]?.externalId).toBe('external-todo-1');
         (rpc.patch as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('offline'));
@@ -307,12 +311,12 @@ describe('HouseholdSyncEngine', () => {
         const rpc = createRpc({
             pullDelta: vi.fn(async (_scope, entityType, afterRevision) => {
                 if (entityType !== 'todo') {
-                    return { status: 'ok', entityType, entities: [], highWaterRevision: afterRevision };
+                    return { status: 'ok' as const, entityType, entities: [], highWaterRevision: afterRevision };
                 }
                 todoPulls++;
                 return todoPulls === 1
                     ? {
-                        status: 'ok',
+                        status: 'ok' as const,
                         entityType,
                         entities: [createRemote('todo', 'external-todo-1', {
                             title: 'Remote title',
@@ -324,14 +328,14 @@ describe('HouseholdSyncEngine', () => {
                         highWaterRevision: 1,
                     }
                     : {
-                        status: 'cursor_expired',
+                        status: 'cursor_expired' as const,
                         entityType,
                         entities: [],
                         highWaterRevision: 10,
                     };
             }),
             pullSnapshot: vi.fn(async (_scope, entityType) => ({
-                status: 'ok',
+                status: 'ok' as const,
                 entityType,
                 entities: entityType === 'todo'
                     ? [createRemote('todo', 'external-todo-1', {
@@ -379,19 +383,19 @@ describe('HouseholdSyncEngine', () => {
         const rpc = createRpc({
             pullDelta: vi.fn(async (_scope, entityType, afterRevision) => {
                 if (entityType !== 'todo') {
-                    return { status: 'ok', entityType, entities: [], highWaterRevision: afterRevision };
+                    return { status: 'ok' as const, entityType, entities: [], highWaterRevision: afterRevision };
                 }
                 todoPulls++;
                 return todoPulls === 1
                     ? {
-                        status: 'ok',
+                        status: 'ok' as const,
                         entityType,
                         entities: [createRemote('todo', 'external-invalid', {
                             title: () => 'not cloneable',
                         }, 5)],
                         highWaterRevision: 5,
                     }
-                    : { status: 'ok', entityType, entities: [], highWaterRevision: 5 };
+                    : { status: 'ok' as const, entityType, entities: [], highWaterRevision: 5 };
             }),
         });
         const engine = createEngine(rpc);
@@ -429,9 +433,10 @@ describe('HouseholdSyncEngine', () => {
     });
 
     it('imports the account-scoped legacy Household cache as confirmed local records', async () => {
+        const legacyScope: SyncScope = { accountId: 'legacy-account', householdId: 'legacy-household' };
         const store = createStore('our-life-db', 'todo-store');
         const cachedAt = new Date().toISOString();
-        await set('household:account-1:household-1:todos', {
+        await set(`household:${legacyScope.accountId}:${legacyScope.householdId}:todos`, {
             cachedAt,
             items: [{
                 id: 'legacy-todo-id',
@@ -444,7 +449,7 @@ describe('HouseholdSyncEngine', () => {
         }, store);
         const engine = createEngine(createRpc());
 
-        const todos = await engine.read(scope, 'todo');
+        const todos = await engine.read(legacyScope, 'todo');
 
         expect(todos).toMatchObject([{
             localId: 'legacy-todo-id',
@@ -452,6 +457,319 @@ describe('HouseholdSyncEngine', () => {
             serverRevision: null,
             fields: { title: 'Existing task' },
         }]);
+    });
+
+    describe('created-at reconciliation', () => {
+        const createdScope: SyncScope = { accountId: 'created-account', householdId: 'created-household' };
+
+        function remoteTodo(createdAt: string, revision: number): SyncRemoteEntity {
+            return createRemote('todo', 'external-todo', {
+                title: 'Remote task',
+                note: null,
+                createdAt,
+                completedAt: null,
+                favorite: false,
+            }, revision);
+        }
+
+        it('adopts a remote createdAt for a new entity and replaces it on an existing entity', async () => {
+            const repository = new HouseholdSyncRepository(`sync-test-${crypto.randomUUID()}`);
+
+            await repository.reconcile(createdScope, 'todo', [
+                remoteTodo('2026-11-01T09:00:00.000Z', 1),
+            ], 1, false);
+            expect((await repository.read(createdScope, 'todo'))[0].fields['createdAt'])
+                .toBe('2026-11-01T09:00:00.000Z');
+
+            await repository.reconcile(createdScope, 'todo', [
+                remoteTodo('2026-12-01T09:00:00.000Z', 2),
+            ], 2, false);
+            expect((await repository.read(createdScope, 'todo'))[0].fields['createdAt'])
+                .toBe('2026-12-01T09:00:00.000Z');
+        });
+
+        it('leaves a pending local create createdAt untouched when a pull imports other rows', async () => {
+            const repository = new HouseholdSyncRepository(`sync-test-${crypto.randomUUID()}`);
+            const local: SyncEntity = {
+                key: JSON.stringify([createdScope.accountId, createdScope.householdId, 'todo', 'local-todo']),
+                scopeKey: JSON.stringify([createdScope.accountId, createdScope.householdId]),
+                accountId: createdScope.accountId,
+                householdId: createdScope.householdId,
+                entityType: 'todo',
+                localId: 'local-todo',
+                externalId: null,
+                serverRevision: null,
+                fields: {
+                    title: 'Local task',
+                    note: null,
+                    createdAt: '2026-12-08T10:00:00.000Z',
+                    completedAt: null,
+                    favorite: false,
+                },
+                parentLocalId: null,
+                parentExternalId: null,
+                deletedLocally: false,
+            };
+            await repository.create(createdScope, local);
+            await repository.reconcile(createdScope, 'todo', [
+                remoteTodo('2026-11-01T09:00:00.000Z', 1),
+            ], 1, false);
+
+            const entities = await repository.read(createdScope, 'todo');
+            expect(entities.find((entity) => entity.localId === 'local-todo')?.fields['createdAt'])
+                .toBe('2026-12-08T10:00:00.000Z');
+            expect(entities.find((entity) => entity.externalId === 'external-todo')?.fields['createdAt'])
+                .toBe('2026-11-01T09:00:00.000Z');
+        });
+    });
+
+    describe('legacy import reconciliation', () => {
+        function importScope(name: string): SyncScope {
+            return { accountId: `import-account-${name}`, householdId: `import-household-${name}` };
+        }
+
+        function legacyTodo(id: string, title: string): Record<string, unknown> {
+            return {
+                id,
+                title,
+                note: null,
+                createdAt: '2026-12-04T12:00:00.000Z',
+                completedAt: null,
+                favorite: false,
+            };
+        }
+
+        function legacyFields(title: string): Record<string, unknown> {
+            return {
+                title,
+                note: null,
+                createdAt: '2026-12-04T12:00:00.000Z',
+                completedAt: null,
+                favorite: false,
+            };
+        }
+
+        async function writeLegacyTodos(target: SyncScope, items: Record<string, unknown>[]): Promise<void> {
+            await set(
+                `household:${target.accountId}:${target.householdId}:todos`,
+                { cachedAt: new Date().toISOString(), items },
+                createStore('our-life-db', 'todo-store'),
+            );
+        }
+
+        async function writeLegacySteps(
+            target: SyncScope,
+            todoId: string,
+            items: Record<string, unknown>[],
+        ): Promise<void> {
+            await set(
+                `household:${target.accountId}:${target.householdId}:todo-steps:${todoId}`,
+                { cachedAt: new Date().toISOString(), items },
+                createStore('our-life-db', 'todo-store'),
+            );
+        }
+
+        function seedEntity(
+            target: SyncScope,
+            entityType: SyncEntityType,
+            localId: string,
+            fields: Record<string, unknown>,
+            parentLocalId: string | null = null,
+        ): SyncEntity {
+            return {
+                key: JSON.stringify([target.accountId, target.householdId, entityType, localId]),
+                scopeKey: JSON.stringify([target.accountId, target.householdId]),
+                accountId: target.accountId,
+                householdId: target.householdId,
+                entityType,
+                localId,
+                externalId: null,
+                serverRevision: null,
+                fields,
+                parentLocalId,
+                parentExternalId: parentLocalId,
+                deletedLocally: false,
+            };
+        }
+
+        async function seedConfirmed(
+            repository: HouseholdSyncRepository,
+            target: SyncScope,
+            entityType: SyncEntityType,
+            localId: string,
+            externalId: string,
+            fields: Record<string, unknown>,
+        ): Promise<void> {
+            await repository.create(target, seedEntity(target, entityType, localId, fields));
+            const createOperation = (await repository.listOutbox(target))
+                .find((operation) => operation.localId === localId && operation.kind === 'create');
+            if (!createOperation) throw new Error('Missing seeded create operation.');
+            await repository.markCreateSubmitted(target, createOperation);
+            await repository.acknowledgeCreate(
+                target,
+                localId,
+                entityType,
+                createRemote(entityType, externalId, fields, 1),
+            );
+        }
+
+        it('imports nothing once a pull has completed for that stream', async () => {
+            const target = importScope('after-pull');
+            await writeLegacyTodos(target, [legacyTodo('legacy-todo', 'Legacy task')]);
+            const repository = new HouseholdSyncRepository(`sync-test-${crypto.randomUUID()}`);
+            await repository.reconcile(target, 'todo', [], 5, false);
+            const engine = new HouseholdSyncEngine(
+                repository,
+                createRpc(),
+                { handleError: vi.fn() } as ErrorHandler,
+            );
+
+            expect(await engine.read(target, 'todo')).toEqual([]);
+            expect(await repository.isLegacyImported(target, 'todo')).toBe(true);
+        });
+
+        it('drops a legacy identity that already exists and still imports its sibling', async () => {
+            const target = importScope('dedupe');
+            await writeLegacyTodos(target, [
+                legacyTodo('shared-todo', 'Legacy shared'),
+                legacyTodo('legacy-only', 'Legacy only'),
+            ]);
+            const repository = new HouseholdSyncRepository(`sync-test-${crypto.randomUUID()}`);
+            await seedConfirmed(repository, target, 'todo', 'confirmed-todo', 'shared-todo', legacyFields('Confirmed shared'));
+            const engine = new HouseholdSyncEngine(
+                repository,
+                createRpc(),
+                { handleError: vi.fn() } as ErrorHandler,
+            );
+
+            const todos = await engine.read(target, 'todo');
+
+            expect(todos).toHaveLength(2);
+            expect(todos.map((entity) => entity.fields['title']).sort())
+                .toEqual(['Confirmed shared', 'Legacy only']);
+        });
+
+        it('forces one full snapshot after an import and removes identities absent from it', async () => {
+            const target = importScope('snapshot');
+            await writeLegacyTodos(target, [
+                legacyTodo('legacy-present', 'Present'),
+                legacyTodo('legacy-absent', 'Absent'),
+            ]);
+            const rpc = createRpc({
+                patch: vi.fn(async () => { throw new Error('offline'); }),
+                pullSnapshot: vi.fn(async (_pullScope, entityType) => ({
+                    status: 'ok' as const,
+                    entityType,
+                    entities: entityType === 'todo'
+                        ? [createRemote('todo', 'legacy-present', legacyFields('Present'), 3)]
+                        : [],
+                    highWaterRevision: 3,
+                })),
+            });
+            const repository = new HouseholdSyncRepository(`sync-test-${crypto.randomUUID()}`);
+            const engine = new HouseholdSyncEngine(
+                repository,
+                rpc,
+                { handleError: vi.fn() } as ErrorHandler,
+            );
+
+            expect((await engine.read(target, 'todo')).map((entity) => entity.externalId).sort())
+                .toEqual(['legacy-absent', 'legacy-present']);
+            await repository.patch(target, 'todo', 'legacy-absent', 'title', 'Unsent legacy edit');
+
+            await expect(engine.processHousehold(target)).rejects.toThrow(
+                'Some Household sync operations remain pending.',
+            );
+
+            expect(rpc.pullSnapshot).toHaveBeenCalledWith(target, 'todo');
+            expect(rpc.pullDelta).not.toHaveBeenCalledWith(target, 'todo', 0);
+            expect((await engine.read(target, 'todo')).map((entity) => entity.externalId))
+                .toEqual(['legacy-present']);
+            expect(await repository.listOutbox(target)).toEqual([]);
+        });
+
+        it('retries the required snapshot after a failed pull', async () => {
+            const target = importScope('retry');
+            await writeLegacyTodos(target, [legacyTodo('legacy-todo', 'Legacy task')]);
+            let attempts = 0;
+            const rpc = createRpc({
+                pullSnapshot: vi.fn(async (_pullScope, entityType) => {
+                    if (entityType === 'todo') {
+                        attempts++;
+                        if (attempts === 1) throw new Error('offline');
+                    }
+                    return {
+                        status: 'ok' as const,
+                        entityType,
+                        entities: [],
+                        highWaterRevision: 2,
+                    };
+                }),
+            });
+            const repository = new HouseholdSyncRepository(`sync-test-${crypto.randomUUID()}`);
+            const engine = new HouseholdSyncEngine(
+                repository,
+                rpc,
+                { handleError: vi.fn() } as ErrorHandler,
+            );
+
+            await engine.read(target, 'todo');
+            await expect(engine.processHousehold(target)).rejects.toThrow(
+                'Some Household sync operations remain pending.',
+            );
+            expect(await repository.snapshotRequired(target, 'todo')).toBe(true);
+
+            await engine.processHousehold(target);
+
+            expect(attempts).toBe(2);
+            expect(await repository.snapshotRequired(target, 'todo')).toBe(false);
+        });
+
+        it('isolates the import guard and snapshot marker by scope and entity type', async () => {
+            const target = importScope('isolation-a');
+            const other = importScope('isolation-b');
+            await writeLegacyTodos(target, [legacyTodo('target-todo', 'Target')]);
+            await writeLegacyTodos(other, [legacyTodo('other-todo', 'Other')]);
+            const repository = new HouseholdSyncRepository(`sync-test-${crypto.randomUUID()}`);
+            await repository.reconcile(other, 'todo', [], 4, false);
+            const engine = new HouseholdSyncEngine(
+                repository,
+                createRpc(),
+                { handleError: vi.fn() } as ErrorHandler,
+            );
+
+            await engine.read(target, 'todo');
+
+            expect(await repository.snapshotRequired(target, 'todo')).toBe(true);
+            expect(await repository.snapshotRequired(other, 'todo')).toBe(false);
+            expect(await repository.snapshotRequired(target, 'shopping_item')).toBe(false);
+            expect(await engine.read(other, 'todo')).toEqual([]);
+        });
+
+        it('drops a duplicate legacy step and imports its sibling', async () => {
+            const target = importScope('step-dedupe');
+            await writeLegacySteps(target, 'legacy-todo', [
+                { id: 'shared-step', todoId: 'legacy-todo', title: 'Shared', completed: false, position: 0 },
+                { id: 'legacy-step', todoId: 'legacy-todo', title: 'Sibling', completed: false, position: 1 },
+            ]);
+            const repository = new HouseholdSyncRepository(`sync-test-${crypto.randomUUID()}`);
+            await seedConfirmed(repository, target, 'todo_step', 'confirmed-step', 'shared-step', {
+                title: 'Confirmed',
+                completed: false,
+                position: 0,
+            });
+            const engine = new HouseholdSyncEngine(
+                repository,
+                createRpc(),
+                { handleError: vi.fn() } as ErrorHandler,
+            );
+
+            const steps = await engine.read(target, 'todo_step');
+
+            expect(steps).toHaveLength(2);
+            expect(steps.map((entity) => entity.fields['title']).sort())
+                .toEqual(['Confirmed', 'Sibling']);
+        });
     });
 
     describe('synchronizing multiple Household contexts', () => {
@@ -641,7 +959,7 @@ describe('HouseholdSyncEngine', () => {
             const releases = new Map<string, () => void>();
             const rpc = createRpc({
                 pullDelta: vi.fn((pullScope, entityType) => entityType === 'todo'
-                    ? new Promise((resolve) => {
+                    ? new Promise<SyncPullResult>((resolve) => {
                         releases.set(pullScope.householdId, () => resolve({
                             status: 'ok',
                             entityType,
@@ -649,7 +967,7 @@ describe('HouseholdSyncEngine', () => {
                             highWaterRevision: 0,
                         }));
                     })
-                    : Promise.resolve({ status: 'ok', entityType, entities: [], highWaterRevision: 0 })),
+                    : Promise.resolve<SyncPullResult>({ status: 'ok', entityType, entities: [], highWaterRevision: 0 })),
             });
             const engine = createEngine(rpc);
 
@@ -749,10 +1067,10 @@ describe('HouseholdSyncEngine', () => {
                 create: vi.fn(async () => { throw new Error('offline'); }),
                 patch: vi.fn(async () => { throw new Error('offline'); }),
                 pullDelta: vi.fn(async (_pullScope, entityType, afterRevision) => entityType === 'todo'
-                    ? { status: 'cursor_expired', entityType, entities: [], highWaterRevision: 9 }
-                    : { status: 'ok', entityType, entities: [], highWaterRevision: afterRevision }),
+                    ? { status: 'cursor_expired' as const, entityType, entities: [], highWaterRevision: 9 }
+                    : { status: 'ok' as const, entityType, entities: [], highWaterRevision: afterRevision }),
                 pullSnapshot: vi.fn(async (_pullScope, entityType) => ({
-                    status: 'ok',
+                    status: 'ok' as const,
                     entityType,
                     entities: [],
                     highWaterRevision: 9,
@@ -775,7 +1093,7 @@ describe('HouseholdSyncEngine', () => {
 
         it('retains an unsent create through a full snapshot and acknowledges it afterwards', async () => {
             const repository = createRepository();
-            let releaseCreate: ((remote: SyncRemoteEntity) => void) | undefined;
+            let releaseCreate: (() => void) | undefined;
             const rpc = createRpc({
                 create: vi.fn((_pullScope, entity) => new Promise<SyncRemoteEntity>((resolve) => {
                     releaseCreate = () => resolve(
@@ -822,10 +1140,10 @@ describe('HouseholdSyncEngine', () => {
             const rpc = createRpc({
                 patch: vi.fn(async () => { throw new Error('offline'); }),
                 pullDelta: vi.fn(async (_pullScope, entityType, afterRevision) => entityType === 'todo'
-                    ? { status: 'cursor_expired', entityType, entities: [], highWaterRevision: 10 }
-                    : { status: 'ok', entityType, entities: [], highWaterRevision: afterRevision }),
+                    ? { status: 'cursor_expired' as const, entityType, entities: [], highWaterRevision: 10 }
+                    : { status: 'ok' as const, entityType, entities: [], highWaterRevision: afterRevision }),
                 pullSnapshot: vi.fn(async (_pullScope, entityType) => ({
-                    status: 'ok',
+                    status: 'ok' as const,
                     entityType,
                     entities: entityType === 'todo'
                         ? [createRemote(
@@ -948,7 +1266,7 @@ describe('HouseholdSyncEngine', () => {
 
         it('merges a snapshot-imported duplicate into the acknowledged create', async () => {
             const repository = createRepository();
-            let releaseCreate: ((remote: SyncRemoteEntity) => void) | undefined;
+            let releaseCreate: (() => void) | undefined;
             const rpc = createRpc({
                 create: vi.fn((_pullScope, entity) => new Promise<SyncRemoteEntity>((resolve) => {
                     releaseCreate = () => resolve(
@@ -986,7 +1304,7 @@ describe('HouseholdSyncEngine', () => {
 
         it('moves a duplicate pending edit onto the survivor and keeps the later edit', async () => {
             const repository = createRepository();
-            let releaseCreate: ((remote: SyncRemoteEntity) => void) | undefined;
+            let releaseCreate: (() => void) | undefined;
             const rpc = createRpc({
                 create: vi.fn((_pullScope, entity) => new Promise<SyncRemoteEntity>((resolve) => {
                     releaseCreate = () => resolve(
@@ -1083,7 +1401,7 @@ describe('HouseholdSyncEngine', () => {
             );
             await repository.patch(isolatedScope, 'todo', 'other-todo', 'title', 'Other pending edit');
             await repository.reconcile(isolatedScope, 'todo', [], 7, false);
-            let releaseCreate: ((remote: SyncRemoteEntity) => void) | undefined;
+            let releaseCreate: (() => void) | undefined;
             const rpc = createRpc({
                 create: vi.fn((_pullScope, entity) => new Promise<SyncRemoteEntity>((resolve) => {
                     releaseCreate = () => resolve(
@@ -1144,5 +1462,143 @@ describe('HouseholdSyncEngine', () => {
                 serverRevision: 10,
             }]);
         });
+    });
+});
+
+describe('SupabaseHouseholdSyncRpcAdapter', () => {
+    function createAuth(rpc: (name: string, args: Record<string, unknown>) => Promise<unknown>): AuthService {
+        return { client: { rpc } } as unknown as AuthService;
+    }
+
+    function syncEntity(entityType: SyncEntityType, fields: Record<string, unknown>): SyncEntity {
+        return {
+            key: `key-${entityType}`,
+            scopeKey: JSON.stringify([scope.accountId, scope.householdId]),
+            accountId: scope.accountId,
+            householdId: scope.householdId,
+            entityType,
+            localId: `local-${entityType}`,
+            externalId: null,
+            serverRevision: null,
+            fields,
+            parentLocalId: null,
+            parentExternalId: null,
+            deletedLocally: false,
+        };
+    }
+
+    it('sends the locally stored createdAt on a todo create and maps it back', async () => {
+        const rpc = vi.fn(async () => ({
+            data: {
+                status: 'created',
+                entity_type: 'todo',
+                entity_id: 'external-todo',
+                household_id: scope.householdId,
+                server_revision: 1,
+                deleted_at: null,
+                fields: {
+                    title: 'Task',
+                    description: null,
+                    favorite: false,
+                    completed: false,
+                    created_at: '2026-12-01T08:30:00+00:00',
+                },
+            },
+            error: null,
+        }));
+        const adapter = new SupabaseHouseholdSyncRpcAdapter(createAuth(rpc));
+
+        const remote = await adapter.create(scope, syncEntity('todo', {
+            title: 'Task',
+            note: null,
+            createdAt: '2026-12-01T08:30:00.000Z',
+            completedAt: null,
+            favorite: false,
+        }), null, crypto.randomUUID());
+
+        expect(rpc).toHaveBeenCalledWith('sync_create_entity', expect.objectContaining({
+            p_entity_type: 'todo',
+            p_fields: expect.objectContaining({ created_at: '2026-12-01T08:30:00.000Z' }),
+        }));
+        expect(remote.fields).toMatchObject({ createdAt: '2026-12-01T08:30:00.000Z' });
+    });
+
+    it('sends and maps createdAt for a shopping item create', async () => {
+        const rpc = vi.fn(async () => ({
+            data: {
+                status: 'created',
+                entity_type: 'shopping_item',
+                entity_id: 'external-item',
+                household_id: scope.householdId,
+                server_revision: 1,
+                deleted_at: null,
+                fields: {
+                    title: 'Milk',
+                    category_id: 'groceries',
+                    position: 0,
+                    checked: false,
+                    created_at: '2026-11-15T09:00:00+00:00',
+                },
+            },
+            error: null,
+        }));
+        const adapter = new SupabaseHouseholdSyncRpcAdapter(createAuth(rpc));
+
+        const remote = await adapter.create(scope, syncEntity('shopping_item', {
+            title: 'Milk',
+            categoryId: 'groceries',
+            position: 0,
+            checked: false,
+            createdAt: '2026-11-15T09:00:00.000Z',
+        }), null, crypto.randomUUID());
+
+        expect(rpc).toHaveBeenCalledWith('sync_create_entity', expect.objectContaining({
+            p_entity_type: 'shopping_item',
+            p_fields: expect.objectContaining({ created_at: '2026-11-15T09:00:00.000Z' }),
+        }));
+        expect(remote.fields).toMatchObject({ createdAt: '2026-11-15T09:00:00.000Z' });
+    });
+
+    it('maps created_at from delta payloads for todo and shopping items', async () => {
+        const rpc = vi.fn(async (_name: string, args: Record<string, unknown>) => {
+            const entityType = args['p_entity_type'];
+            return {
+                data: {
+                    status: 'ok',
+                    entity_type: entityType,
+                    entities: [{
+                        entity_type: entityType,
+                        entity_id: `external-${entityType}`,
+                        household_id: scope.householdId,
+                        server_revision: 2,
+                        deleted_at: null,
+                        fields: entityType === 'todo'
+                            ? {
+                                title: 'Task',
+                                description: null,
+                                favorite: false,
+                                completed: false,
+                                created_at: '2026-12-01T08:30:00+00:00',
+                            }
+                            : {
+                                title: 'Milk',
+                                category_id: 'groceries',
+                                position: 0,
+                                checked: false,
+                                created_at: '2026-11-15T09:00:00+00:00',
+                            },
+                    }],
+                    high_water_revision: 2,
+                },
+                error: null,
+            };
+        });
+        const adapter = new SupabaseHouseholdSyncRpcAdapter(createAuth(rpc));
+
+        const todo = await adapter.pullDelta(scope, 'todo', 0);
+        const shopping = await adapter.pullDelta(scope, 'shopping_item', 0);
+
+        expect(todo.entities[0].fields).toMatchObject({ createdAt: '2026-12-01T08:30:00.000Z' });
+        expect(shopping.entities[0].fields).toMatchObject({ createdAt: '2026-11-15T09:00:00.000Z' });
     });
 });

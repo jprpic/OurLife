@@ -1,6 +1,6 @@
 begin;
 
-select plan(25);
+select plan(33);
 
 insert into auth.users (id, email) values
   ('60000000-0000-0000-0000-000000000001', 'sync-member-one@example.test'),
@@ -335,6 +335,139 @@ select is(
   )->>'status'),
   'patched',
   'every Household member has equal mutation rights'
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub',
+                  '60000000-0000-0000-0000-000000000001',
+                  true);
+
+select is(
+  (select (public.sync_create_entity(
+    '61000000-0000-0000-0000-000000000001',
+    'todo',
+    '62000000-0000-0000-0000-000000000030',
+    '{"title":"Timestamp Todo","description":null,"favorite":false,"completed":false,"created_at":"2026-12-01T08:30:00.000Z"}'::jsonb
+  )->'fields'->>'created_at')::timestamptz),
+  '2026-12-01T08:30:00.000Z'::timestamptz,
+  'create stores and returns the todo created_at'
+);
+
+select is(
+  (select (public.sync_create_entity(
+    '61000000-0000-0000-0000-000000000001',
+    'shopping_item',
+    '62000000-0000-0000-0000-000000000031',
+    '{"title":"Timestamp Milk","category_id":"groceries","position":0,"checked":false,"created_at":"2026-11-15T09:00:00.000Z"}'::jsonb
+  )->'fields'->>'created_at')::timestamptz),
+  '2026-11-15T09:00:00.000Z'::timestamptz,
+  'create stores and returns the shopping item created_at'
+);
+
+select ok(
+  (select (public.sync_create_entity(
+    '61000000-0000-0000-0000-000000000001',
+    'todo',
+    '62000000-0000-0000-0000-000000000032',
+    jsonb_build_object(
+      'title', 'Future Todo',
+      'favorite', false,
+      'completed', false,
+      'created_at', (now() + interval '1 day')::text
+    )
+  )->'fields'->>'created_at')::timestamptz <= now()),
+  'future created_at is clamped to server now'
+);
+
+select ok(
+  (
+    with created as (
+      select public.sync_create_entity(
+        '61000000-0000-0000-0000-000000000001',
+        'todo',
+        '62000000-0000-0000-0000-000000000033',
+        '{"title":"Invalid Timestamp","favorite":false,"completed":false,"created_at":"not-a-timestamp"}'::jsonb
+      ) as result
+    )
+    select (result->>'status') = 'created'
+       and (result->'fields'->>'created_at') is not null
+    from created
+  ),
+  'invalid created_at falls back to now without blocking the create'
+);
+
+select ok(
+  exists (
+    select 1
+    from jsonb_array_elements(
+      public.sync_pull_delta(
+        '61000000-0000-0000-0000-000000000001',
+        'todo',
+        0
+      )->'entities'
+    ) as entity
+    where entity->'fields'->>'title' = 'Timestamp Todo'
+      and (entity->'fields'->>'created_at')::timestamptz = '2026-12-01T08:30:00.000Z'::timestamptz
+  ),
+  'delta payload includes the todo created_at'
+);
+
+select ok(
+  exists (
+    select 1
+    from jsonb_array_elements(
+      public.sync_pull_snapshot(
+        '61000000-0000-0000-0000-000000000001',
+        'shopping_item'
+      )->'entities'
+    ) as entity
+    where entity->'fields'->>'title' = 'Timestamp Milk'
+      and (entity->'fields'->>'created_at')::timestamptz = '2026-11-15T09:00:00.000Z'::timestamptz
+  ),
+  'snapshot payload includes the shopping item created_at'
+);
+
+select throws_ok(
+  $$ select public.sync_patch_entity(
+       '61000000-0000-0000-0000-000000000001',
+       'todo',
+       (select (public.sync_create_entity(
+         '61000000-0000-0000-0000-000000000001',
+         'todo',
+         '62000000-0000-0000-0000-000000000030',
+         '{"title":"Timestamp Todo","description":null,"favorite":false,"completed":false,"created_at":"2026-12-01T08:30:00.000Z"}'::jsonb
+       )->>'entity_id')::uuid),
+       'created_at',
+       '"2020-01-01T00:00:00Z"'::jsonb
+     ) $$,
+  'P0001',
+  'invalid field',
+  'created_at is immutable outside create'
+);
+
+select throws_ok(
+  $$ select public.sync_create_entity(
+       '61000000-0000-0000-0000-000000000001',
+       'todo_step',
+       '62000000-0000-0000-0000-000000000035',
+       jsonb_build_object(
+         'todo_id',
+         (select (public.sync_create_entity(
+           '61000000-0000-0000-0000-000000000001',
+           'todo',
+           '62000000-0000-0000-0000-000000000002',
+           '{"title":"Second Todo","favorite":false,"completed":false}'::jsonb
+         )->>'entity_id')::uuid),
+         'title', 'Timestamp Step',
+         'completed', false,
+         'position', 0,
+         'created_at', '2026-12-01T08:30:00.000Z'
+       )
+     ) $$,
+  'P0001',
+  'invalid create fields',
+  'todo step create rejects a created_at field'
 );
 
 reset role;

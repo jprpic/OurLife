@@ -20,7 +20,7 @@ import {
     SyncRemoteEntity,
     SyncScope,
 } from './household-sync-engine';
-import { TodoService, TodoWriteError } from './todo.service';
+import { TodoService } from './todo.service';
 
 const householdScope: SyncScope = { accountId: 'user-1', householdId: 'household-1' };
 
@@ -112,6 +112,69 @@ function createHarness(options: {
 }
 
 describe('TodoService Household adapter', () => {
+    it('reports the remote creation instant for a todo first seen through a pull', async () => {
+        const rpc = createRpc({
+            pullDelta: vi.fn(async (_scope, entityType, afterRevision) => entityType === 'todo'
+                ? {
+                    status: 'ok' as const,
+                    entityType,
+                    entities: [createRemote('todo', 'remote-todo', {
+                        title: 'Remote task',
+                        note: null,
+                        createdAt: '2026-12-01T08:30:00.000Z',
+                        completedAt: null,
+                        favorite: false,
+                    }, 1)],
+                    highWaterRevision: 1,
+                }
+                : {
+                    status: 'ok' as const,
+                    entityType,
+                    entities: [],
+                    highWaterRevision: afterRevision,
+                }),
+        });
+        const harness = createHarness({ rpc });
+
+        await harness.engine.processHousehold(householdScope);
+
+        const [todo] = (await harness.service.getTodos()).items;
+        expect(todo.createdAt).toBe('2026-12-01T08:30:00.000Z');
+    });
+
+    it('orders a local and a remote todo by their creation instants', async () => {
+        const olderInstant = new Date(Date.now() - 86_400_000).toISOString();
+        const rpc = createRpc({
+            pullDelta: vi.fn(async (_scope, entityType, afterRevision) => entityType === 'todo'
+                ? {
+                    status: 'ok' as const,
+                    entityType,
+                    entities: [createRemote('todo', 'remote-older', {
+                        title: 'Remote task',
+                        note: null,
+                        createdAt: olderInstant,
+                        completedAt: null,
+                        favorite: false,
+                    }, 1)],
+                    highWaterRevision: 1,
+                }
+                : {
+                    status: 'ok' as const,
+                    entityType,
+                    entities: [],
+                    highWaterRevision: afterRevision,
+                }),
+        });
+        const harness = createHarness({ rpc });
+
+        const [local] = await harness.service.addTodo('Local task');
+        await harness.engine.processHousehold(householdScope);
+
+        const items = (await harness.service.getTodos()).items;
+        expect(items.map((todo) => todo.title)).toEqual(['Local task', 'Remote task']);
+        expect(items[0].id).toBe(local.id);
+    });
+
     it('shows a Household todo before its create RPC resolves and marks it synced after acknowledgment', async () => {
         const create = deferred<SyncRemoteEntity>();
         const rpc = createRpc({ create: vi.fn(() => create.promise) });
@@ -489,10 +552,10 @@ describe('TodoService Household adapter', () => {
         });
 
         await expect(harness.service.getTodos()).rejects.toEqual(
-            expect.objectContaining<TodoWriteError>({ reason: 'unavailable-membership' }),
+            expect.objectContaining({ reason: 'unavailable-membership' }),
         );
         await expect(harness.service.addTodo('Shared task')).rejects.toEqual(
-            expect.objectContaining<TodoWriteError>({ reason: 'unavailable-membership' }),
+            expect.objectContaining({ reason: 'unavailable-membership' }),
         );
 
         expect(harness.context.reconcileRemovedMembership).toHaveBeenCalledWith('household-1');

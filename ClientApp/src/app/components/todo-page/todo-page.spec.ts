@@ -1,15 +1,19 @@
 import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
 
+import { TodoItem } from '../../models/todo.model';
 import { isTodoActive, isTodoDone, sortActiveTodos, toggleFavorite, toggleTodoCompletion } from './todo-page';
 
 describe('todo-page derived completion logic', () => {
     it('treats a todo as done only after 5 minutes have passed', () => {
         const now = Date.now();
+        const recent: TodoItem = { id: '1', title: 'Write report', createdAt: new Date(now - 4 * 60 * 1000).toISOString(), completedAt: new Date(now - 4 * 60 * 1000).toISOString(), favorite: false };
+        const stale: TodoItem = { id: '1', title: 'Write report', createdAt: new Date(now - 10 * 60 * 1000).toISOString(), completedAt: new Date(now - 10 * 60 * 1000).toISOString(), favorite: false };
+        const open: TodoItem = { id: '1', title: 'Write report', createdAt: new Date(now - 10 * 60 * 1000).toISOString(), completedAt: null, favorite: false };
 
-        expect(isTodoDone({ id: '1', title: 'Write report', createdAt: new Date(now - 4 * 60 * 1000).toISOString(), completedAt: new Date(now - 4 * 60 * 1000).toISOString(), favorite: false }, now)).toBeFalsy();
-        expect(isTodoDone({ id: '1', title: 'Write report', createdAt: new Date(now - 10 * 60 * 1000).toISOString(), completedAt: new Date(now - 10 * 60 * 1000).toISOString(), favorite: false }, now)).toBeTruthy();
-        expect(isTodoDone({ id: '1', title: 'Write report', createdAt: new Date(now - 10 * 60 * 1000).toISOString(), completedAt: null, favorite: false }, now)).toBeFalsy();
+        expect(isTodoDone(recent, now)).toBeFalsy();
+        expect(isTodoDone(stale, now)).toBeTruthy();
+        expect(isTodoDone(open, now)).toBeFalsy();
     });
 
     it('keeps recent completions in the active list and moves older ones to done', () => {

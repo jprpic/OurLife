@@ -541,7 +541,7 @@ describe('HouseholdContextService', () => {
         });
 
         it('contains a rejecting active Household and still synchronizes the rest without surfacing the failure', async () => {
-            const processHousehold = vi.fn(async () => {
+            const processHousehold = vi.fn(async (_scope: { accountId: string; householdId: string }) => {
                 throw new Error('sync failed');
             });
             TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });

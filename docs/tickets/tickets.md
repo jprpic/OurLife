@@ -162,11 +162,11 @@ Recommended ordering: `Sync created-at` before or together with `Fix legacy impo
 
 **Implementation design:** [Fix legacy import duplicates design](./fix-legacy-import-duplicates-implementation-design.md).
 
-- [ ] Importing after a completed pull imports nothing and keeps server state authoritative.
-- [ ] A legacy row whose external identity already exists locally is dropped; the remaining legacy rows still import.
-- [ ] An import that writes rows schedules exactly one full snapshot reconcile for that stream, and a failed snapshot is retried.
-- [ ] Legacy rows absent from that snapshot are removed with their outbox operations.
-- [ ] Import and reconcile isolation by account, Household, and entity type is preserved.
+- [x] Importing after a completed pull imports nothing and keeps server state authoritative.
+- [x] A legacy row whose external identity already exists locally is dropped; the remaining legacy rows still import.
+- [x] An import that writes rows schedules exactly one full snapshot reconcile for that stream, and a failed snapshot is retried.
+- [x] Legacy rows absent from that snapshot are removed with their outbox operations.
+- [x] Import and reconcile isolation by account, Household, and entity type is preserved.
 
 ## Sync created-at
 
@@ -180,12 +180,12 @@ Recommended ordering: `Sync created-at` before or together with `Fix legacy impo
 
 **Implementation design:** [Sync created-at design](./sync-created-at-implementation-design.md).
 
-- [ ] `sync_create_entity` accepts `created_at` for todos and shopping items, clamped to server now, and ignores invalid values.
-- [ ] Create, delta, and snapshot payloads include `created_at`; `sync_patch_entity` still rejects it.
-- [ ] The client sends the locally stored `createdAt` and maps the remote `created_at` back to `createdAt`.
-- [ ] Reconciliation applies remote `createdAt` while leaving pending local creates untouched.
-- [ ] Ordering between locally created and remotely created items follows the two creation instants.
-- [ ] Mixed client versions remain compatible in both directions.
+- [x] `sync_create_entity` accepts `created_at` for todos and shopping items, clamped to server now, and ignores invalid values.
+- [x] Create, delta, and snapshot payloads include `created_at`; `sync_patch_entity` still rejects it.
+- [x] The client sends the locally stored `createdAt` and maps the remote `created_at` back to `createdAt`.
+- [x] Reconciliation applies remote `createdAt` while leaving pending local creates untouched.
+- [x] Ordering between locally created and remotely created items follows the two creation instants.
+- [x] Mixed client versions remain compatible in both directions.
 
 ## Sync on Household activation
 
@@ -254,9 +254,9 @@ Recommended ordering: `Sync created-at` before or together with `Fix legacy impo
 
 **Implementation design:** Not required - localized typing corrections.
 
-- [ ] `tsc -p tsconfig.spec.json --noEmit` reports no errors.
-- [ ] `npm run typecheck` exists and exits successfully.
-- [ ] No production code changes and no test assertions weakened.
+- [x] `tsc -p tsconfig.spec.json --noEmit` reports no errors.
+- [x] `npm run typecheck` exists and exits successfully.
+- [x] No production code changes and no test assertions weakened.
 
 ## Prune create operations
 

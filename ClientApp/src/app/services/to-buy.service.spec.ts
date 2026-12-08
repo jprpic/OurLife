@@ -172,6 +172,47 @@ describe('ToBuyService Household adapter', () => {
         });
     });
 
+    it('reports remote creation instants and orders category ties by them', async () => {
+        const engine = fakeSyncEngine([
+            syncShopping('item-newer', {
+                title: 'Newer',
+                categoryId: 'groceries',
+                position: 0,
+                checked: false,
+                createdAt: '2026-12-05T12:00:00.000Z',
+            }),
+            syncShopping('item-older', {
+                title: 'Older',
+                categoryId: 'groceries',
+                position: 0,
+                checked: false,
+                createdAt: '2026-12-03T12:00:00.000Z',
+            }),
+        ]);
+        TestBed.configureTestingModule({
+            providers: [
+                ToBuyService,
+                { provide: AuthService, useValue: { user: signal({ id: 'user-1' }), client: { from: vi.fn() } } },
+                { provide: HouseholdSyncEngine, useValue: engine },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
+                        selectionStatus: signal('verified'),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        });
+
+        const result = await TestBed.inject(ToBuyService).getItems();
+
+        expect(result.items.map((item) => item.title)).toEqual(['Newer', 'Older']);
+        expect(result.items[0].createdAt).toBe('2026-12-05T12:00:00.000Z');
+        expect(result.items[1].createdAt).toBe('2026-12-03T12:00:00.000Z');
+    });
+
     it('reads Household items while the restored context is unverified', async () => {
         const from = vi.fn();
         const reconcileRemovedMembership = vi.fn();

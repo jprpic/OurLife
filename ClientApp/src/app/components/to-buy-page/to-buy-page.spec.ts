@@ -147,8 +147,9 @@ describe('ToBuyPageComponent', () => {
         fixture.detectChanges();
 
         expect(service.reorderItems).toHaveBeenCalledWith('groceries', ['g-2', 'g-1']);
-        expect(Array.from(fixture.nativeElement.querySelectorAll('.shopping-item'))
-            .map((item: Element) => (item as HTMLElement).dataset['itemId']))
+        expect(Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.shopping-item'),
+        ).map((item) => item.dataset['itemId']))
             .toEqual(['g-2', 'g-1']);
         expect(fixture.nativeElement.querySelector('[data-item-id="g-2"]')?.getAttribute('data-category-id'))
             .toBe('groceries');
@@ -186,8 +187,9 @@ describe('ToBuyPageComponent', () => {
         fixture.detectChanges();
 
         expect(service.reorderItems).not.toHaveBeenCalled();
-        expect(Array.from(fixture.nativeElement.querySelectorAll('.shopping-item'))
-            .map((item: Element) => (item as HTMLElement).dataset['itemId']))
+        expect(Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.shopping-item'),
+        ).map((item) => item.dataset['itemId']))
             .toEqual(['g-1', 'g-2']);
     });
 
@@ -223,8 +225,9 @@ describe('ToBuyPageComponent', () => {
         fixture.detectChanges();
 
         expect(service.reorderItems).toHaveBeenCalledWith('groceries', ['g-2', 'g-1']);
-        expect(Array.from(fixture.nativeElement.querySelectorAll('.shopping-item'))
-            .map((item: Element) => (item as HTMLElement).dataset['itemId']))
+        expect(Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.shopping-item'),
+        ).map((item) => item.dataset['itemId']))
             .toEqual(['g-2', 'g-1']);
     });
 

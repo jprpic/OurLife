@@ -131,8 +131,18 @@ function importKey(scope: SyncScope, entityType: SyncEntityType): string {
     return JSON.stringify([scope.accountId, scope.householdId, entityType, 'legacy-imported']);
 }
 
+function snapshotRequiredKey(scope: SyncScope, entityType: SyncEntityType): string {
+    return JSON.stringify([scope.accountId, scope.householdId, entityType, 'snapshot-required']);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asIsoTimestamp(value: unknown): string | null {
+    if (typeof value !== 'string') return null;
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
 function asRevision(value: unknown): number {
@@ -184,6 +194,18 @@ export class HouseholdSyncRepository {
         return record?.value === true;
     }
 
+    async snapshotRequired(scope: SyncScope, entityType: SyncEntityType): Promise<boolean> {
+        const record = await this.readOne<CursorRecord>(syncCursorStoreName, snapshotRequiredKey(scope, entityType));
+        return record?.value === true;
+    }
+
+    async clearSnapshotRequired(scope: SyncScope, entityType: SyncEntityType): Promise<void> {
+        await this.write([syncCursorStoreName], (transaction, complete) => {
+            transaction.objectStore(syncCursorStoreName).delete(snapshotRequiredKey(scope, entityType));
+            complete(undefined);
+        });
+    }
+
     async importLegacy(
         scope: SyncScope,
         entityType: SyncEntityType,
@@ -191,16 +213,64 @@ export class HouseholdSyncRepository {
     ): Promise<void> {
         await this.write([syncEntityStoreName, syncCursorStoreName], (transaction, complete) => {
             const cursors = transaction.objectStore(syncCursorStoreName);
+            const entityStore = transaction.objectStore(syncEntityStoreName);
             const importedRequest = cursors.get(importKey(scope, entityType));
-            importedRequest.onsuccess = () => {
-                if (importedRequest.result?.value === true) {
+            const cursorRequest = cursors.get(cursorKey(scope, entityType));
+            const existingRequest = entityStore.getAll();
+            let importedReady = false;
+            let cursorReady = false;
+            let existingReady = false;
+            let imported = false;
+            let cursor = 0;
+            let existing: SyncEntity[] = [];
+            const commit = () => {
+                if (!importedReady || !cursorReady || !existingReady) return;
+                if (imported) {
                     complete(undefined);
                     return;
                 }
-                const store = transaction.objectStore(syncEntityStoreName);
-                for (const entity of entities) store.put(entity);
+                if (cursor > 0) {
+                    cursors.put({ key: importKey(scope, entityType), value: true } satisfies CursorRecord);
+                    complete(undefined);
+                    return;
+                }
+                const currentScope = scopeKey(scope);
+                const scopedEntities = existing.filter((entity) =>
+                    entity.scopeKey === currentScope && entity.entityType === entityType,
+                );
+                const existingKeys = new Set(scopedEntities.map((entity) => entity.key));
+                const existingExternalIds = new Set(scopedEntities
+                    .map((entity) => entity.externalId)
+                    .filter((externalId): externalId is string => !!externalId));
+                const kept = entities.filter((entity) =>
+                    !existingKeys.has(entity.key)
+                    && (!entity.externalId || !existingExternalIds.has(entity.externalId)),
+                );
+                for (const entity of kept) entityStore.put(entity);
                 cursors.put({ key: importKey(scope, entityType), value: true } satisfies CursorRecord);
+                if (kept.length > 0) {
+                    cursors.put({
+                        key: snapshotRequiredKey(scope, entityType),
+                        value: true,
+                    } satisfies CursorRecord);
+                }
                 complete(undefined);
+            };
+            importedRequest.onsuccess = () => {
+                imported = importedRequest.result?.value === true;
+                importedReady = true;
+                commit();
+            };
+            cursorRequest.onsuccess = () => {
+                const value = cursorRequest.result?.value;
+                cursor = typeof value === 'number' ? value : 0;
+                cursorReady = true;
+                commit();
+            };
+            existingRequest.onsuccess = () => {
+                existing = existingRequest.result as SyncEntity[];
+                existingReady = true;
+                commit();
             };
         });
     }
@@ -700,7 +770,9 @@ export class HouseholdSyncRepository {
                             if (field === 'completedAt' && value !== null && fields[field]) continue;
                             fields[field] = value;
                         }
-                        if (!existing && (entityType === 'todo' || entityType === 'shopping_item')) {
+                        if (!existing
+                            && (entityType === 'todo' || entityType === 'shopping_item')
+                            && typeof fields['createdAt'] !== 'string') {
                             fields['createdAt'] = new Date().toISOString();
                         }
                         const parentExternalId = remote.parentExternalId ?? existing?.parentExternalId ?? null;
@@ -1032,6 +1104,19 @@ export class HouseholdSyncEngine {
     }
 
     private async processStream(scope: SyncScope, entityType: SyncEntityType): Promise<void> {
+        if (await this.repository.snapshotRequired(scope, entityType)) {
+            const snapshot = await this.rpc.pullSnapshot(scope, entityType);
+            this.validatePull(snapshot, entityType);
+            await this.repository.reconcile(
+                scope,
+                entityType,
+                snapshot.entities,
+                snapshot.highWaterRevision,
+                true,
+            );
+            await this.repository.clearSnapshotRequired(scope, entityType);
+            return;
+        }
         const cursor = await this.repository.getCursor(scope, entityType);
         const delta = await this.rpc.pullDelta(scope, entityType, cursor);
         if (delta.entityType !== entityType) throw new Error('Household sync returned a mismatched entity stream.');
@@ -1229,6 +1314,7 @@ export class SupabaseHouseholdSyncRpcAdapter implements HouseholdSyncRpcAdapter 
                 description: fields['note'] ?? null,
                 favorite: fields['favorite'] === true,
                 completed: fields['completedAt'] !== null && fields['completedAt'] !== undefined,
+                created_at: fields['createdAt'],
             };
         }
         if (entity.entityType === 'todo_step') {
@@ -1245,6 +1331,7 @@ export class SupabaseHouseholdSyncRpcAdapter implements HouseholdSyncRpcAdapter 
             category_id: fields['categoryId'],
             position: fields['position'] ?? 0,
             checked: fields['checked'] === true,
+            created_at: fields['createdAt'],
         };
     }
 
@@ -1300,12 +1387,15 @@ export class SupabaseHouseholdSyncRpcAdapter implements HouseholdSyncRpcAdapter 
 
     private normalizeFields(entityType: SyncEntityType, fields: Record<string, unknown>): Record<string, unknown> {
         if (entityType === 'todo') {
-            return {
+            const normalized: Record<string, unknown> = {
                 title: String(fields['title']),
                 note: typeof fields['description'] === 'string' ? fields['description'] : null,
                 completedAt: fields['completed'] === true ? new Date().toISOString() : null,
                 favorite: fields['favorite'] === true,
             };
+            const createdAt = asIsoTimestamp(fields['created_at']);
+            if (createdAt) normalized['createdAt'] = createdAt;
+            return normalized;
         }
         if (entityType === 'todo_step') {
             return {
@@ -1314,11 +1404,14 @@ export class SupabaseHouseholdSyncRpcAdapter implements HouseholdSyncRpcAdapter 
                 position: Number(fields['position']),
             };
         }
-        return {
+        const normalized: Record<string, unknown> = {
             title: String(fields['title']),
             categoryId: String(fields['category_id']),
             position: Number(fields['position']),
             checked: fields['checked'] === true,
         };
+        const createdAt = asIsoTimestamp(fields['created_at']);
+        if (createdAt) normalized['createdAt'] = createdAt;
+        return normalized;
     }
 }

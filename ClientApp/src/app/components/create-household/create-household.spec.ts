@@ -40,7 +40,7 @@ describe('CreateHouseholdComponent', () => {
     });
 
     it('announces when the invitation link is copied', async () => {
-        const writeText = vi.fn(async (_text: string) => {});
+        const writeText = vi.fn(async (_text: string) => { });
         Object.defineProperty(navigator, 'clipboard', {
             configurable: true,
             value: { writeText },
@@ -48,14 +48,16 @@ describe('CreateHouseholdComponent', () => {
         const fixture = TestBed.createComponent(CreateHouseholdComponent);
         fixture.detectChanges();
 
-        const createButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
-            .find((button: HTMLButtonElement) => button.textContent?.includes('Create Household'));
+        const createButton = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+        ).find((button) => button.textContent?.includes('Create Household'));
         createButton?.click();
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const copyButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
-            .find((button: HTMLButtonElement) => button.textContent?.includes('Copy link'));
+        const copyButton = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+        ).find((button) => button.textContent?.includes('Copy link'));
         copyButton?.click();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -76,14 +78,16 @@ describe('CreateHouseholdComponent', () => {
         const fixture = TestBed.createComponent(CreateHouseholdComponent);
         fixture.detectChanges();
 
-        const createButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
-            .find((button: HTMLButtonElement) => button.textContent?.includes('Create Household'));
+        const createButton = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+        ).find((button) => button.textContent?.includes('Create Household'));
         createButton?.click();
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const copyButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
-            .find((button: HTMLButtonElement) => button.textContent?.includes('Copy link'));
+        const copyButton = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+        ).find((button) => button.textContent?.includes('Copy link'));
         copyButton?.click();
         await fixture.whenStable();
         fixture.detectChanges();
