@@ -135,6 +135,8 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Blocked by:** Create the local sync foundation; Make Household todo items and steps offline-first; Make Household shopping offline-first; Synchronize all Household contexts
 
+**Implementation design:** [Complete stale-device reconciliation design](./complete-stale-device-reconciliation-implementation-design.md).
+
 - [ ] Stale-cursor handling pushes unsent intent before full snapshot reconciliation.
 - [ ] Pending creates and pending field values are retained during full snapshot reconciliation.
 - [ ] Confirmed local state is replaced by confirmed remote state for records still present remotely.
