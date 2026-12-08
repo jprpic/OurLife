@@ -192,6 +192,7 @@
 }
 
 .item-row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -225,6 +226,72 @@
     line-height: 1.4;
 }
 
+.shopping-item {
+    touch-action: pan-y;
+    transition: transform 140ms ease;
+}
+
+.shopping-item.swipe-engaged {
+    transition: none;
+}
+
+.item-remove {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.item-remove:focus-visible {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--danger-surface);
+    color: var(--danger);
+    font: inherit;
+    cursor: pointer;
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .item-remove {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: 0;
+        overflow: visible;
+        clip: auto;
+        white-space: normal;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--danger);
+        font: inherit;
+        cursor: pointer;
+    }
+
+    .item-remove:hover {
+        background: var(--danger-surface);
+    }
+
+    .item-remove:focus-visible {
+        outline: 3px solid var(--focus-ring);
+        outline-offset: 2px;
+    }
+}
+
 .item-reorder-handle {
     display: grid;
     width: 40px;
@@ -252,6 +319,47 @@
 .is-checked .item-title {
     color: var(--text-muted);
     text-decoration: line-through;
+}
+
+.undo-bar {
+    position: fixed;
+    z-index: 30;
+    left: 50%;
+    bottom: calc(150px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: min(340px, calc(100vw - 32px));
+    padding: 12px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    background: var(--surface-raised);
+    box-shadow: var(--active-shadow);
+    transform: translateX(-50%);
+}
+
+.undo-message {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font: 700 0.95rem/1.3 Arial, sans-serif;
+    color: var(--text);
+}
+
+.undo-button {
+    flex: 0 0 auto;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent-action);
+    color: var(--text-on-action);
+    font: 700 0.9rem/1 Arial, sans-serif;
+    cursor: pointer;
+}
+
+.undo-button:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
 }
 
 .clear-button {
@@ -286,5 +394,11 @@
 
     .item-list {
         padding-inline: 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shopping-item {
+        transition: none;
     }
 }

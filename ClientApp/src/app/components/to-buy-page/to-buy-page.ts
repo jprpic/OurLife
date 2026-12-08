@@ -1,6 +1,7 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnDestroy, signal } from '@angular/core';
 
 import { PointerReorderDirective } from '../../directives/pointer-reorder.directive';
+import { SwipeToDeleteDirective } from '../../directives/swipe-to-delete.directive';
 import { ShoppingCategoryId, shoppingCategories, ShoppingItem } from '../../models/shopping.model';
 import { HouseholdContextService } from '../../services/household-context.service';
 import { ShoppingDataError, ToBuyService } from '../../services/to-buy.service';
@@ -8,14 +9,16 @@ import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../u
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { SyncStatusComponent } from '../sync-status/sync-status';
 
+const removalWindowMs = 3000;
+
 @Component({
     selector: 'app-to-buy-page',
     standalone: true,
-    imports: [PointerReorderDirective, SyncStatusComponent],
+    imports: [PointerReorderDirective, SwipeToDeleteDirective, SyncStatusComponent],
     templateUrl: './to-buy-page.html',
     styleUrl: './to-buy-page.css',
 })
-export class ToBuyPageComponent {
+export class ToBuyPageComponent implements OnDestroy {
     private readonly toBuyService = inject(ToBuyService);
     private readonly context = inject(HouseholdContextService);
     private loadRevision = 0;
@@ -25,14 +28,24 @@ export class ToBuyPageComponent {
     protected readonly categoryDraft = signal<ShoppingCategoryId>('groceries');
     protected readonly openDrawers = signal<Record<string, boolean>>({ groceries: true });
     protected readonly keyboardPickedUpItemId = signal<string | null>(null);
-    protected readonly reorderAnnouncement = signal('');
+    protected readonly announcement = signal('');
+    protected readonly pendingRemoval = signal<{ id: string; title: string } | null>(null);
     protected readonly loading = signal(false);
     protected readonly error = signal<string | null>(null);
+    private readonly hiddenItemIds = signal<ReadonlySet<string>>(new Set());
+    private removalTimer: ReturnType<typeof setTimeout> | null = null;
     private keyboardReorderSnapshot: ShoppingItem[] | null = null;
+
+    protected readonly visibleItems = computed(() => {
+        const hidden = this.hiddenItemIds();
+        return hidden.size === 0
+            ? this.items()
+            : this.items().filter((item) => !hidden.has(item.id));
+    });
 
     protected readonly visibleCategories = computed(() =>
         shoppingCategories.filter((category) =>
-            this.items().some((item) => item.categoryId === category.id),
+            this.visibleItems().some((item) => item.categoryId === category.id),
         ),
     );
 
@@ -48,8 +61,16 @@ export class ToBuyPageComponent {
         });
     }
 
+    ngOnDestroy(): void {
+        const removal = this.pendingRemoval();
+        if (!removal) return;
+        this.clearRemovalTimer();
+        this.pendingRemoval.set(null);
+        void this.toBuyService.deleteItem(removal.id).catch(() => undefined);
+    }
+
     protected itemsForCategory(categoryId: ShoppingCategoryId): ShoppingItem[] {
-        return this.items().filter((item) => item.categoryId === categoryId);
+        return this.visibleItems().filter((item) => item.categoryId === categoryId);
     }
 
     protected uncheckedCount(categoryId: ShoppingCategoryId): number {
@@ -95,7 +116,61 @@ export class ToBuyPageComponent {
         }
     }
 
+    protected async requestRemoval(item: ShoppingItem): Promise<void> {
+        await this.commitRemovalIfOpen();
+        this.pendingRemoval.set({ id: item.id, title: item.title });
+        this.hiddenItemIds.update((hidden) => new Set(hidden).add(item.id));
+        this.removalTimer = setTimeout(() => void this.commitRemovalIfOpen(), removalWindowMs);
+    }
+
+    protected undoRemoval(): void {
+        const removal = this.pendingRemoval();
+        if (!removal) return;
+        this.clearRemovalTimer();
+        this.hiddenItemIds.update((hidden) => {
+            const next = new Set(hidden);
+            next.delete(removal.id);
+            return next;
+        });
+        this.announcement.set(`Restored ${removal.title}`);
+        this.pendingRemoval.set(null);
+    }
+
+    /** Applies the pending removal, if any, through the existing delete path. */
+    protected async commitRemovalIfOpen(): Promise<boolean> {
+        const removal = this.pendingRemoval();
+        if (!removal) return false;
+        this.clearRemovalTimer();
+        this.hiddenItemIds.update((hidden) => {
+            const next = new Set(hidden);
+            next.delete(removal.id);
+            return next;
+        });
+        this.pendingRemoval.set(null);
+        try {
+            this.items.set(await this.toBuyService.deleteItem(removal.id));
+            this.error.set(null);
+            return true;
+        } catch (error) {
+            this.setError(error);
+            return false;
+        }
+    }
+
+    private discardRemovalWindow(): void {
+        this.clearRemovalTimer();
+        this.hiddenItemIds.set(new Set());
+        this.pendingRemoval.set(null);
+    }
+
+    private clearRemovalTimer(): void {
+        if (this.removalTimer === null) return;
+        clearTimeout(this.removalTimer);
+        this.removalTimer = null;
+    }
+
     protected async clearChecked(): Promise<void> {
+        await this.commitRemovalIfOpen();
         try {
             this.items.set(await this.toBuyService.clearChecked());
             this.error.set(null);
@@ -133,7 +208,7 @@ export class ToBuyPageComponent {
         const item = this.itemsForCategory(categoryId).find((candidate) => candidate.id === id);
         if (item) {
             const position = this.itemsForCategory(categoryId).findIndex((candidate) => candidate.id === id) + 1;
-            this.reorderAnnouncement.set(`${item.title} picked up, position ${position} of ${this.itemsForCategory(categoryId).length}`);
+            this.announcement.set(`${item.title} picked up, position ${position} of ${this.itemsForCategory(categoryId).length}`);
         }
     }
 
@@ -146,16 +221,17 @@ export class ToBuyPageComponent {
 
         const item = reordered[to];
         this.applyCategoryOrder(categoryId, reordered);
-        this.reorderAnnouncement.set(`${item.title} moved to position ${to + 1} of ${reordered.length}`);
+        this.announcement.set(`${item.title} moved to position ${to + 1} of ${reordered.length}`);
     }
 
     private async dropKeyboardReorder(id: string, categoryId: ShoppingCategoryId): Promise<void> {
         const item = this.itemsForCategory(categoryId).find((candidate) => candidate.id === id);
+        const orderedIds = this.itemsForCategory(categoryId).map((candidate) => candidate.id);
         try {
-            await this.persistItemOrder(categoryId);
+            await this.persistItemOrder(categoryId, orderedIds);
             if (item) {
                 const position = this.itemsForCategory(categoryId).findIndex((candidate) => candidate.id === id) + 1;
-                this.reorderAnnouncement.set(`${item.title} moved to position ${position} of ${this.itemsForCategory(categoryId).length}`);
+                this.announcement.set(`${item.title} moved to position ${position} of ${this.itemsForCategory(categoryId).length}`);
             }
         } finally {
             this.keyboardPickedUpItemId.set(null);
@@ -169,7 +245,7 @@ export class ToBuyPageComponent {
         }
         this.keyboardPickedUpItemId.set(null);
         this.keyboardReorderSnapshot = null;
-        this.reorderAnnouncement.set('Reordering cancelled');
+        this.announcement.set('Reordering cancelled');
     }
 
     private async moveItem(
@@ -185,34 +261,41 @@ export class ToBuyPageComponent {
         if (from < 0 || from === to) return;
 
         const item = reordered[to];
+        const pendingId = this.pendingRemoval()?.id;
         const snapshot = [...this.items()];
         this.applyCategoryOrder(categoryId, reordered);
         try {
-            await this.persistItemOrder(categoryId);
-            this.reorderAnnouncement.set(`${item.title} moved to position ${to + 1} of ${reordered.length}`);
+            await this.persistItemOrder(categoryId, reordered.map((candidate) => candidate.id));
+            this.announcement.set(`${item.title} moved to position ${to + 1} of ${reordered.length}`);
         } catch {
-            this.items.set(snapshot);
+            this.items.set(pendingId && !this.items().some((candidate) => candidate.id === pendingId)
+                ? snapshot.filter((candidate) => candidate.id !== pendingId)
+                : snapshot);
         }
     }
 
     private applyCategoryOrder(categoryId: ShoppingCategoryId, orderedItems: ShoppingItem[]): void {
+        const hidden = this.hiddenItemIds();
         let nextCategoryIndex = 0;
-        this.items.update((items) => items.map((item) => item.categoryId === categoryId
+        this.items.update((items) => items.map((item) => item.categoryId === categoryId && !hidden.has(item.id)
             ? orderedItems[nextCategoryIndex++]
             : item));
     }
 
-    private async persistItemOrder(categoryId: ShoppingCategoryId): Promise<void> {
+    private async persistItemOrder(categoryId: ShoppingCategoryId, orderedItemIds: string[]): Promise<void> {
+        const pendingId = this.pendingRemoval()?.id;
+        await this.commitRemovalIfOpen();
         try {
-            const reordered = await this.toBuyService.reorderItems(
-                categoryId,
-                this.itemsForCategory(categoryId).map((item) => item.id),
-            );
+            const reordered = await this.toBuyService.reorderItems(categoryId, orderedItemIds);
             this.items.set(reordered);
             this.error.set(null);
         } catch (error) {
             if (this.keyboardReorderSnapshot) {
-                this.items.set(this.keyboardReorderSnapshot);
+                const removed = pendingId !== undefined
+                    && !this.items().some((item) => item.id === pendingId);
+                this.items.set(removed
+                    ? this.keyboardReorderSnapshot.filter((item) => item.id !== pendingId)
+                    : this.keyboardReorderSnapshot);
             }
             this.setError(error);
             throw error;
@@ -228,13 +311,28 @@ export class ToBuyPageComponent {
             const result = await this.toBuyService.getItems();
             const fresh = Array.isArray(result) ? result : result.items;
             this.items.update((items) => mergeSyncState(items, fresh));
+            this.discardResolvedRemoval();
         } catch {
             // Keep the visible items; the next settled sync attempt refreshes the status again.
         }
     }
 
+    /** A refresh that reports the pending item as gone closes the window without a second delete. */
+    private discardResolvedRemoval(): void {
+        const removal = this.pendingRemoval();
+        if (!removal || this.items().some((item) => item.id === removal.id)) return;
+        this.clearRemovalTimer();
+        this.hiddenItemIds.update((hidden) => {
+            const next = new Set(hidden);
+            next.delete(removal.id);
+            return next;
+        });
+        this.pendingRemoval.set(null);
+    }
+
     private async loadItems(): Promise<void> {
         const revision = ++this.loadRevision;
+        this.discardRemovalWindow();
         this.loading.set(true);
         this.items.set([]);
         try {

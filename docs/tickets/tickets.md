@@ -288,11 +288,11 @@ Follow-ups from `docs/features/feedback.md` for the to-buy page. Only the remova
 
 **Implementation design:** [Remove shopping items by swipe with undo design](./to-buy-swipe-remove-undo-implementation-design.md).
 
-- [ ] Swiping a row left past the commit distance hides it and shows an undo affordance; nothing is persisted while the window is open.
-- [ ] Undo restores the item to its category, position, and checked state without any service call.
-- [ ] An elapsed or superseded window applies exactly one removal through the existing delete path.
-- [ ] A reorder or a checked-item clear during the window applies the pending removal first and still succeeds.
-- [ ] The per-row Remove control is present and operable on every device, and never adds visible clutter to the phone row.
-- [ ] Vertical scrolling, rightward drags, and touches starting on the reorder handle or checkbox remove nothing.
-- [ ] A failed removal leaves the item visible and reports the existing error message.
-- [ ] A context change discards the pending removal instead of applying it to another scope.
+- [x] Swiping a row left past the commit distance hides it and shows an undo affordance; nothing is persisted while the window is open.
+- [x] Undo restores the item to its category, position, and checked state without any service call.
+- [x] An elapsed or superseded window applies exactly one removal through the existing delete path.
+- [x] A reorder or a checked-item clear during the window applies the pending removal first and still succeeds.
+- [x] The per-row Remove control is present and operable on every device, and never adds visible clutter to the phone row.
+- [x] Vertical scrolling, rightward drags, and touches starting on the reorder handle or checkbox remove nothing.
+- [x] A failed removal leaves the item visible and reports the existing error message.
+- [x] A context change discards the pending removal instead of applying it to another scope.

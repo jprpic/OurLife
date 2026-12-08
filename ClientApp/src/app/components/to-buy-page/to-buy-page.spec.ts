@@ -11,11 +11,14 @@ import { ToBuyPageComponent } from './to-buy-page';
 describe('ToBuyPageComponent', () => {
     let fixture: ComponentFixture<ToBuyPageComponent>;
     let syncVersion: WritableSignal<number>;
+    let activeContext: WritableSignal<{ kind: 'personal' } | { kind: 'household'; id: string; name: string }>;
+    let currentItems: ShoppingItem[];
     let service: {
         getItems: ReturnType<typeof vi.fn>;
         addItem: ReturnType<typeof vi.fn>;
         toggleChecked: ReturnType<typeof vi.fn>;
         clearChecked: ReturnType<typeof vi.fn>;
+        deleteItem: ReturnType<typeof vi.fn>;
         reorderItems: ReturnType<typeof vi.fn>;
         syncVersion: WritableSignal<number>;
     };
@@ -29,21 +32,47 @@ describe('ToBuyPageComponent', () => {
 
     beforeEach(async () => {
         syncVersion = signal(0);
+        activeContext = signal<{ kind: 'personal' } | { kind: 'household'; id: string; name: string }>({
+            kind: 'personal',
+        });
+        currentItems = items.map((item) => ({ ...item }));
         service = {
-            getItems: vi.fn().mockResolvedValue({ source: 'personal', items }),
-            addItem: vi.fn().mockImplementation(async (title: string, categoryId: string) => [
-                { id: 'new-1', title, categoryId, checked: false, createdAt: '2026-12-04T12:00:00.000Z' },
-                ...items,
-            ]),
-            toggleChecked: vi.fn().mockResolvedValue(items),
-            clearChecked: vi.fn().mockResolvedValue(items),
+            getItems: vi.fn().mockImplementation(async () => ({ source: 'personal', items: currentItems })),
+            addItem: vi.fn().mockImplementation(async (title: string, categoryId: string) => {
+                const item: ShoppingItem = {
+                    id: 'new-1',
+                    title,
+                    categoryId: categoryId as ShoppingItem['categoryId'],
+                    checked: false,
+                    createdAt: '2026-12-04T12:00:00.000Z',
+                };
+                currentItems = [item, ...currentItems];
+                return currentItems;
+            }),
+            toggleChecked: vi.fn().mockImplementation(async (id: string) => {
+                currentItems = currentItems.map((item) => item.id === id
+                    ? { ...item, checked: !item.checked }
+                    : item);
+                return currentItems;
+            }),
+            clearChecked: vi.fn().mockImplementation(async () => {
+                currentItems = currentItems.filter((item) => !item.checked);
+                return currentItems;
+            }),
+            deleteItem: vi.fn().mockImplementation(async (id: string) => {
+                currentItems = currentItems.filter((item) => item.id !== id);
+                return currentItems;
+            }),
             reorderItems: vi.fn().mockImplementation(async (categoryId: string, orderedIds: string[]) => {
-                const byId = new Map(items.filter((item) => item.categoryId === categoryId).map((item) => [item.id, item]));
+                const byId = new Map(currentItems
+                    .filter((item) => item.categoryId === categoryId)
+                    .map((item) => [item.id, item]));
                 const orderedCategoryItems = orderedIds.map((id) => byId.get(id)!);
                 let nextCategoryIndex = 0;
-                return items.map((item) => item.categoryId === categoryId
+                currentItems = currentItems.map((item) => item.categoryId === categoryId
                     ? orderedCategoryItems[nextCategoryIndex++]
                     : item);
+                return currentItems;
             }),
             syncVersion,
         };
@@ -54,9 +83,7 @@ describe('ToBuyPageComponent', () => {
                 { provide: ToBuyService, useValue: service },
                 {
                     provide: HouseholdContextService,
-                    useValue: {
-                        activeContext: signal({ kind: 'personal' }),
-                    },
+                    useValue: { activeContext },
                 },
             ],
         }).compileComponents();
@@ -68,6 +95,7 @@ describe('ToBuyPageComponent', () => {
     });
 
     afterEach(() => {
+        vi.useRealTimers();
         vi.restoreAllMocks();
     });
 
@@ -309,6 +337,238 @@ describe('ToBuyPageComponent', () => {
     it('never shows sync feedback for Personal items', () => {
         expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
         expect(fixture.nativeElement.querySelector('.sync-detail')).toBeNull();
+    });
+
+    function row(itemId: string): HTMLElement | null {
+        return fixture.nativeElement.querySelector(`[data-item-id="${itemId}"]`);
+    }
+
+    function rowIds(): string[] {
+        return Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.shopping-item'),
+        ).map((item) => item.dataset['itemId']!);
+    }
+
+    function swipe(itemId: string, deltaX: number, deltaY = 0, origin?: Element): void {
+        const rowElement = row(itemId)!;
+        const target = origin ?? (rowElement.querySelector('.item-title') as HTMLElement);
+        target.dispatchEvent(createPointerEvent('pointerdown', {
+            pointerId: 9,
+            pointerType: 'touch',
+            clientX: 200,
+            clientY: 100,
+        }));
+        target.dispatchEvent(createPointerEvent('pointermove', {
+            pointerId: 9,
+            clientX: 200 + deltaX,
+            clientY: 100 + deltaY,
+        }));
+        target.dispatchEvent(createPointerEvent('pointerup', {
+            pointerId: 9,
+            clientX: 200 + deltaX,
+            clientY: 100 + deltaY,
+        }));
+    }
+
+    async function openRemovalWindow(itemId: string): Promise<void> {
+        const item = currentItems.find((candidate) => candidate.id === itemId)!;
+        await (fixture.componentInstance as unknown as {
+            requestRemoval: (item: ShoppingItem) => Promise<void>;
+        }).requestRemoval(item);
+        fixture.detectChanges();
+    }
+
+    it('hides a row swiped past the commit distance and opens the undo window without deleting', async () => {
+        swipe('g-1', -120);
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(row('g-1')).toBeNull();
+        expect((fixture.nativeElement.querySelector('.drawer .drawer-count') as HTMLElement).textContent?.trim())
+            .toBe('1');
+        expect(fixture.nativeElement.querySelector('.undo-bar')?.textContent).toContain('Apples removed');
+        expect(service.deleteItem).not.toHaveBeenCalled();
+    });
+
+    it('undo restores the row in place without any service call', async () => {
+        swipe('g-1', -120);
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        (fixture.nativeElement.querySelector('.undo-button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        expect(row('g-1')).not.toBeNull();
+        expect(rowIds()).toEqual(['g-1', 'g-2']);
+        expect(fixture.nativeElement.querySelector('.undo-bar')).toBeNull();
+        expect(service.deleteItem).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.textContent).toContain('Restored Apples');
+    });
+
+    it('applies exactly one removal when the undo window elapses', async () => {
+        vi.useFakeTimers();
+        await openRemovalWindow('g-1');
+
+        await vi.advanceTimersByTimeAsync(3000);
+        fixture.detectChanges();
+
+        expect(service.deleteItem).toHaveBeenCalledTimes(1);
+        expect(service.deleteItem).toHaveBeenCalledWith('g-1');
+        expect(row('g-1')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.undo-bar')).toBeNull();
+    });
+
+    it('snaps the row back when the swipe is under the commit distance', async () => {
+        swipe('g-1', -40);
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(row('g-1')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.undo-bar')).toBeNull();
+        expect(service.deleteItem).not.toHaveBeenCalled();
+        expect((row('g-1') as HTMLElement).style.transform).toBe('');
+    });
+
+    it('opens the same undo window from the per-row Remove control', async () => {
+        const remove = fixture.nativeElement.querySelector('[aria-label="Remove Apples"]') as HTMLButtonElement;
+        expect(remove).not.toBeNull();
+
+        remove.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(row('g-1')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.undo-bar')?.textContent).toContain('Apples removed');
+        expect(service.deleteItem).not.toHaveBeenCalled();
+    });
+
+    it('commits the previous removal before opening a second window', async () => {
+        (fixture.nativeElement.querySelector('[aria-label="Remove Apples"]') as HTMLButtonElement).click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        (fixture.nativeElement.querySelector('[aria-label="Remove Bread"]') as HTMLButtonElement).click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(service.deleteItem).toHaveBeenCalledTimes(1);
+        expect(service.deleteItem).toHaveBeenCalledWith('g-1');
+        expect(row('g-2')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.undo-bar')?.textContent).toContain('Bread removed');
+    });
+
+    it('commits a pending removal before persisting a drag reorder', async () => {
+        const calls: string[] = [];
+        service.deleteItem.mockImplementation(async (id: string) => {
+            calls.push(`delete:${id}`);
+            currentItems = currentItems.filter((item) => item.id !== id);
+            return currentItems;
+        });
+        service.reorderItems.mockImplementation(async (categoryId: string, orderedIds: string[]) => {
+            calls.push('reorder');
+            const byId = new Map(currentItems
+                .filter((item) => item.categoryId === categoryId)
+                .map((item) => [item.id, item]));
+            const orderedCategoryItems = orderedIds.map((id) => byId.get(id)!);
+            let nextCategoryIndex = 0;
+            currentItems = currentItems.map((item) => item.categoryId === categoryId
+                ? orderedCategoryItems[nextCategoryIndex++]
+                : item);
+            return currentItems;
+        });
+
+        await openRemovalWindow('hw-1');
+
+        const secondItemRow = row('g-2')!;
+        setBounds(secondItemRow.parentElement as HTMLElement, { left: 0, top: 80, width: 400, height: 320 });
+        setBounds(secondItemRow, { left: 0, top: 100, width: 400, height: 52 });
+        const handle = fixture.nativeElement.querySelector('[aria-label="Reorder Apples"]') as HTMLButtonElement;
+
+        handle.dispatchEvent(createPointerEvent('pointerdown', {
+            button: 0,
+            clientX: 30,
+            clientY: 50,
+            pointerId: 3,
+            pointerType: 'mouse',
+        }));
+        fixture.detectChanges();
+        handle.dispatchEvent(createPointerEvent('pointermove', { clientX: 150, clientY: 140, pointerId: 3 }));
+        fixture.detectChanges();
+        handle.dispatchEvent(createPointerEvent('pointerup', { clientX: 150, clientY: 140, pointerId: 3 }));
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(calls).toEqual(['delete:hw-1', 'reorder']);
+        expect(service.reorderItems).toHaveBeenCalledWith('groceries', ['g-2', 'g-1']);
+    });
+
+    it('commits a pending removal before clearing checked items', async () => {
+        const calls: string[] = [];
+        service.deleteItem.mockImplementation(async (id: string) => {
+            calls.push(`delete:${id}`);
+            currentItems = currentItems.filter((item) => item.id !== id);
+            return currentItems;
+        });
+        service.clearChecked.mockImplementation(async () => {
+            calls.push('clear');
+            currentItems = currentItems.filter((item) => !item.checked);
+            return currentItems;
+        });
+
+        await openRemovalWindow('hw-1');
+        await (fixture.componentInstance as unknown as { clearChecked: () => Promise<void> }).clearChecked();
+
+        expect(calls).toEqual(['delete:hw-1', 'clear']);
+    });
+
+    it('leaves a failed removal visible and reports the existing error', async () => {
+        service.deleteItem.mockRejectedValue(new Error('offline'));
+        await openRemovalWindow('g-1');
+
+        await (fixture.componentInstance as unknown as {
+            commitRemovalIfOpen: () => Promise<boolean>;
+        }).commitRemovalIfOpen();
+        fixture.detectChanges();
+
+        expect(row('g-1')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.undo-bar')).toBeNull();
+        expect(fixture.nativeElement.textContent).toContain('Could not connect to Household data.');
+    });
+
+    it('discards the pending removal when the active context changes', async () => {
+        await openRemovalWindow('g-1');
+        expect(row('g-1')).toBeNull();
+
+        activeContext.set({ kind: 'household', id: 'hh-1', name: 'Home' });
+        TestBed.tick();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(service.deleteItem).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.querySelector('.undo-bar')).toBeNull();
+        expect(row('g-1')).not.toBeNull();
+    });
+
+    it('ignores vertical scrolls, rightward drags, and touches on the reorder handle', async () => {
+        swipe('g-1', -4, -80);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(row('g-1')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.undo-bar')).toBeNull();
+
+        swipe('g-1', 120);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(row('g-1')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.undo-bar')).toBeNull();
+
+        const handle = fixture.nativeElement.querySelector('[aria-label="Reorder Apples"]') as HTMLButtonElement;
+        swipe('g-1', -120, 0, handle);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(row('g-1')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.undo-bar')).toBeNull();
+        expect(service.deleteItem).not.toHaveBeenCalled();
     });
 });
 

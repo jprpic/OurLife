@@ -1,4 +1,3 @@
 - To buy page - add button is too thin. Need either more padding or better design
-- To buy page - add swipe left action on item for phone users - swipe left means delete item.
 - To buy page - new category - Health, this would be for 'Ljekarna' instead of smth like DM/Muller
 - To buy page - category online - shouldn't be ecommerce, rather Amazon / webshops

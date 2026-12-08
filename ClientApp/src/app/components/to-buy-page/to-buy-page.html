@@ -35,8 +35,9 @@
                 (reorderDrop)="handlePointerReorder($event, category.id)">
                 @for (item of itemsForCategory(category.id); track item.id) {
                 <li class="shopping-item reorderable-row" [attr.data-item-id]="item.id"
-                    [attr.data-category-id]="category.id" [attr.data-reorder-id]="item.id"
-                    [class.is-checked]="item.checked" [class.keyboard-dragging]="keyboardPickedUpItemId() === item.id">
+                    [attr.data-category-id]="category.id" [attr.data-reorder-id]="item.id" appSwipeToDelete
+                    (swipe)="requestRemoval(item)" [class.is-checked]="item.checked"
+                    [class.keyboard-dragging]="keyboardPickedUpItemId() === item.id">
                     <div class="item-row">
                         <label class="item-check-label">
                             <input type="checkbox" [checked]="item.checked" (change)="toggleItem(item.id)"
@@ -44,6 +45,8 @@
                             <span class="item-title">{{ item.title }}</span>
                             <app-sync-status [state]="item.syncStatus" [entityType]="'shopping_item'" />
                         </label>
+                        <button class="item-remove" type="button" [attr.aria-label]="'Remove ' + item.title"
+                            (click)="requestRemoval(item)">Remove</button>
                         <button class="item-reorder-handle reorder-handle" type="button"
                             [attr.aria-label]="'Reorder ' + item.title"
                             [attr.aria-pressed]="keyboardPickedUpItemId() === item.id"
@@ -58,10 +61,17 @@
         }
     </div>
 
-    <p class="sr-only" aria-live="assertive" aria-atomic="true">{{ reorderAnnouncement() }}</p>
+    @if (pendingRemoval(); as removal) {
+    <div class="undo-bar" role="status">
+        <span class="undo-message">{{ removal.title }} removed</span>
+        <button type="button" class="undo-button" (click)="undoRemoval()">Undo</button>
+    </div>
+    }
+
+    <p class="sr-only" aria-live="assertive" aria-atomic="true">{{ announcement() }}</p>
 
     <button type="button" class="clear-button" (click)="clearChecked()"
-        [disabled]="!items().some(item => item.checked)">
+        [disabled]="!visibleItems().some(item => item.checked)">
         Clear Checked Items
     </button>
 </section>
