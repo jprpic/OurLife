@@ -143,3 +143,133 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 - [x] External identities absent from the full snapshot are removed or hidden locally.
 - [x] Remote deletions represented by tombstones or snapshot absence remove local entities regardless of pending field edits.
 - [x] Full snapshot fallback tests cover stale cursors, created records, pending fields, remote changes, deletions, and tombstone cleanup.
+
+# Tickets: Local sync hardening
+
+Follow-ups from the review of the completed local sync feature. These fix defects and remove dead paths in the shipped feature; they add no new product behaviour.
+
+Recommended ordering: `Sync created-at` before or together with `Fix legacy import duplicates`, because dropping a legacy duplicate hands the surviving record's creation time to the server payload.
+
+## Fix legacy import duplicates
+
+**Severity:** High
+
+**Why:** The pre-feature cache import and the first server pull can both write a record for one server identity, producing duplicate visible rows and making which local row an update or delete targets depend on store order. Legacy rows that were hard-deleted on the server before this feature can also survive forever because no tombstone exists for them.
+
+**What to build:** Guard the legacy import so confirmed state always wins: skip the import entirely once a pull has completed for that stream, drop any legacy row whose key or external identity already exists, and force one full snapshot reconcile after an import that wrote rows so absent identities are removed.
+
+**Blocked by:** None - can start immediately.
+
+**Implementation design:** [Fix legacy import duplicates design](./fix-legacy-import-duplicates-implementation-design.md).
+
+- [ ] Importing after a completed pull imports nothing and keeps server state authoritative.
+- [ ] A legacy row whose external identity already exists locally is dropped; the remaining legacy rows still import.
+- [ ] An import that writes rows schedules exactly one full snapshot reconcile for that stream, and a failed snapshot is retried.
+- [ ] Legacy rows absent from that snapshot are removed with their outbox operations.
+- [ ] Import and reconcile isolation by account, Household, and entity type is preserved.
+
+## Sync created-at
+
+**Severity:** Medium
+
+**Why:** Creation time is never sent to or returned from the server, so rows first seen through a pull receive the pull time. Todo ordering and archive dates then depend on which device pulled first, and an offline create that synchronizes later would be moved in the creator's own list if the server assigned the value.
+
+**What to build:** Send `created_at` on todo and shopping item creates, store it clamped to server now, return it in create, delta, and snapshot payloads, and adopt it during reconciliation. Keep it immutable outside create.
+
+**Blocked by:** None - can start immediately.
+
+**Implementation design:** [Sync created-at design](./sync-created-at-implementation-design.md).
+
+- [ ] `sync_create_entity` accepts `created_at` for todos and shopping items, clamped to server now, and ignores invalid values.
+- [ ] Create, delta, and snapshot payloads include `created_at`; `sync_patch_entity` still rejects it.
+- [ ] The client sends the locally stored `createdAt` and maps the remote `created_at` back to `createdAt`.
+- [ ] Reconciliation applies remote `createdAt` while leaving pending local creates untouched.
+- [ ] Ordering between locally created and remotely created items follows the two creation instants.
+- [ ] Mixed client versions remain compatible in both directions.
+
+## Sync on Household activation
+
+**Severity:** Medium
+
+**Why:** Selecting or joining a Household never triggers synchronization. Because Household reads are local-only now, a Household this device has not synchronized renders empty until the next mutation or reload.
+
+**What to build:** Schedule a background, non-awaited sync for the Household that becomes active through context selection or membership activation, reusing the existing per-scope processing and failure handling.
+
+**Blocked by:** None - can start immediately.
+
+**Implementation design:** [Sync on Household activation design](./sync-on-household-activation-implementation-design.md).
+
+- [ ] Selecting a Household schedules processing for that Household and returns without awaiting it.
+- [ ] Creating or joining a Household schedules processing for the newly active Household only.
+- [ ] Unavailable selections and persistence failures schedule nothing.
+- [ ] Offline activation failure is swallowed and retried by a later trigger.
+- [ ] No new timers, listeners, or trigger types are introduced.
+
+## Make tombstone pruning safe
+
+**Severity:** Medium
+
+**Why:** Tombstone cleanup exists but is unsafe to enable: it takes none of the advisory locks used by the sync RPCs, it cascades step tombstones without invalidating the step stream, and it invalidates every Household instead of the affected ones.
+
+**What to build:** Make pruning lock-safe and Household-scoped, invalidate the step stream when todo tombstones cascade, and document the opt-in scheduling path without adding a cron job to the schema.
+
+**Blocked by:** None - can start immediately.
+
+**Implementation design:** [Make tombstone pruning safe design](./make-tombstone-pruning-safe-implementation-design.md).
+
+- [ ] Pruning takes the same advisory lock as the sync RPCs for each affected Household.
+- [ ] Pruning todos invalidates both the `todo` and `todo_step` streams for affected Households.
+- [ ] Unaffected Households keep their `minimum_valid_revision`.
+- [ ] High-water revisions and revision numbering never change.
+- [ ] Pruning is idempotent and remains restricted to `service_role`.
+- [ ] A stale cursor receives `cursor_expired` after pruning and a current cursor still receives `ok`.
+- [ ] An operator page documents retention and the opt-in schedule.
+
+## Remove the obsolete cached read path
+
+**Severity:** Medium
+
+**Why:** Household reads no longer attempt a live request, but the read-result types still advertise `live` and `cached`, and three pages still carry cached banners and freshness state that can never render. The dead union variants invite a future reader to build against a fallback that no longer exists.
+
+**What to build:** Reduce todo, todo step, and shopping read results to `personal` and `local`, and delete the cached banner markup, signals, styles, and their tests from the todo list, todo detail, and to-buy pages.
+
+**Blocked by:** None - can start immediately.
+
+**Implementation design:** Not required - mechanical removal of unreachable branches.
+
+- [ ] Read-result unions expose only `personal` and `local`.
+- [ ] No page reads or sets a cached timestamp, and no offline-cached banner remains.
+- [ ] `CONTEXT.md` no longer documents the cached Household read.
+- [ ] All page and service tests pass without cached-path coverage.
+
+## Fix spec type errors and add a typecheck gate
+
+**Severity:** Medium
+
+**Why:** The test suite passes but `tsc -p tsconfig.spec.json --noEmit` reports seven errors in the sync engine and todo service specs. Nothing in the repository runs that check, so the errors are invisible until a developer opens the files.
+
+**What to build:** Fix the reported spec type errors (widened mock union literals, untyped deferred resolvers, and `objectContaining` against an error subclass) and add a `typecheck` script so the check is repeatable.
+
+**Blocked by:** None - can start immediately.
+
+**Implementation design:** Not required - localized typing corrections.
+
+- [ ] `tsc -p tsconfig.spec.json --noEmit` reports no errors.
+- [ ] `npm run typecheck` exists and exits successfully.
+- [ ] No production code changes and no test assertions weakened.
+
+## Prune create operations
+
+**Severity:** Low
+
+**Why:** Idempotency keys in `sync_create_operations` are never removed, so the table grows with every create for the life of the Household.
+
+**What to build:** Add a `service_role`-only retention function beside the tombstone prune and document it in the same operator page.
+
+**Blocked by:** Make tombstone pruning safe
+
+**Implementation design:** Not required - mirrors an existing maintenance function.
+
+- [ ] Expired create operations can be removed by server maintenance.
+- [ ] The function matches the tombstone prune's validation and permission style.
+- [ ] The operator page documents both maintenance calls.
