@@ -436,4 +436,193 @@ describe('HouseholdContextService', () => {
             expect(service.selectionStatus()).toBe('verified');
         });
     });
+
+    describe('synchronizing all verified Household contexts', () => {
+        function threeMemberships(): { data: unknown; error: null } {
+            return {
+                data: [
+                    { household_id: 'household-1', households: { id: 'household-1', name: 'One' } },
+                    { household_id: 'household-2', households: { id: 'household-2', name: 'Two' } },
+                    { household_id: 'household-3', households: { id: 'household-3', name: 'Three' } },
+                ],
+                error: null,
+            };
+        }
+
+        it('processes every verified membership after startup verification', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            membershipResult = threeMemberships();
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledTimes(3));
+            expect(processHousehold).toHaveBeenCalledWith({ accountId: 'user-1', householdId: 'household-1' });
+            expect(processHousehold).toHaveBeenCalledWith({ accountId: 'user-1', householdId: 'household-2' });
+            expect(processHousehold).toHaveBeenCalledWith({ accountId: 'user-1', householdId: 'household-3' });
+            expect(service.memberships()).toHaveLength(3);
+        });
+
+        it('processes the active Household to completion before starting inactive ones', async () => {
+            const resolvers = new Map<string, () => void>();
+            const processHousehold = vi.fn((scope: { householdId: string }) => new Promise<void>((resolve) => {
+                resolvers.set(scope.householdId, resolve);
+            }));
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-2', 'Two'),
+            );
+            membershipResult = threeMemberships();
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledTimes(1));
+            expect(processHousehold).toHaveBeenCalledWith({ accountId: 'user-1', householdId: 'household-2' });
+
+            resolvers.get('household-2')!();
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledTimes(3));
+        });
+
+        it('starts inactive Households independently so a pending or failed context blocks none', async () => {
+            let releasePending: (() => void) | undefined;
+            const processHousehold = vi.fn((scope: { householdId: string }) => {
+                if (scope.householdId === 'household-2') {
+                    return new Promise<void>((resolve) => { releasePending = resolve; });
+                }
+                if (scope.householdId === 'household-3') {
+                    return Promise.reject(new Error('offline'));
+                }
+                return Promise.resolve();
+            });
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'One'),
+            );
+            membershipResult = threeMemberships();
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledTimes(3));
+            expect(service.error()).toBeNull();
+            releasePending!();
+        });
+
+        it('re-runs synchronization for every membership on a manual refresh', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            membershipResult = {
+                data: [
+                    { household_id: 'household-1', households: { id: 'household-1', name: 'One' } },
+                    { household_id: 'household-2', households: { id: 'household-2', name: 'Two' } },
+                ],
+                error: null,
+            };
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledTimes(2));
+
+            await service.refreshMemberships();
+
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledTimes(4));
+        });
+
+        it('contains a rejecting active Household and still synchronizes the rest without surfacing the failure', async () => {
+            const processHousehold = vi.fn(async () => {
+                throw new Error('sync failed');
+            });
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-2', 'Two'),
+            );
+            membershipResult = threeMemberships();
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledTimes(3));
+            expect(processHousehold.mock.calls[0][0]).toEqual({
+                accountId: 'user-1',
+                householdId: 'household-2',
+            });
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-2',
+                name: 'Two',
+            });
+            expect(service.error()).toBeNull();
+        });
+
+        it('performs no synchronization when signing out during verification', async () => {
+            let resolveOld: ((value: {
+                data: unknown;
+                error: { message: string } | null;
+            }) => void) | undefined;
+            const processHousehold = vi.fn(async () => undefined);
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            eq.mockImplementationOnce(() => new Promise((resolve) => {
+                resolveOld = resolve;
+            }));
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            user.set(null);
+            resolveOld?.(threeMemberships());
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(processHousehold).not.toHaveBeenCalled();
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(service.memberships()).toEqual([]);
+        });
+
+        it('synchronizes verified memberships but never a stale saved Household absent from them', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-9', 'Gone'),
+            );
+            membershipResult = {
+                data: [
+                    { household_id: 'household-1', households: { id: 'household-1', name: 'One' } },
+                    { household_id: 'household-2', households: { id: 'household-2', name: 'Two' } },
+                ],
+                error: null,
+            };
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledTimes(2));
+            expect(processHousehold).not.toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-9',
+            });
+            expect(processHousehold).toHaveBeenCalledWith({ accountId: 'user-1', householdId: 'household-1' });
+            expect(processHousehold).toHaveBeenCalledWith({ accountId: 'user-1', householdId: 'household-2' });
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY)).toBeNull();
+        });
+    });
 });

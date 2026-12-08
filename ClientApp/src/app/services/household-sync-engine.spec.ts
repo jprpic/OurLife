@@ -430,4 +430,212 @@ describe('HouseholdSyncEngine', () => {
             fields: { title: 'Existing task' },
         }]);
     });
+
+    describe('synchronizing multiple Household contexts', () => {
+        const otherScope: SyncScope = { accountId: 'account-1', householdId: 'household-2' };
+
+        function createRepository(): HouseholdSyncRepository {
+            return new HouseholdSyncRepository(`sync-test-${crypto.randomUUID()}`);
+        }
+
+        function createEngineWith(
+            rpc: HouseholdSyncRpcAdapter,
+            repository: HouseholdSyncRepository,
+        ): HouseholdSyncEngine {
+            return new HouseholdSyncEngine(repository, rpc, { handleError: vi.fn() } as ErrorHandler);
+        }
+
+        function seedEntity(
+            target: SyncScope,
+            entityType: SyncEntityType,
+            localId: string,
+            fields: Record<string, unknown>,
+        ) {
+            return {
+                key: JSON.stringify([target.accountId, target.householdId, entityType, localId]),
+                scopeKey: JSON.stringify([target.accountId, target.householdId]),
+                accountId: target.accountId,
+                householdId: target.householdId,
+                entityType,
+                localId,
+                externalId: null,
+                serverRevision: null,
+                fields,
+                parentLocalId: null,
+                parentExternalId: null,
+                deletedLocally: false,
+            };
+        }
+
+        function scopesUsed(rpc: HouseholdSyncRpcAdapter): SyncScope[] {
+            return [
+                ...(rpc.create as ReturnType<typeof vi.fn>).mock.calls,
+                ...(rpc.patch as ReturnType<typeof vi.fn>).mock.calls,
+                ...(rpc.delete as ReturnType<typeof vi.fn>).mock.calls,
+                ...(rpc.pullDelta as ReturnType<typeof vi.fn>).mock.calls,
+                ...(rpc.pullSnapshot as ReturnType<typeof vi.fn>).mock.calls,
+            ].map((call) => call[0] as SyncScope);
+        }
+
+        it('performs no outbox or pull work for another scope and leaves its cursors untouched', async () => {
+            const repository = createRepository();
+            const rpc = createRpc();
+            const engine = createEngineWith(rpc, repository);
+
+            await repository.create(otherScope, seedEntity(otherScope, 'todo', 'other-todo', {
+                title: 'Other Household work',
+            }));
+            await repository.reconcile(otherScope, 'todo', [], 7, false);
+
+            await engine.processHousehold(scope);
+
+            expect(rpc.create).not.toHaveBeenCalled();
+            expect(rpc.delete).not.toHaveBeenCalled();
+            expect(rpc.pullDelta).toHaveBeenCalledTimes(3);
+            expect(scopesUsed(rpc).every((used) =>
+                used.accountId === scope.accountId && used.householdId === scope.householdId,
+            )).toBe(true);
+            expect(await repository.getCursor(otherScope, 'todo')).toBe(7);
+        });
+
+        it('pushes a scoped outbox operation before the first pull for that scope', async () => {
+            const repository = createRepository();
+            const rpc = createRpc();
+            const engine = createEngineWith(rpc, repository);
+
+            await repository.create(scope, seedEntity(scope, 'todo', 'local-todo', {
+                title: 'Unsent todo',
+            }));
+
+            await engine.processHousehold(scope);
+
+            const createOrder = (rpc.create as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0];
+            const pullOrder = (rpc.pullDelta as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0];
+            expect(rpc.create).toHaveBeenCalledOnce();
+            expect(createOrder).toBeLessThan(pullOrder);
+        });
+
+        it('keeps each entity stream cursor independent when one stream fails', async () => {
+            const repository = createRepository();
+            const rpc = createRpc({
+                pullDelta: vi.fn(async (_scope, entityType, afterRevision) => {
+                    if (entityType === 'todo') throw new Error('todo stream failed');
+                    return {
+                        status: 'ok' as const,
+                        entityType,
+                        entities: [],
+                        highWaterRevision: afterRevision + 4,
+                    };
+                }),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await expect(engine.processHousehold(scope)).rejects.toThrow(
+                'Some Household sync operations remain pending.',
+            );
+
+            expect(await repository.getCursor(scope, 'todo')).toBe(0);
+            expect(await repository.getCursor(scope, 'todo_step')).toBe(4);
+            expect(await repository.getCursor(scope, 'shopping_item')).toBe(4);
+        });
+
+        it('advances the cursors of two Households independently', async () => {
+            const repository = createRepository();
+            const rpc = createRpc({
+                pullDelta: vi.fn(async (pullScope, entityType) => ({
+                    status: 'ok' as const,
+                    entityType,
+                    entities: [],
+                    highWaterRevision: pullScope.householdId === scope.householdId ? 5 : 9,
+                })),
+            });
+            const engine = createEngineWith(rpc, repository);
+
+            await engine.processHousehold(scope);
+            expect(await repository.getCursor(scope, 'todo')).toBe(5);
+            expect(await repository.getCursor(otherScope, 'todo')).toBe(0);
+
+            await engine.processHousehold(otherScope);
+            expect(await repository.getCursor(otherScope, 'todo')).toBe(9);
+            expect(await repository.getCursor(scope, 'todo')).toBe(5);
+            expect(await repository.getCursor(otherScope, 'todo_step')).toBe(9);
+        });
+
+        it('schedules processing for the mutated scope only', async () => {
+            const rpc = createRpc();
+            const engine = createEngine(rpc);
+
+            const todo = await engine.create(scope, 'todo', {
+                title: 'Scope-local todo',
+                note: null,
+                createdAt: '2026-12-08T10:00:00.000Z',
+                completedAt: null,
+                favorite: false,
+            });
+            await vi.waitFor(() => expect(rpc.pullDelta).toHaveBeenCalled());
+
+            await engine.patch(scope, 'todo', todo.localId, 'title', 'Edited title');
+            await vi.waitFor(() => expect(rpc.patch).toHaveBeenCalled());
+
+            await engine.delete(scope, 'todo', todo.localId);
+            await vi.waitFor(() => expect(rpc.delete).toHaveBeenCalled());
+
+            expect(scopesUsed(rpc).every((used) =>
+                used.accountId === scope.accountId && used.householdId === scope.householdId,
+            )).toBe(true);
+        });
+
+        it('serializes concurrent processing of one scope but runs different scopes independently', async () => {
+            let blockedFirstTodoPull = false;
+            let releaseTodoPull: (() => void) | undefined;
+            const rpc = createRpc({
+                pullDelta: vi.fn(async (_scope, entityType, afterRevision) => {
+                    if (entityType === 'todo' && !blockedFirstTodoPull) {
+                        blockedFirstTodoPull = true;
+                        await new Promise<void>((resolve) => { releaseTodoPull = resolve; });
+                    }
+                    return {
+                        status: 'ok' as const,
+                        entityType,
+                        entities: [],
+                        highWaterRevision: afterRevision,
+                    };
+                }),
+            });
+            const engine = createEngine(rpc);
+
+            const first = engine.processHousehold(scope);
+            const second = engine.processHousehold(scope);
+            await vi.waitFor(() => expect(rpc.pullDelta).toHaveBeenCalledTimes(1));
+
+            releaseTodoPull!();
+            await Promise.all([first, second]);
+
+            expect(rpc.pullDelta).toHaveBeenCalledTimes(6);
+        });
+
+        it('runs processing for two different scopes without waiting for each other', async () => {
+            const releases = new Map<string, () => void>();
+            const rpc = createRpc({
+                pullDelta: vi.fn((pullScope, entityType) => entityType === 'todo'
+                    ? new Promise((resolve) => {
+                        releases.set(pullScope.householdId, () => resolve({
+                            status: 'ok',
+                            entityType,
+                            entities: [],
+                            highWaterRevision: 0,
+                        }));
+                    })
+                    : Promise.resolve({ status: 'ok', entityType, entities: [], highWaterRevision: 0 })),
+            });
+            const engine = createEngine(rpc);
+
+            const first = engine.processHousehold(scope);
+            const second = engine.processHousehold(otherScope);
+
+            await vi.waitFor(() => expect(releases.size).toBe(2));
+            releases.forEach((release) => release());
+            await Promise.all([first, second]);
+        });
+    });
 });

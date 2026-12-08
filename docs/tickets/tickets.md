@@ -103,13 +103,13 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Implementation design:** [Synchronize all Household contexts design](./synchronize-all-household-contexts-implementation-design.md).
 
-- [ ] Startup pushes unsent intent and performs delta pulls for verified Household memberships.
-- [ ] Manual refresh retries unsent operations and pulls remote changes for every Household.
-- [ ] The active Household is synchronized before inactive Household contexts.
-- [ ] Entity, Household, and account scope remain isolated when switching or stale membership data is present.
-- [ ] Sync triggers include startup, explicit refresh/reload, and later local mutation or retry triggers; no periodic timer or reconnect listener is added.
-- [ ] Separate cursors allow todo, todo step, and shopping sync to progress independently.
-- [ ] Startup and active-priority background synchronization tests pass.
+- [x] Startup pushes unsent intent and performs delta pulls for verified Household memberships.
+- [x] Manual refresh retries unsent operations and pulls remote changes for every Household.
+- [x] The active Household is synchronized before inactive Household contexts.
+- [x] Entity, Household, and account scope remain isolated when switching or stale membership data is present.
+- [x] Sync triggers include startup, explicit refresh/reload, and later local mutation or retry triggers; no periodic timer or reconnect listener is added.
+- [x] Separate cursors allow todo, todo step, and shopping sync to progress independently.
+- [x] Startup and active-priority background synchronization tests pass.
 
 ## Show reliable unsynced state
 

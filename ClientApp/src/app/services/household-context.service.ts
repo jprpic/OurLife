@@ -98,7 +98,7 @@ export class HouseholdContextService {
         this.memberships.set(memberships);
         this.loading.set(false);
         this.error.set(null);
-        void this.synchronizeMemberships(user.id, memberships);
+        this.synchronizeVerifiedHouseholds(user.id, memberships);
         this.resolveVerifiedSelection(user.id, memberships);
     }
 
@@ -320,20 +320,34 @@ export class HouseholdContextService {
         window.localStorage.removeItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY);
     }
 
-    private async synchronizeMemberships(
+    /**
+     * Background synchronization trigger for every verified Household.
+     *
+     * The active Household (captured at trigger time, before selection resolution) is
+     * processed to completion first; the remaining Households are then started
+     * independently and never awaited, so one scope can neither block nor fail another.
+     * Callers must not wait for this work: membership notification never gates on sync.
+     */
+    private synchronizeVerifiedHouseholds(
         accountId: string,
         memberships: HouseholdMembership[],
-    ): Promise<void> {
+    ): void {
         const active = this.activeContext();
-        const ordered = active.kind === 'household'
-            ? [
-                ...memberships.filter((membership) => membership.id === active.id),
-                ...memberships.filter((membership) => membership.id !== active.id),
-            ]
+        const activeMembership = active.kind === 'household'
+            ? memberships.find((membership) => membership.id === active.id)
+            : undefined;
+        const inactiveMemberships = activeMembership
+            ? memberships.filter((membership) => membership.id !== activeMembership.id)
             : memberships;
-        for (const membership of ordered) {
-            await this.synchronizeHousehold(accountId, membership.id);
-        }
+
+        void (async () => {
+            if (activeMembership) {
+                await this.synchronizeHousehold(accountId, activeMembership.id);
+            }
+            for (const membership of inactiveMemberships) {
+                void this.synchronizeHousehold(accountId, membership.id);
+            }
+        })();
     }
 
     private async synchronizeHousehold(accountId: string, householdId: string): Promise<void> {
