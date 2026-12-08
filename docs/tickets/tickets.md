@@ -66,6 +66,8 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Blocked by:** Create the local sync foundation; Restore cached Household context
 
+**Implementation design:** [Make Household todo items and steps offline-first design](./make-household-todo-items-and-steps-offline-first-implementation-design.md).
+
 - [ ] Todo and step mutations update IndexedDB and return visible results before RPC completion.
 - [ ] Todo creation, title or description edits, completion, favorite changes, and deletion enqueue the appropriate field or record operations.
 - [ ] Todo step creation, title edits, completion, position changes, and deletion synchronize with the parent todo.
