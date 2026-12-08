@@ -89,7 +89,9 @@ export class TodoService {
                 { title: capitalizeTodoTitle(title), completed: false, position },
                 todoId,
             );
-            return this.mapSyncTodoStep(entity);
+            const created = (await this.getTodoSteps(todoId)).items
+                .find((step) => step.id === entity.localId);
+            return created ?? this.mapSyncTodoStep(entity);
         }
         if (!(await this.readTodoItems()).some((todo) => todo.id === todoId)) return null;
 
@@ -119,7 +121,8 @@ export class TodoService {
                 'title',
                 capitalizeTodoTitle(title),
             );
-            return updated ? this.mapSyncTodoStep(updated) : null;
+            if (!updated) return null;
+            return this.mapSyncTodoStep(await this.findSyncEntity(household.id, 'todo_step', id) ?? updated);
         }
 
         const steps = await this.getAllTodoSteps();
@@ -143,7 +146,8 @@ export class TodoService {
                 'completed',
                 step.fields['completed'] !== true,
             );
-            return updated ? this.mapSyncTodoStep(updated) : null;
+            if (!updated) return null;
+            return this.mapSyncTodoStep(await this.findSyncEntity(household.id, 'todo_step', id) ?? updated);
         }
         const steps = await this.getAllTodoSteps();
         const step = steps.find((current) => current.id === id);
@@ -249,15 +253,12 @@ export class TodoService {
         if (!todo.title.trim()) return this.readTodoItems();
         const household = this.activeHousehold();
         if (household) {
-            if (!await this.findSyncEntity(household.id, 'todo', todo.id)) return (await this.getTodos()).items;
+            const current = await this.findSyncEntity(household.id, 'todo', todo.id);
+            if (!current) return (await this.getTodos()).items;
             const engine = this.syncEngineOrThrow();
             const syncScope = this.syncScope(household.id);
-            await Promise.all([
-                engine.patch(syncScope, 'todo', todo.id, 'title', capitalizeTodoTitle(todo.title)),
-                engine.patch(syncScope, 'todo', todo.id, 'note', todo.note ?? null),
-                engine.patch(syncScope, 'todo', todo.id, 'completedAt', todo.completedAt),
-                engine.patch(syncScope, 'todo', todo.id, 'favorite', todo.favorite),
-            ]);
+            await Promise.all(this.changedTodoFields(current, todo)
+                .map(([field, value]) => engine.patch(syncScope, 'todo', todo.id, field, value)));
             return (await this.getTodos()).items;
         }
         const todos = await this.readTodoItems();
@@ -283,9 +284,9 @@ export class TodoService {
     async toggleTodo(id: string): Promise<TodoItem[]> {
         const household = this.activeHousehold();
         if (household) {
-            const todos = (await this.getTodos()).items;
-            const todo = todos.find((item) => item.id === id);
-            if (!todo) return todos;
+            const current = await this.findSyncEntity(household.id, 'todo', id);
+            if (!current) return (await this.getTodos()).items;
+            const todo = this.mapSyncTodo(current);
             const isCompleting = !todo.completedAt;
             let completedAt = isCompleting ? new Date().toISOString() : null;
             let favorite = todo.favorite;
@@ -326,9 +327,9 @@ export class TodoService {
     async toggleTodoFavorite(id: string): Promise<TodoItem[]> {
         const household = this.activeHousehold();
         if (household) {
-            const todos = (await this.getTodos()).items;
-            const todo = todos.find((item) => item.id === id);
-            if (!todo) return todos;
+            const current = await this.findSyncEntity(household.id, 'todo', id);
+            if (!current) return (await this.getTodos()).items;
+            const todo = this.mapSyncTodo(current);
             await this.syncEngineOrThrow().patch(
                 this.syncScope(household.id),
                 'todo',
@@ -385,6 +386,22 @@ export class TodoService {
     ): Promise<SyncEntity | null> {
         const entities = await this.syncEngineOrThrow().read(this.syncScope(householdId), entityType);
         return entities.find((entity) => entity.localId === localId) ?? null;
+    }
+
+    private changedTodoFields(current: SyncEntity, todo: TodoItem): Array<[string, unknown]> {
+        const fields = current.fields;
+        const changes: Array<[string, unknown]> = [];
+        const title = capitalizeTodoTitle(todo.title);
+        if (title !== String(fields['title'] ?? '')) changes.push(['title', title]);
+        const note = todo.note ?? null;
+        const currentNote = typeof fields['note'] === 'string' ? fields['note'] : null;
+        if (note !== currentNote) changes.push(['note', note]);
+        const completedAt = todo.completedAt ?? null;
+        const currentCompletedAt = typeof fields['completedAt'] === 'string' ? fields['completedAt'] : null;
+        if (completedAt !== currentCompletedAt) changes.push(['completedAt', completedAt]);
+        const favorite = todo.favorite === true;
+        if (favorite !== (fields['favorite'] === true)) changes.push(['favorite', favorite]);
+        return changes;
     }
 
     private mapSyncTodo(entity: SyncEntity): TodoItem {

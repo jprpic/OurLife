@@ -68,13 +68,13 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Implementation design:** [Make Household todo items and steps offline-first design](./make-household-todo-items-and-steps-offline-first-implementation-design.md).
 
-- [ ] Todo and step mutations update IndexedDB and return visible results before RPC completion.
-- [ ] Todo creation, title or description edits, completion, favorite changes, and deletion enqueue the appropriate field or record operations.
-- [ ] Todo step creation, title edits, completion, position changes, and deletion synchronize with the parent todo.
-- [ ] Create-before-patch/delete ordering prevents patches or deletes from referencing a missing external todo or step identity.
-- [ ] Locally deleted todos hide immediately and remove their local steps; remote tombstones produce the same visible result.
-- [ ] Personal todo and step mutations remain in IndexedDB with no external identity or outbox operation.
-- [ ] Public todo and step service tests verify immediate visibility and offline behavior for creates, edits, reorders, and deletes.
+- [x] Todo and step mutations update IndexedDB and return visible results before RPC completion.
+- [x] Todo creation, title or description edits, completion, favorite changes, and deletion enqueue the appropriate field or record operations.
+- [x] Todo step creation, title edits, completion, position changes, and deletion synchronize with the parent todo.
+- [x] Create-before-patch/delete ordering prevents patches or deletes from referencing a missing external todo or step identity.
+- [x] Locally deleted todos hide immediately and remove their local steps; remote tombstones produce the same visible result.
+- [x] Personal todo and step mutations remain in IndexedDB with no external identity or outbox operation.
+- [x] Public todo and step service tests verify immediate visibility and offline behavior for creates, edits, reorders, and deletes.
 
 ## Make Household shopping offline-first
 
