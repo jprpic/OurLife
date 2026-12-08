@@ -31,6 +31,9 @@ The canonical way to create a shopping item is the top input bar at the top of t
 **Shopping item category reassignment**:
 A shopping item's category may change after creation. Reassigning moves the item to the target category's drawer and places it at the end of that category. _Avoid_: Stable category assignment, automatic category inference.
 
+**Shopping item removal window**:
+A removed shopping item leaves the list immediately but stays restorable for a short window. Restoring returns it to its category, its original position, and its checked state, and the removal is never applied. A second removal, a completed reorder, or a checked-item clear applies the pending removal first, while leaving the to-buy screen keeps the item. Removal is reachable by swipe and by a per-item control, never by gesture alone. _Avoid_: Soft delete, trash, undo buffer.
+
 **Household**:
 The shopping category for household goods, with examples including Jysk, Ikea, and Tedi. It is distinct from Hardware, which covers home improvement and DIY supplies.
 

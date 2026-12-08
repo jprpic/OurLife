@@ -273,3 +273,26 @@ Recommended ordering: `Sync created-at` before or together with `Fix legacy impo
 - [x] Expired create operations can be removed by server maintenance.
 - [x] The function matches the tombstone prune's validation and permission style.
 - [x] The operator page documents both maintenance calls.
+
+# Tickets: To-buy feedback
+
+Follow-ups from `docs/features/feedback.md` for the to-buy page. Only the removal gesture has non-obvious design; the add-button sizing, the Online category subtitle, and the Health category are copy and CSS changes tracked in the same feedback file.
+
+## Remove shopping items by swipe with undo
+
+**Why:** A single shopping item cannot be removed from the list at all — only the bulk clear gesture exists — and phone users expect a swipe on the row.
+
+**What to build:** Swiping a shopping row left hides it immediately and offers a short undo window before the removal is applied to IndexedDB and synchronization; the same removal is reachable from a per-row control for keyboard and assistive-technology users on every device.
+
+**Blocked by:** None - can start immediately.
+
+**Implementation design:** [Remove shopping items by swipe with undo design](./to-buy-swipe-remove-undo-implementation-design.md).
+
+- [ ] Swiping a row left past the commit distance hides it and shows an undo affordance; nothing is persisted while the window is open.
+- [ ] Undo restores the item to its category, position, and checked state without any service call.
+- [ ] An elapsed or superseded window applies exactly one removal through the existing delete path.
+- [ ] A reorder or a checked-item clear during the window applies the pending removal first and still succeeds.
+- [ ] The per-row Remove control is present and operable on every device, and never adds visible clutter to the phone row.
+- [ ] Vertical scrolling, rightward drags, and touches starting on the reorder handle or checkbox remove nothing.
+- [ ] A failed removal leaves the item visible and reports the existing error message.
+- [ ] A context change discards the pending removal instead of applying it to another scope.
