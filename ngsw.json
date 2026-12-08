@@ -1,7 +1,7 @@
 {
   "configVersion": 1,
-  "timestamp": 1796414120372,
-  "index": "https://jprpic.github.io/OurLife/index.html",
+  "timestamp": 1796746704166,
+  "index": "/OurLife/index.html",
   "assetGroups": [
     {
       "name": "app",
@@ -11,13 +11,13 @@
         "ignoreVary": true
       },
       "urls": [
-        "https://jprpic.github.io/OurLife/chunk-6IZD25GC.js",
-        "https://jprpic.github.io/OurLife/chunk-WURPSSQO.js",
-        "https://jprpic.github.io/OurLife/favicon.ico",
-        "https://jprpic.github.io/OurLife/index.html",
-        "https://jprpic.github.io/OurLife/main-HUGLKPRB.js",
-        "https://jprpic.github.io/OurLife/manifest.webmanifest",
-        "https://jprpic.github.io/OurLife/styles-GPQS7S2J.css"
+        "/OurLife/chunk-ADPI5JJW.js",
+        "/OurLife/chunk-LU52E5KO.js",
+        "/OurLife/favicon.ico",
+        "/OurLife/index.html",
+        "/OurLife/main-IB3WM5ZO.js",
+        "/OurLife/manifest.webmanifest",
+        "/OurLife/styles-WPAE7N35.css"
       ],
       "patterns": []
     },
@@ -29,35 +29,35 @@
         "ignoreVary": true
       },
       "urls": [
-        "https://jprpic.github.io/OurLife/icons/icon-128x128.png",
-        "https://jprpic.github.io/OurLife/icons/icon-144x144.png",
-        "https://jprpic.github.io/OurLife/icons/icon-152x152.png",
-        "https://jprpic.github.io/OurLife/icons/icon-192x192.png",
-        "https://jprpic.github.io/OurLife/icons/icon-384x384.png",
-        "https://jprpic.github.io/OurLife/icons/icon-512x512.png",
-        "https://jprpic.github.io/OurLife/icons/icon-72x72.png",
-        "https://jprpic.github.io/OurLife/icons/icon-96x96.png"
+        "/OurLife/icons/icon-128x128.png",
+        "/OurLife/icons/icon-144x144.png",
+        "/OurLife/icons/icon-152x152.png",
+        "/OurLife/icons/icon-192x192.png",
+        "/OurLife/icons/icon-384x384.png",
+        "/OurLife/icons/icon-512x512.png",
+        "/OurLife/icons/icon-72x72.png",
+        "/OurLife/icons/icon-96x96.png"
       ],
       "patterns": []
     }
   ],
   "dataGroups": [],
   "hashTable": {
-    "https://jprpic.github.io/OurLife/chunk-6IZD25GC.js": "cc9ce4fa6dbb7b1886c85db73d0bd90dcd230b1d",
-    "https://jprpic.github.io/OurLife/chunk-WURPSSQO.js": "3987a16e71dc546ea4117480a078cadb23772ad9",
-    "https://jprpic.github.io/OurLife/favicon.ico": "ae939a96d8b479988ed781234838a5f64385431d",
-    "https://jprpic.github.io/OurLife/icons/icon-128x128.png": "70d5477977291ec89d5df9943749590905496f3e",
-    "https://jprpic.github.io/OurLife/icons/icon-144x144.png": "a355de8990b1943f0bbc9455b48d4340d70b07fb",
-    "https://jprpic.github.io/OurLife/icons/icon-152x152.png": "6570130dfba5ef0fe773ec16bb8e8f4b76b3eb97",
-    "https://jprpic.github.io/OurLife/icons/icon-192x192.png": "6562d0fea0b264ae859fb88cdb027a3df17abc7f",
-    "https://jprpic.github.io/OurLife/icons/icon-384x384.png": "21ffbf8d58fc8858e47a41d70ebc0c91c469afd1",
-    "https://jprpic.github.io/OurLife/icons/icon-512x512.png": "2ea3f212a753ee39360ed9e749eb9d45a14323f3",
-    "https://jprpic.github.io/OurLife/icons/icon-72x72.png": "5aa10b21daf378bc002e501375d42b5213dbe056",
-    "https://jprpic.github.io/OurLife/icons/icon-96x96.png": "7737a3e586e0221a5826b0d597543d5473f75a77",
-    "https://jprpic.github.io/OurLife/index.html": "af309efee8ad76770f334511e0b8aea1568da2f5",
-    "https://jprpic.github.io/OurLife/main-HUGLKPRB.js": "bac78c82255c00d64d0e3b1ebbcc8e26ef242152",
-    "https://jprpic.github.io/OurLife/manifest.webmanifest": "1dc77769eab328a9d1849e25d83343e5c5a8caa6",
-    "https://jprpic.github.io/OurLife/styles-GPQS7S2J.css": "074dac0b2384c1a7b057a3b7f9ea50e3447f59ff"
+    "/OurLife/chunk-ADPI5JJW.js": "b0105b4e7145610a0a06f5133761539cf806c231",
+    "/OurLife/chunk-LU52E5KO.js": "ff83d0ea2b6f639a1dffe05ce83f0158a38120dc",
+    "/OurLife/favicon.ico": "ae939a96d8b479988ed781234838a5f64385431d",
+    "/OurLife/icons/icon-128x128.png": "70d5477977291ec89d5df9943749590905496f3e",
+    "/OurLife/icons/icon-144x144.png": "a355de8990b1943f0bbc9455b48d4340d70b07fb",
+    "/OurLife/icons/icon-152x152.png": "6570130dfba5ef0fe773ec16bb8e8f4b76b3eb97",
+    "/OurLife/icons/icon-192x192.png": "6562d0fea0b264ae859fb88cdb027a3df17abc7f",
+    "/OurLife/icons/icon-384x384.png": "21ffbf8d58fc8858e47a41d70ebc0c91c469afd1",
+    "/OurLife/icons/icon-512x512.png": "2ea3f212a753ee39360ed9e749eb9d45a14323f3",
+    "/OurLife/icons/icon-72x72.png": "5aa10b21daf378bc002e501375d42b5213dbe056",
+    "/OurLife/icons/icon-96x96.png": "7737a3e586e0221a5826b0d597543d5473f75a77",
+    "/OurLife/index.html": "dad5576535879a89aa9aa69cf0432fb04b20d9d8",
+    "/OurLife/main-IB3WM5ZO.js": "134dc5a4cb2253a0ed582d811977c0664c008c7d",
+    "/OurLife/manifest.webmanifest": "1dc77769eab328a9d1849e25d83343e5c5a8caa6",
+    "/OurLife/styles-WPAE7N35.css": "30a34e30e26238d22318f382087111176971605b"
   },
   "navigationUrls": [
     {
