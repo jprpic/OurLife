@@ -26,41 +26,59 @@
 
 .add-bar {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 170px auto;
     gap: 10px;
     padding: 10px;
     border: 1px solid var(--border);
-    border-radius: 18px;
+    border-radius: 22px;
     background: var(--surface-raised);
     box-shadow: var(--surface-shadow);
 }
 
-.add-bar input,
-.add-bar select,
-.quick-add-row input {
-    min-height: 46px;
-    padding: 0 14px;
+.add-bar input {
+    min-height: 56px;
+    padding: 0 16px;
     border: 1px solid var(--border-strong);
-    border-radius: 12px;
+    border-radius: 16px;
     background: var(--surface);
     color: var(--text);
-    font: 1rem/1.4 Arial, sans-serif;
+    font: 1.05rem/1.4 Arial, sans-serif;
+}
+
+.add-bar input::placeholder {
+    color: var(--text-subtle);
+}
+
+.add-bar input:focus {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 1px;
+    border-color: var(--accent);
+}
+
+.add-split {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 10px;
 }
 
 .add-bar select {
     min-width: 0;
-    padding-right: 38px;
+    min-height: 56px;
+    padding: 0 40px 0 16px;
     appearance: none;
-    border-color: var(--border);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
     background-color: var(--surface);
     background-image:
         linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
         linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
     background-position:
-        calc(100% - 18px) 20px,
-        calc(100% - 13px) 20px;
+        calc(100% - 20px) 24px,
+        calc(100% - 14px) 24px;
     background-repeat: no-repeat;
-    background-size: 5px 5px;
+    background-size: 6px 6px;
+    color: var(--text);
+    font: 1rem/1.4 Arial, sans-serif;
+    text-overflow: ellipsis;
     cursor: pointer;
     transition: border-color 140ms ease, background-color 140ms ease;
 }
@@ -80,9 +98,30 @@
     color: var(--text);
 }
 
+.add-bar .primary-button {
+    min-height: 56px;
+    padding: 0 12px;
+    border-radius: 16px;
+    box-shadow: var(--active-shadow);
+    font: 700 1.05rem/1 Arial, sans-serif;
+    letter-spacing: 0.02em;
+    transition: background 140ms ease, transform 120ms ease;
+}
+
+.add-bar .primary-button:hover {
+    background: var(--accent-action-hover);
+}
+
+.add-bar .primary-button:active {
+    transform: scale(0.97);
+}
+
+.add-bar .primary-button:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
 .primary-button,
-.secondary-button,
-.mini-button,
 .clear-button,
 .drawer-header {
     border: 0;
@@ -90,8 +129,6 @@
 }
 
 .primary-button,
-.secondary-button,
-.mini-button,
 .clear-button {
     cursor: pointer;
 }
@@ -153,33 +190,6 @@
     background: var(--accent-soft);
     color: var(--accent);
     font-size: 0.8rem;
-    font-weight: 700;
-}
-
-.drawer-actions {
-    padding: 0 18px 12px;
-}
-
-.mini-button {
-    padding: 8px 12px;
-    border-radius: 10px;
-    background: var(--secondary);
-    color: var(--text);
-    font-weight: 700;
-}
-
-.quick-add-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px;
-    padding: 0 18px 12px;
-}
-
-.secondary-button {
-    padding: 0 16px;
-    border-radius: 12px;
-    background: var(--secondary-hover);
-    color: var(--text);
     font-weight: 700;
 }
 
@@ -380,14 +390,6 @@
 }
 
 @media (max-width: 560px) {
-    .add-bar {
-        grid-template-columns: 1fr;
-    }
-
-    .quick-add-row {
-        grid-template-columns: 1fr;
-    }
-
     .drawer-header {
         padding-inline: 14px;
     }

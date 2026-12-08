@@ -5,19 +5,21 @@
     @if (loading()) {
     <p class="shopping-loading" role="status">Loading shopping items...</p>
     }
-    <div class="add-bar" aria-label="Add item globally">
+    <form class="add-bar" aria-label="Add item globally" (submit)="$event.preventDefault(); onGlobalAdd()">
         <input type="text" [value]="draft()" (input)="draft.set($any($event.target).value)" placeholder="Add an item..."
-            aria-label="New shopping item" (keydown.enter)="onGlobalAdd()" />
+            aria-label="New shopping item" autocomplete="off" />
 
-        <select [value]="categoryDraft()" (change)="updateCategoryDraft($any($event.target).value)"
-            aria-label="Select shopping category">
-            @for (category of shoppingCategories; track category.id) {
-            <option [value]="category.id">{{ category.label }}</option>
-            }
-        </select>
+        <div class="add-split">
+            <select [value]="categoryDraft()" (change)="updateCategoryDraft($any($event.target).value)"
+                aria-label="Select shopping category">
+                @for (category of shoppingCategories; track category.id) {
+                <option [value]="category.id">{{ category.label }}</option>
+                }
+            </select>
 
-        <button type="button" class="primary-button" (click)="onGlobalAdd()">Add</button>
-    </div>
+            <button type="submit" class="primary-button">Add</button>
+        </div>
+    </form>
 
     <div class="drawer-list">
         @for (category of visibleCategories(); track category.id) {
