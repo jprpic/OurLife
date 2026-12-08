@@ -12,7 +12,10 @@
         @for (todo of todos().slice(0, visibleCount()); track todo.id) {
         <li class="archive-row" tabindex="0" role="button" (click)="selectTodo(todo.id)"
             (keydown.enter)="selectTodo(todo.id)" (keydown.space)="selectTodo(todo.id)">
-            <span>{{ todo.title }}</span>
+            <span class="archive-summary">
+                <span>{{ todo.title }}</span>
+                <app-sync-status [state]="todo.syncStatus" [entityType]="'todo'" />
+            </span>
             <time>{{ formatDate(todo.completedAt!) }}</time>
         </li>
         }

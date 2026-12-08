@@ -405,6 +405,29 @@ describe('HouseholdSyncEngine', () => {
         expect(rpc.pullDelta).toHaveBeenNthCalledWith(4, scope, 'todo', 0);
     });
 
+    it('increments syncVersion once after a settled sync attempt', async () => {
+        const engine = createEngine(createRpc());
+        expect(engine.syncVersion()).toBe(0);
+
+        await engine.processHousehold(scope);
+
+        expect(engine.syncVersion()).toBe(1);
+    });
+
+    it('increments syncVersion even when the sync attempt fails', async () => {
+        const engine = createEngine(createRpc({
+            pullDelta: vi.fn(async () => {
+                throw new Error('offline');
+            }),
+        }));
+
+        await expect(engine.processHousehold(scope)).rejects.toThrow(
+            'Some Household sync operations remain pending.',
+        );
+
+        expect(engine.syncVersion()).toBe(1);
+    });
+
     it('imports the account-scoped legacy Household cache as confirmed local records', async () => {
         const store = createStore('our-life-db', 'todo-store');
         const cachedAt = new Date().toISOString();

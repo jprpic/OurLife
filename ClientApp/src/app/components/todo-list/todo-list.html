@@ -19,9 +19,7 @@
                 @if (todo.completedAt) { <app-todo-control-icon name="check" /> }
             </button>
             <span class="todo-title">{{ todo.title }}</span>
-            @if (todo.syncStatus === 'failed') {
-            <span class="sync-status" role="status">Unsynced</span>
-            }
+            <app-sync-status [state]="todo.syncStatus" [entityType]="'todo'" />
             <button class="todo-favorite" type="button"
                 [attr.aria-label]="todo.favorite ? 'Remove favorite from ' + todo.title : 'Mark ' + todo.title + ' favorite'"
                 [attr.aria-pressed]="todo.favorite" (click)="toggleFavorite(todo.id, $event)">

@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
@@ -13,6 +14,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     let fixture: ComponentFixture<TodoDetailPageComponent>;
     let routeParams: BehaviorSubject<ParamMap>;
     let router: { navigateByUrl: ReturnType<typeof vi.fn> };
+    let syncVersion: WritableSignal<number>;
     let service: {
         getTodos: ReturnType<typeof vi.fn>;
         getTodoSteps: ReturnType<typeof vi.fn>;
@@ -23,6 +25,7 @@ describe('TodoDetailPageComponent step checklist', () => {
         reorderTodoSteps: ReturnType<typeof vi.fn>;
         updateTodo: ReturnType<typeof vi.fn>;
         deleteTodo: ReturnType<typeof vi.fn>;
+        syncVersion: WritableSignal<number>;
     };
 
     const todo: TodoItem = {
@@ -59,6 +62,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     beforeEach(async () => {
         routeParams = new BehaviorSubject(convertToParamMap({ id: todo.id }));
         router = { navigateByUrl: vi.fn() };
+        syncVersion = signal(0);
         service = {
             getTodos: vi.fn().mockResolvedValue({ source: 'personal', items: [todo] }),
             getTodoSteps: vi.fn().mockResolvedValue({ source: 'personal', items: [firstStep] }),
@@ -69,6 +73,7 @@ describe('TodoDetailPageComponent step checklist', () => {
             reorderTodoSteps: vi.fn().mockResolvedValue([firstStep]),
             updateTodo: vi.fn().mockResolvedValue([todo]),
             deleteTodo: vi.fn().mockResolvedValue([]),
+            syncVersion,
         };
 
         await TestBed.configureTestingModule({
@@ -580,6 +585,64 @@ describe('TodoDetailPageComponent step checklist', () => {
         expect(service.reorderTodoSteps).not.toHaveBeenCalled();
         expect(fixture.nativeElement.querySelectorAll('.step-row')[0].textContent).toContain('Prepare ingredients');
         expect(fixture.nativeElement.textContent).toContain('Reordering cancelled');
+    });
+
+    it('shows sync detail for the todo and its steps without a field-adjacent badge', async () => {
+        service.getTodos.mockResolvedValue({
+            source: 'local',
+            items: [{ ...todo, syncStatus: 'failed', pendingFields: ['title', 'note'] }],
+        });
+        service.getTodoSteps.mockResolvedValue({
+            source: 'local',
+            items: [{ ...firstStep, syncStatus: 'failed', pendingFields: ['title'] }],
+        });
+
+        syncVersion.set(1);
+        TestBed.tick();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const detailBlocks = fixture.nativeElement.querySelectorAll('.sync-detail') as NodeListOf<HTMLElement>;
+        expect(detailBlocks.length).toBe(2);
+        expect(fixture.nativeElement.textContent).toContain('Pending: Title, Description');
+        expect(fixture.nativeElement.textContent).toContain('Pending: Title');
+        expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
+        expect(fixture.nativeElement.querySelector('#todo-detail-title + .sync-status')).toBeNull();
+    });
+
+    it('clears the sync detail after acknowledgment while keeping title and note drafts', async () => {
+        service.getTodos.mockResolvedValue({
+            source: 'local',
+            items: [{ ...todo, syncStatus: 'failed', pendingFields: ['title'] }],
+        });
+        syncVersion.set(1);
+        TestBed.tick();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.sync-detail')).not.toBeNull();
+
+        const titleInput = fixture.nativeElement.querySelector('#todo-detail-title') as HTMLInputElement;
+        titleInput.value = 'Meal prep draft';
+        titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+        const noteInput = fixture.nativeElement.querySelector('#todo-note') as HTMLTextAreaElement;
+        noteInput.value = 'Draft note';
+        noteInput.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+
+        service.getTodos.mockResolvedValue({ source: 'local', items: [{ ...todo, syncStatus: 'synced' }] });
+        syncVersion.set(2);
+        TestBed.tick();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.sync-detail')).toBeNull();
+        expect((fixture.nativeElement.querySelector('#todo-detail-title') as HTMLInputElement).value).toBe('Meal prep draft');
+        expect((fixture.nativeElement.querySelector('#todo-note') as HTMLTextAreaElement).value).toBe('Draft note');
+    });
+
+    it('renders no sync feedback for Personal items', () => {
+        expect(fixture.nativeElement.querySelector('.sync-detail')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
     });
 });
 

@@ -521,6 +521,44 @@ describe('TodoService Household adapter', () => {
         });
         expect(harness.context.reconcileRemovedMembership).not.toHaveBeenCalled();
     });
+
+    it('maps pending field names so the detail surface can describe unsynced work', async () => {
+        const patch = deferred<{ serverRevision: number }>();
+        const rpc = createRpc({ patch: vi.fn(() => patch.promise) });
+        const harness = createHarness({ rpc });
+        const [todo] = await harness.service.addTodo('Original task');
+        const step = await harness.service.addTodoStep(todo.id, 'first step');
+        await harness.engine.processHousehold(householdScope);
+
+        await harness.service.updateTodo({ ...todo, title: 'Edited task', note: 'Edited note' });
+        await harness.service.updateTodoStepTitle(step!.id, 'renamed step');
+
+        const pendingTodo = (await harness.service.getTodos()).items[0];
+        expect(pendingTodo.syncStatus).toBe('pending');
+        expect(pendingTodo.pendingFields).toEqual(expect.arrayContaining(['title', 'note']));
+        const pendingStep = (await harness.service.getTodoSteps(todo.id)).items[0];
+        expect(pendingStep.syncStatus).toBe('pending');
+        expect(pendingStep.pendingFields).toEqual(['title']);
+
+        patch.resolve({ serverRevision: 2 });
+        await harness.engine.processHousehold(householdScope);
+
+        expect((await harness.service.getTodos()).items[0].syncStatus).toBe('synced');
+        expect((await harness.service.getTodoSteps(todo.id)).items[0].syncStatus).toBe('synced');
+    });
+
+    it('exposes the settled Household sync version and reports none for Personal context', async () => {
+        const harness = createHarness();
+        const before = harness.service.syncVersion();
+
+        await harness.engine.processHousehold(householdScope);
+
+        expect(harness.service.syncVersion()).toBe(harness.engine.syncVersion());
+        expect(harness.service.syncVersion()).toBeGreaterThan(before);
+
+        const personal = new TodoService(createStore(`todo-personal-${crypto.randomUUID()}`, 'test-store'));
+        expect(personal.syncVersion()).toBe(0);
+    });
 });
 
 describe('TodoService Personal adapter', () => {

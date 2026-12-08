@@ -1,12 +1,13 @@
 import { Component, input, output } from '@angular/core';
 
 import { TodoItem } from '../../models/todo.model';
+import { SyncStatusComponent } from '../sync-status/sync-status';
 import { TodoControlIconComponent } from '../todo-control-icon/todo-control-icon';
 
 @Component({
     selector: 'app-todo-list',
     standalone: true,
-    imports: [TodoControlIconComponent],
+    imports: [SyncStatusComponent, TodoControlIconComponent],
     templateUrl: './todo-list.html',
     styleUrl: './todo-list.css',
 })

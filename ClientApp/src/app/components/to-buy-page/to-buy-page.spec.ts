@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { signal, WritableSignal } from '@angular/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ShoppingItem } from '../../models/shopping.model';
 import { HouseholdContextService } from '../../services/household-context.service';
@@ -10,12 +10,14 @@ import { ToBuyPageComponent } from './to-buy-page';
 
 describe('ToBuyPageComponent', () => {
     let fixture: ComponentFixture<ToBuyPageComponent>;
+    let syncVersion: WritableSignal<number>;
     let service: {
         getItems: ReturnType<typeof vi.fn>;
         addItem: ReturnType<typeof vi.fn>;
         toggleChecked: ReturnType<typeof vi.fn>;
         clearChecked: ReturnType<typeof vi.fn>;
         reorderItems: ReturnType<typeof vi.fn>;
+        syncVersion: WritableSignal<number>;
     };
 
     const items: ShoppingItem[] = [
@@ -26,6 +28,7 @@ describe('ToBuyPageComponent', () => {
     ];
 
     beforeEach(async () => {
+        syncVersion = signal(0);
         service = {
             getItems: vi.fn().mockResolvedValue({ source: 'personal', items }),
             addItem: vi.fn().mockImplementation(async (title: string, categoryId: string) => [
@@ -42,6 +45,7 @@ describe('ToBuyPageComponent', () => {
                     ? orderedCategoryItems[nextCategoryIndex++]
                     : item);
             }),
+            syncVersion,
         };
 
         await TestBed.configureTestingModule({
@@ -61,6 +65,10 @@ describe('ToBuyPageComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
     });
 
     it('should render the shopping category drawers', () => {
@@ -244,6 +252,60 @@ describe('ToBuyPageComponent', () => {
 
         expect(service.reorderItems).toHaveBeenCalledWith('groceries', ['g-2', 'g-1']);
         expect(fixture.nativeElement.textContent).toContain('Apples moved to position 2 of 2');
+    });
+
+    async function applySyncState(nextItems: ShoppingItem[]): Promise<void> {
+        service.getItems.mockResolvedValue({ source: 'local', items: nextItems });
+        syncVersion.update((version) => version + 1);
+        TestBed.tick();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    it('shows a calm item marker after a failed shopping item without a detail region', async () => {
+        await applySyncState(items.map((item) => item.id === 'g-1'
+            ? { ...item, syncStatus: 'failed' as const }
+            : item));
+
+        expect(fixture.nativeElement.querySelector('.sync-marker')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.sync-detail')).toBeNull();
+        expect(fixture.nativeElement.textContent).toContain('Unsynced');
+    });
+
+    it('shows the item marker for pending work while confirmed offline', async () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+
+        await applySyncState(items.map((item) => item.id === 'g-1'
+            ? { ...item, syncStatus: 'pending' as const }
+            : item));
+
+        expect(fixture.nativeElement.querySelector('.sync-marker')).not.toBeNull();
+    });
+
+    it('does not flash an item marker for pending work while online', async () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+
+        await applySyncState(items.map((item) => item.id === 'g-1'
+            ? { ...item, syncStatus: 'pending' as const }
+            : item));
+
+        expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
+    });
+
+    it('clears the item marker once the outbox operation is acknowledged', async () => {
+        await applySyncState(items.map((item) => item.id === 'g-1'
+            ? { ...item, syncStatus: 'failed' as const }
+            : item));
+        expect(fixture.nativeElement.querySelector('.sync-marker')).not.toBeNull();
+
+        await applySyncState(items.map((item) => ({ ...item, syncStatus: 'synced' as const })));
+
+        expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
+    });
+
+    it('never shows sync feedback for Personal items', () => {
+        expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.sync-detail')).toBeNull();
     });
 });
 

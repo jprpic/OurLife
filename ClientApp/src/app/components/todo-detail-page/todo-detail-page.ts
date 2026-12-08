@@ -8,13 +8,15 @@ import { TodoStep } from '../../models/todo-step.model';
 import { HouseholdContextService } from '../../services/household-context.service';
 import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
+import { mergeSyncState } from '../../utils/sync-feedback.utils';
+import { SyncStatusComponent } from '../sync-status/sync-status';
 import { TodoControlIconComponent } from '../todo-control-icon/todo-control-icon';
 import { isTodoDone, toggleTodoCompletion } from '../todo-page/todo-page';
 
 @Component({
     selector: 'app-todo-detail-page',
     standalone: true,
-    imports: [DatePipe, TodoControlIconComponent, PointerReorderDirective],
+    imports: [DatePipe, SyncStatusComponent, TodoControlIconComponent, PointerReorderDirective],
     templateUrl: './todo-detail-page.html',
     styleUrl: './todo-detail-page.css',
 })
@@ -66,6 +68,11 @@ export class TodoDetailPageComponent {
             this.lastContextKey = contextKey;
             const id = this.routeId;
             if (id) void this.loadTodo(id, ++this.routeLoadSequence);
+        });
+        effect(() => {
+            const version = this.todoService.syncVersion();
+            if (version === 0) return;
+            void this.refreshSyncState();
         });
     }
 
@@ -123,6 +130,34 @@ export class TodoDetailPageComponent {
             this.todo.set(null);
             this.steps.set([]);
             this.setError(error);
+        }
+    }
+
+    /**
+     * Merges only the sync status fields after a settled sync attempt. Titles, notes,
+     * step drafts, and ordering stay exactly as the user left them.
+     */
+    private async refreshSyncState(): Promise<void> {
+        const currentTodo = this.todo();
+        if (!currentTodo) return;
+        const id = currentTodo.id;
+        try {
+            const [todoRead, stepRead] = await Promise.all([
+                this.todoService.getTodos(),
+                this.todoService.getTodoSteps(id),
+            ]);
+            if (this.todo()?.id !== id) return;
+            const todos = Array.isArray(todoRead) ? todoRead : todoRead.items;
+            const freshTodo = todos.find((todo) => todo.id === id);
+            if (freshTodo) {
+                this.todo.update((todoState) => todoState && todoState.id === id
+                    ? { ...todoState, syncStatus: freshTodo.syncStatus, pendingFields: freshTodo.pendingFields }
+                    : todoState);
+            }
+            const freshSteps = Array.isArray(stepRead) ? stepRead : stepRead.items;
+            this.steps.update((steps) => mergeSyncState(steps, freshSteps));
+        } catch {
+            // Keep the visible items; the next settled sync attempt refreshes the status again.
         }
     }
 

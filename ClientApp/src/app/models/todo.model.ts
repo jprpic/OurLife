@@ -1,3 +1,5 @@
+import type { SyncState } from './sync.model';
+
 export interface TodoItem {
     id: string;
     title: string;
@@ -5,5 +7,6 @@ export interface TodoItem {
     createdAt: string;
     completedAt: string | null;
     favorite: boolean;
-    syncStatus?: 'synced' | 'pending' | 'failed';
+    syncStatus?: SyncState;
+    pendingFields?: string[];
 }

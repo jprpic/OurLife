@@ -119,11 +119,13 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Blocked by:** Make Household todo items and steps offline-first; Make Household shopping offline-first
 
-- [ ] Normal successful acknowledgments do not flash an unsynced indicator.
-- [ ] An item shows unsynced state after a failed RPC or while connectivity is confirmed offline.
-- [ ] Sync details appear in todo, todo step, and shopping item details rather than beside every field or in compact list rows.
-- [ ] Pending state clears when outbox work is acknowledged successfully.
-- [ ] Unsynced indicator tests cover RPC failure and offline state without timing assertions for fast successful sync.
+**Implementation design:** [Show reliable unsynced state design](./show-reliable-unsynced-state-implementation-design.md).
+
+- [x] Normal successful acknowledgments do not flash an unsynced indicator.
+- [x] An item shows unsynced state after a failed RPC or while connectivity is confirmed offline.
+- [x] Sync details appear in todo, todo step, and shopping item details rather than beside every field or in compact list rows.
+- [x] Pending state clears when outbox work is acknowledged successfully.
+- [x] Unsynced indicator tests cover RPC failure and offline state without timing assertions for fast successful sync.
 
 ## Complete stale-device reconciliation
 

@@ -6,6 +6,7 @@ import { interval } from 'rxjs';
 import { TodoItem } from '../../models/todo.model';
 import { HouseholdContextService } from '../../services/household-context.service';
 import { TodoService, TodoWriteError } from '../../services/todo.service';
+import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { TodoArchiveComponent } from '../todo-archive/todo-archive';
 import { TodoListComponent } from '../todo-list/todo-list';
 
@@ -84,6 +85,11 @@ export class TodoPageComponent {
             this.context.activeContext();
             void this.loadTodos();
         });
+        effect(() => {
+            const version = this.todoService.syncVersion();
+            if (version === 0) return;
+            void this.refreshSyncState();
+        });
         interval(60_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.now.set(Date.now()));
     }
 
@@ -143,6 +149,20 @@ export class TodoPageComponent {
         } catch (error) {
             this.todos.set([]);
             this.setError(error);
+        }
+    }
+
+    /**
+     * Refreshes only the sync status fields after a settled sync attempt, so the list
+     * never reorders or clears while a background acknowledgment arrives.
+     */
+    private async refreshSyncState(): Promise<void> {
+        try {
+            const result = await this.todoService.getTodos();
+            const fresh = Array.isArray(result) ? result : result.items;
+            this.todos.update((todos) => mergeSyncState(todos, fresh));
+        } catch {
+            // Keep the visible todos; the next settled sync attempt refreshes the status again.
         }
     }
 

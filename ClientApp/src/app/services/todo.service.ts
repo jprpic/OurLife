@@ -1,4 +1,4 @@
-import { Inject, Injectable, InjectionToken, Optional } from '@angular/core';
+import { Inject, Injectable, InjectionToken, Optional, computed } from '@angular/core';
 import { createStore, del, get, getMany, keys, set, setMany, UseStore } from 'idb-keyval';
 
 import { TodoItem } from '../models/todo.model';
@@ -40,6 +40,13 @@ export class TodoService {
         @Optional() private readonly context: HouseholdContextService | null = null,
         @Optional() private readonly syncEngine: HouseholdSyncEngine | null = null,
     ) { }
+
+    /** Household sync attempts settled so far; always 0 for Personal context. */
+    readonly syncVersion = computed(() => {
+        const active = this.context?.activeContext();
+        if (active?.kind !== 'household') return 0;
+        return this.syncEngine?.syncVersion() ?? 0;
+    });
 
     async getTodos(): Promise<TodoReadResult> {
         const household = this.activeHousehold();
@@ -409,6 +416,7 @@ export class TodoService {
         return {
             id: entity.localId,
             title: String(fields['title'] ?? ''),
+            pendingFields: entity.pendingFields,
             note: typeof fields['note'] === 'string' ? fields['note'] : null,
             createdAt: typeof fields['createdAt'] === 'string'
                 ? fields['createdAt']
@@ -427,6 +435,7 @@ export class TodoService {
             title: String(fields['title'] ?? ''),
             completed: fields['completed'] === true,
             position: typeof fields['position'] === 'number' ? fields['position'] : 0,
+            pendingFields: entity.pendingFields,
             syncStatus: entity.syncStatus,
         };
     }

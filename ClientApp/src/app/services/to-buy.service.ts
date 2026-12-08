@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@angular/core';
+import { Injectable, Optional, computed } from '@angular/core';
 import { createStore, get, set } from 'idb-keyval';
 
 import { ShoppingCategoryId, ShoppingItem } from '../models/shopping.model';
@@ -44,6 +44,13 @@ export class ToBuyService {
         @Optional() private readonly context: HouseholdContextService | null = null,
         @Optional() private readonly syncEngine: HouseholdSyncEngine | null = null,
     ) { }
+
+    /** Household sync attempts settled so far; always 0 for Personal context. */
+    readonly syncVersion = computed(() => {
+        const active = this.context?.activeContext();
+        if (active?.kind !== 'household') return 0;
+        return this.syncEngine?.syncVersion() ?? 0;
+    });
 
     async getItems(): Promise<ShoppingReadResult> {
         const household = this.activeHousehold();

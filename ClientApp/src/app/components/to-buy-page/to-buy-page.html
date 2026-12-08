@@ -41,16 +41,13 @@
                 @for (item of itemsForCategory(category.id); track item.id) {
                 <li class="shopping-item reorderable-row" [attr.data-item-id]="item.id"
                     [attr.data-category-id]="category.id" [attr.data-reorder-id]="item.id"
-                    [class.is-checked]="item.checked"
-                    [class.keyboard-dragging]="keyboardPickedUpItemId() === item.id">
+                    [class.is-checked]="item.checked" [class.keyboard-dragging]="keyboardPickedUpItemId() === item.id">
                     <div class="item-row">
                         <label class="item-check-label">
                             <input type="checkbox" [checked]="item.checked" (change)="toggleItem(item.id)"
                                 [attr.aria-label]="'Check ' + item.title" />
                             <span class="item-title">{{ item.title }}</span>
-                            @if (item.syncStatus === 'failed') {
-                            <span class="sync-status" role="status">Unsynced</span>
-                            }
+                            <app-sync-status [state]="item.syncStatus" [entityType]="'shopping_item'" />
                         </label>
                         <button class="item-reorder-handle reorder-handle" type="button"
                             [attr.aria-label]="'Reorder ' + item.title"

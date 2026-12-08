@@ -1,17 +1,50 @@
-import { createEnvironmentInjector, runInInjectionContext } from '@angular/core';
+import '@angular/compiler';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
+import { TodoItem } from '../../models/todo.model';
 import { TodoArchiveComponent } from './todo-archive';
 
-describe('TodoArchiveComponent', () => {
-    it('emits the selected todo id when a done item is opened', () => {
-        const injector = createEnvironmentInjector([]);
-        const component = runInInjectionContext(injector, () => new TodoArchiveComponent());
-        const spy = vi.fn();
+const doneTodo: TodoItem = {
+    id: 'done-1',
+    title: 'File paperwork',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    completedAt: '2026-01-02T00:00:00.000Z',
+    favorite: false,
+};
 
-        component.todoSelected.subscribe(spy);
+describe('TodoArchiveComponent', () => {
+    let fixture: ComponentFixture<TodoArchiveComponent>;
+
+    async function render(items: TodoItem[]): Promise<void> {
+        await TestBed.configureTestingModule({ imports: [TodoArchiveComponent] }).compileComponents();
+        fixture = TestBed.createComponent(TodoArchiveComponent);
+        fixture.componentRef.setInput('todos', items);
+        fixture.componentRef.setInput('visibleCount', 10);
+        fixture.detectChanges();
+    }
+
+    it('emits the selected todo id when a done item is opened', async () => {
+        await render([doneTodo]);
+        const spy = vi.fn();
+        const component = fixture.componentInstance as unknown as { selectTodo: (id: string) => void };
+
+        fixture.componentInstance.todoSelected.subscribe(spy);
         component.selectTodo('done-1');
 
         expect(spy).toHaveBeenCalledWith('done-1');
+    });
+
+    it('renders the item marker for a failed completed todo', async () => {
+        await render([{ ...doneTodo, syncStatus: 'failed' }]);
+
+        expect(fixture.nativeElement.querySelector('.sync-marker')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.sync-detail')).toBeNull();
+    });
+
+    it('renders no marker for a synced completed todo', async () => {
+        await render([{ ...doneTodo, syncStatus: 'synced' }]);
+
+        expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
     });
 });

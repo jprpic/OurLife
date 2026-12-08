@@ -13,6 +13,11 @@ A Household shown from the last saved selection before the current account's mem
 **Cached Household read**:
 A read-only snapshot of one Household resource, shown only when its live read fails due to a network problem. A successful live response, including an empty result, takes precedence. Snapshots are scoped to the account, Household, and resource, and are considered recent for at most seven days.
 
+## Household Synchronization
+
+**Unsynced item**:
+A Household item whose latest local change has not been accepted by the server. It is shown at item level only after a synchronization attempt fails or while the device is confirmed offline; a normal fast save does not display it, and a successful acknowledgment clears it. Shopping items have no detail surface, so their unsynced state is communicated by the item-level indicator alone. _Avoid_: Pending item, offline item, failed item.
+
 ## Household Membership
 
 **Household membership**:

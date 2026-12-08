@@ -1,3 +1,5 @@
+import type { SyncState } from './sync.model';
+
 export type ShoppingCategoryId = 'groceries' | 'hygiene' | 'hardware' | 'household' | 'car' | 'online';
 
 export interface ShoppingItem {
@@ -6,7 +8,7 @@ export interface ShoppingItem {
     categoryId: ShoppingCategoryId;
     checked: boolean;
     createdAt: string;
-    syncStatus?: 'synced' | 'pending' | 'failed';
+    syncStatus?: SyncState;
 }
 
 export interface ShoppingCategory {

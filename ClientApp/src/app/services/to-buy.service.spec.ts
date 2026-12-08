@@ -272,6 +272,42 @@ describe('ToBuyService Household adapter', () => {
         expect(from).not.toHaveBeenCalled();
         expect(engine.read).not.toHaveBeenCalled();
     });
+
+    it('maps the item sync status without field-level detail', async () => {
+        const engine = fakeSyncEngine([
+            {
+                ...syncShopping('item-1', {
+                    title: 'Milk',
+                    categoryId: 'groceries',
+                    position: 0,
+                    checked: false,
+                    createdAt: '2026-12-04T12:00:00.000Z',
+                }),
+                syncStatus: 'failed',
+                pendingFields: ['title'],
+            },
+        ]);
+        TestBed.configureTestingModule({
+            providers: [
+                ToBuyService,
+                { provide: AuthService, useValue: { user: signal({ id: 'user-1' }), client: { from: vi.fn() } } },
+                { provide: HouseholdSyncEngine, useValue: engine },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        });
+
+        const result = await TestBed.inject(ToBuyService).getItems();
+
+        expect(result.items[0]).toMatchObject({ id: 'item-1', syncStatus: 'failed' });
+        expect(result.items[0]).not.toHaveProperty('pendingFields');
+    });
 });
 
 const householdScope: SyncScope = { accountId: 'user-1', householdId: 'household-1' };

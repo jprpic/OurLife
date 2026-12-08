@@ -5,11 +5,13 @@ import { ShoppingCategoryId, shoppingCategories, ShoppingItem } from '../../mode
 import { HouseholdContextService } from '../../services/household-context.service';
 import { ShoppingDataError, ToBuyService } from '../../services/to-buy.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
+import { mergeSyncState } from '../../utils/sync-feedback.utils';
+import { SyncStatusComponent } from '../sync-status/sync-status';
 
 @Component({
     selector: 'app-to-buy-page',
     standalone: true,
-    imports: [PointerReorderDirective],
+    imports: [PointerReorderDirective, SyncStatusComponent],
     templateUrl: './to-buy-page.html',
     styleUrl: './to-buy-page.css',
 })
@@ -39,6 +41,11 @@ export class ToBuyPageComponent {
         effect(() => {
             this.context.activeContext();
             void this.loadItems();
+        });
+        effect(() => {
+            const version = this.toBuyService.syncVersion();
+            if (version === 0) return;
+            void this.refreshSyncState();
         });
     }
 
@@ -210,6 +217,20 @@ export class ToBuyPageComponent {
             }
             this.setError(error);
             throw error;
+        }
+    }
+
+    /**
+     * Refreshes only the sync status fields after a settled sync attempt, so drawers,
+     * checked previews, and item order stay untouched.
+     */
+    private async refreshSyncState(): Promise<void> {
+        try {
+            const result = await this.toBuyService.getItems();
+            const fresh = Array.isArray(result) ? result : result.items;
+            this.items.update((items) => mergeSyncState(items, fresh));
+        } catch {
+            // Keep the visible items; the next settled sync attempt refreshes the status again.
         }
     }
 

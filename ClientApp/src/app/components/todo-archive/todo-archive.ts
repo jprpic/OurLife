@@ -1,10 +1,12 @@
 import { Component, input, output } from '@angular/core';
 
 import { TodoItem } from '../../models/todo.model';
+import { SyncStatusComponent } from '../sync-status/sync-status';
 
 @Component({
     selector: 'app-todo-archive',
     standalone: true,
+    imports: [SyncStatusComponent],
     templateUrl: './todo-archive.html',
     styleUrl: './todo-archive.css',
 })

@@ -1,12 +1,13 @@
-import { ErrorHandler, Inject, Injectable, InjectionToken, Optional, inject } from '@angular/core';
+import { ErrorHandler, Inject, Injectable, InjectionToken, Optional, inject, signal } from '@angular/core';
 import { createStore, get, keys, UseStore } from 'idb-keyval';
 
 import { ShoppingItem } from '../models/shopping.model';
+import type { SyncEntityType, SyncState } from '../models/sync.model';
 import { TodoItem } from '../models/todo.model';
 import { TodoStep } from '../models/todo-step.model';
 import { AuthService } from './auth.service';
 
-export type SyncEntityType = 'todo' | 'todo_step' | 'shopping_item';
+export type { SyncEntityType, SyncState } from '../models/sync.model';
 
 export interface SyncScope {
     accountId: string;
@@ -26,7 +27,7 @@ export interface SyncEntity {
     parentLocalId: string | null;
     parentExternalId: string | null;
     deletedLocally: boolean;
-    syncStatus?: 'synced' | 'pending' | 'failed';
+    syncStatus?: SyncState;
     pendingFields?: string[];
 }
 
@@ -738,6 +739,9 @@ export class HouseholdSyncEngine {
     private readonly activeProcesses = new Map<string, Promise<void>>();
     private readonly queuedProcesses = new Map<string, Promise<void>>();
 
+    /** Increments once each time a Household sync attempt settles, whether it succeeds or fails. */
+    readonly syncVersion = signal(0);
+
     constructor(
         private readonly repository: HouseholdSyncRepository,
         @Inject(HOUSEHOLD_SYNC_RPC) private readonly rpc: HouseholdSyncRpcAdapter,
@@ -850,16 +854,20 @@ export class HouseholdSyncEngine {
 
     private async runHousehold(scope: SyncScope): Promise<void> {
         const failures: unknown[] = [];
-        await this.processOutbox(scope, failures);
-        for (const entityType of entityTypes) {
-            try {
-                await this.processStream(scope, entityType);
-            } catch (error) {
-                failures.push(error);
+        try {
+            await this.processOutbox(scope, failures);
+            for (const entityType of entityTypes) {
+                try {
+                    await this.processStream(scope, entityType);
+                } catch (error) {
+                    failures.push(error);
+                }
             }
-        }
-        if (failures.length) {
-            throw new AggregateError(failures, 'Some Household sync operations remain pending.');
+            if (failures.length) {
+                throw new AggregateError(failures, 'Some Household sync operations remain pending.');
+            }
+        } finally {
+            this.syncVersion.update((version) => version + 1);
         }
     }
 
