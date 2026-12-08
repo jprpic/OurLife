@@ -86,12 +86,12 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Implementation design:** [Make Household shopping offline-first design](./make-household-shopping-offline-first-implementation-design.md).
 
-- [ ] Shopping mutations update IndexedDB and return visible results before RPC completion.
-- [ ] Item creation, title edits, category changes, position reorders, checked-state changes, and clears enqueue the appropriate operations.
-- [ ] Category and numeric position remain supported as synchronized field values.
-- [ ] Local deletion hides a shopping item immediately, including after clearing checked items.
-- [ ] Personal shopping mutations remain in IndexedDB with no external identity or outbox operation.
-- [ ] Public shopping service tests verify immediate visibility and offline behavior for creates, edits, reorders, checked-state changes, and clears.
+- [x] Shopping mutations update IndexedDB and return visible results before RPC completion.
+- [x] Item creation, title edits, category changes, position reorders, checked-state changes, and clears enqueue the appropriate operations.
+- [x] Category and numeric position remain supported as synchronized field values.
+- [x] Local deletion hides a shopping item immediately, including after clearing checked items.
+- [x] Personal shopping mutations remain in IndexedDB with no external identity or outbox operation.
+- [x] Public shopping service tests verify immediate visibility and offline behavior for creates, edits, reorders, checked-state changes, and clears.
 
 ## Synchronize all Household contexts
 

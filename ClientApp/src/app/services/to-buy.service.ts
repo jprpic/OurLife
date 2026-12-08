@@ -12,6 +12,11 @@ const toBuyKey = 'shopping-items';
 
 export type ShoppingDataErrorReason = 'needs-connection' | 'unavailable-membership';
 
+export interface ShoppingItemChanges {
+    title?: string;
+    categoryId?: ShoppingCategoryId;
+}
+
 export type ShoppingReadResult =
     | { source: 'personal' | 'local' | 'live'; items: ShoppingItem[] }
     | { source: 'cached'; items: ShoppingItem[]; cachedAt: string };
@@ -90,6 +95,53 @@ export class ToBuyService {
             createdAt: new Date().toISOString(),
         };
         return this.saveItems([item, ...items]);
+    }
+
+    async updateItem(id: string, changes: ShoppingItemChanges): Promise<ShoppingItem[]> {
+        const household = this.activeHousehold();
+        if (household) {
+            const entity = await this.findSyncEntity(household.id, id);
+            if (!entity) return (await this.getItems()).items;
+            const updates = await this.changedItemFields(household.id, entity, changes);
+            if (updates.length === 0) return (await this.getItems()).items;
+
+            const engine = this.syncEngineOrThrow();
+            const syncScope = this.syncScope(household.id);
+            await Promise.all(updates.map(([field, value]) =>
+                engine.patch(syncScope, 'shopping_item', id, field, value),
+            ));
+            return (await this.getItems()).items;
+        }
+
+        const items = await this.readItems();
+        const index = items.findIndex((item) => item.id === id);
+        if (index < 0) return items;
+
+        const current = items[index];
+        const title = changes.title === undefined
+            ? current.title
+            : capitalizeTodoTitle(changes.title.trim()) || current.title;
+        const categoryId = changes.categoryId ?? current.categoryId;
+        if (title === current.title && categoryId === current.categoryId) return items;
+
+        const updated: ShoppingItem = { ...current, title, categoryId };
+        const remaining = items.filter((_, position) => position !== index);
+        if (categoryId === current.categoryId) {
+            remaining.splice(index, 0, updated);
+            return this.saveItems(remaining);
+        }
+        return this.saveItems([...remaining, updated]);
+    }
+
+    async deleteItem(id: string): Promise<ShoppingItem[]> {
+        const household = this.activeHousehold();
+        if (household) {
+            await this.syncEngineOrThrow().delete(this.syncScope(household.id), 'shopping_item', id);
+            return (await this.getItems()).items;
+        }
+
+        const items = await this.readItems();
+        return this.saveItems(items.filter((item) => item.id !== id));
     }
 
     async reorderItems(categoryId: ShoppingCategoryId, orderedItemIds: string[]): Promise<ShoppingItem[]> {
@@ -208,6 +260,40 @@ export class ToBuyService {
         const accountId = this.auth?.user()?.id;
         if (!accountId) throw new ShoppingDataError('needs-connection');
         return { accountId, householdId };
+    }
+
+    private async findSyncEntity(householdId: string, localId: string): Promise<SyncEntity | null> {
+        const entities = await this.syncEngineOrThrow().read(this.syncScope(householdId), 'shopping_item');
+        return entities.find((entity) => entity.localId === localId) ?? null;
+    }
+
+    private async changedItemFields(
+        householdId: string,
+        entity: SyncEntity,
+        changes: ShoppingItemChanges,
+    ): Promise<Array<[string, unknown]>> {
+        const fields = entity.fields;
+        const updates: Array<[string, unknown]> = [];
+        if (changes.title !== undefined) {
+            const title = capitalizeTodoTitle(changes.title.trim());
+            if (title !== '' && title !== String(fields['title'] ?? '')) updates.push(['title', title]);
+        }
+        if (changes.categoryId !== undefined && changes.categoryId !== fields['categoryId']) {
+            updates.push(['categoryId', changes.categoryId]);
+            updates.push(['position', await this.nextCategoryPosition(householdId, changes.categoryId)]);
+        }
+        return updates;
+    }
+
+    private async nextCategoryPosition(
+        householdId: string,
+        categoryId: ShoppingCategoryId,
+    ): Promise<number> {
+        const entities = await this.syncEngineOrThrow().read(this.syncScope(householdId), 'shopping_item');
+        const positions = entities
+            .filter((entity) => entity.fields['categoryId'] === categoryId)
+            .map((entity) => Number(entity.fields['position'] ?? 0));
+        return positions.reduce((highest, position) => Math.max(highest, position), -1) + 1;
     }
 
     private mapSyncItem(entity: SyncEntity): ShoppingItem {
