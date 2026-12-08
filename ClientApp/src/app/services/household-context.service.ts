@@ -25,7 +25,6 @@ export class HouseholdContextService {
     private readonly auth = inject(AuthService);
     private revision = 0;
     private readonly syncEngine: HouseholdSyncEngine | null;
- 
     readonly activeContext = signal<ActiveContext>({ kind: 'personal' });
     readonly memberships = signal<HouseholdMembership[]>([]);
     readonly loading = signal(false);
