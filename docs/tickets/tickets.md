@@ -31,15 +31,15 @@ Work the **frontier**: any ticket whose blockers are all done. For this plan, th
 
 **Implementation design:** [Create the local sync foundation design](./create-local-sync-foundation-implementation-design.md).
 
-- [ ] Household todo, todo step, and shopping reads use IndexedDB immediately as the source of truth.
-- [ ] One entity and field operation exists in the outbox at a time, with create ordered before patches and delete.
-- [ ] Repeated edits replace the latest value for that field; acknowledged operations remove only their own pending field.
-- [ ] Local creates, field patches, and deletes reconcile independently with one central outbox processor.
-- [ ] Remote reconciliation preserves pending local fields while applying remote values for fields that are not pending.
-- [ ] Remote tombstones remove a local entity even when that entity has pending field edits.
-- [ ] Deleting an unsent create cancels it without a Supabase operation; deleting an already-submitted create is handled by the create lifecycle and delete RPC.
-- [ ] Separate cursors track each Household and entity type, and cursor advancement occurs only after reconciliation completes.
-- [ ] Central sync-engine tests cover ordering, latest values, independent acknowledgment, retry, tombstones, field reconciliation, and stale fallback.
+- [x] Household todo, todo step, and shopping reads use IndexedDB immediately as the source of truth.
+- [x] One entity and field operation exists in the outbox at a time, with create ordered before patches and delete.
+- [x] Repeated edits replace the latest value for that field; acknowledged operations remove only their own pending field.
+- [x] Local creates, field patches, and deletes reconcile independently with one central outbox processor.
+- [x] Remote reconciliation preserves pending local fields while applying remote values for fields that are not pending.
+- [x] Remote tombstones remove a local entity even when that entity has pending field edits.
+- [x] Deleting an unsent create cancels it without a Supabase operation; deleting an already-submitted create is handled by the create lifecycle and delete RPC.
+- [x] Separate cursors track each Household and entity type, and cursor advancement occurs only after reconciliation completes.
+- [x] Central sync-engine tests cover ordering, latest values, independent acknowledgment, retry, tombstones, field reconciliation, and stale fallback.
 
 ## Restore cached Household context
 
