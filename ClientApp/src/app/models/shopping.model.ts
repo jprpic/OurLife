@@ -6,6 +6,7 @@ export interface ShoppingItem {
     categoryId: ShoppingCategoryId;
     checked: boolean;
     createdAt: string;
+    syncStatus?: 'synced' | 'pending' | 'failed';
 }
 
 export interface ShoppingCategory {

@@ -8,36 +8,75 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service';
 import { HouseholdContextService } from './household-context.service';
 import { TODO_STORE, TodoService, TodoWriteError } from './todo.service';
+import { HouseholdSyncEngine, SyncEntity } from './household-sync-engine';
 
-describe('TodoService Household scope', () => {
-    it('prefers live Todo reads and falls back to a fresh scoped snapshot only on network failure', async () => {
-        let todoResult: { data: unknown; error: { message: string } | null } = {
-            data: [{
-                id: 'todo-1',
-                household_id: 'household-1',
-                title: 'Cached task',
-                description: null,
-                created_at: '2026-12-04T12:00:00.000Z',
-                completed_at: null,
-                favorite: false,
-            }],
-            error: null,
-        };
-        const order = vi.fn(async () => todoResult);
-        const eq = vi.fn(() => ({ order }));
-        const select = vi.fn(() => ({ eq }));
+function syncTodo(id: string, fields: Record<string, unknown>, entityType: 'todo' | 'todo_step' = 'todo'): SyncEntity {
+    return {
+        key: id,
+        scopeKey: '["user-1","household-1"]',
+        accountId: 'user-1',
+        householdId: 'household-1',
+        entityType,
+        localId: id,
+        externalId: null,
+        serverRevision: null,
+        fields,
+        parentLocalId: entityType === 'todo_step' ? 'todo-local-1' : null,
+        parentExternalId: null,
+        deletedLocally: false,
+    };
+}
 
+function fakeSyncEngine(initialEntities: SyncEntity[] = []) {
+    const entities = [...initialEntities];
+    const engine = {
+        read: vi.fn(async (_scope, entityType, parentLocalId) => entities.filter((entity) =>
+            entity.entityType === entityType
+            && (!parentLocalId || entity.parentLocalId === parentLocalId),
+        )),
+        create: vi.fn(async (_scope, entityType, fields, parentLocalId = null) => {
+            const entity = syncTodo(
+                `local-${crypto.randomUUID()}`,
+                fields,
+                entityType,
+            );
+            entity.parentLocalId = parentLocalId;
+            entities.push(entity);
+            return entity;
+        }),
+        patch: vi.fn(async (_scope, entityType, localId, field, value) => {
+            const entity = entities.find((candidate) =>
+                candidate.entityType === entityType && candidate.localId === localId,
+            );
+            if (!entity) return null;
+            entity.fields[field] = value;
+            return entity;
+        }),
+        delete: vi.fn(async (_scope, entityType, localId) => {
+            const index = entities.findIndex((entity) =>
+                entity.entityType === entityType && entity.localId === localId,
+            );
+            if (index >= 0) entities.splice(index, 1);
+        }),
+    };
+    return engine;
+}
+
+describe('TodoService Household adapter', () => {
+    it('reads local Household todos with their local identity and source', async () => {
+        const engine = fakeSyncEngine([syncTodo('todo-local-1', {
+            title: 'Cached task',
+            note: null,
+            createdAt: '2026-12-04T12:00:00.000Z',
+            completedAt: null,
+            favorite: false,
+        })]);
         TestBed.configureTestingModule({
             providers: [
                 TodoService,
                 { provide: TODO_STORE, useValue: createStore(`todo-cache-${crypto.randomUUID()}`, 'test-store') },
-                {
-                    provide: AuthService,
-                    useValue: {
-                        user: signal({ id: 'user-1' }),
-                        client: { from: vi.fn(() => ({ select })) },
-                    },
-                },
+                { provide: AuthService, useValue: { user: signal({ id: 'user-1' }), client: { from: vi.fn() } } },
+                { provide: HouseholdSyncEngine, useValue: engine },
                 {
                     provide: HouseholdContextService,
                     useValue: {
@@ -50,65 +89,32 @@ describe('TodoService Household scope', () => {
             ],
         });
 
-        const service = TestBed.inject(TodoService);
-        const live = await service.getTodos();
-        expect(live.source).toBe('live');
-        expect(live.items).toMatchObject([{ id: 'todo-1', title: 'Cached task' }]);
-
-        todoResult = { data: null, error: { message: 'offline' } };
-        const cached = await service.getTodos();
-        expect(cached.source).toBe('cached');
-        expect(cached.items).toMatchObject([{ id: 'todo-1', title: 'Cached task' }]);
-
-        todoResult = { data: [], error: null };
-        const emptyLive = await service.getTodos();
-        expect(emptyLive).toEqual({ source: 'live', items: [] });
-
-        todoResult = { data: null, error: { message: 'offline' } };
-        const emptyCached = await service.getTodos();
-        expect(emptyCached).toEqual(expect.objectContaining({ source: 'cached', items: [] }));
+        const result = await TestBed.inject(TodoService).getTodos();
+        expect(result).toEqual({
+            source: 'local',
+            items: [{
+                id: 'todo-local-1',
+                title: 'Cached task',
+                note: null,
+                createdAt: '2026-12-04T12:00:00.000Z',
+                completedAt: null,
+                favorite: false,
+            }],
+        });
+        expect(engine.read).toHaveBeenCalledWith(
+            { accountId: 'user-1', householdId: 'household-1' },
+            'todo',
+        );
     });
 
-    it('adds a Todo to the active Household after a confirming row is returned', async () => {
-        const insert = vi.fn(() => ({
-            select: vi.fn(async () => ({
-                data: [{
-                    id: 'todo-household-1',
-                    household_id: 'household-1',
-                    title: 'Shared task',
-                    description: null,
-                    created_at: '2026-12-04T12:00:00.000Z',
-                    completed_at: null,
-                    favorite: false,
-                }],
-                error: null,
-            })),
-        }));
-        const from = vi.fn(() => ({
-            insert,
-            select: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                    order: vi.fn(async () => ({
-                        data: [{
-                            id: 'todo-household-1',
-                            household_id: 'household-1',
-                            title: 'Shared task',
-                            description: null,
-                            created_at: '2026-12-04T12:00:00.000Z',
-                            completed_at: null,
-                            favorite: false,
-                        }],
-                        error: null,
-                    })),
-                })),
-            })),
-        }));
-
+    it('creates a Household todo locally through the central engine', async () => {
+        const engine = fakeSyncEngine();
         TestBed.configureTestingModule({
             providers: [
                 TodoService,
                 { provide: TODO_STORE, useValue: createStore(`todo-household-${crypto.randomUUID()}`, 'test-store') },
-                { provide: AuthService, useValue: { client: { from } } },
+                { provide: AuthService, useValue: { user: signal({ id: 'user-1' }), client: { from: vi.fn() } } },
+                { provide: HouseholdSyncEngine, useValue: engine },
                 {
                     provide: HouseholdContextService,
                     useValue: {
@@ -123,56 +129,31 @@ describe('TodoService Household scope', () => {
         const service = TestBed.inject(TodoService);
         const todos = await service.addTodo('shared task');
 
-        expect(todos).toMatchObject([{
-            id: 'todo-household-1',
+        expect(engine.create).toHaveBeenCalledWith(
+            { accountId: 'user-1', householdId: 'household-1' },
+            'todo',
+            {
             title: 'Shared task',
             note: null,
+            createdAt: expect.any(String),
             completedAt: null,
             favorite: false,
-        }]);
-        expect(insert).toHaveBeenCalledWith({
-            household_id: 'household-1',
-            title: 'Shared task',
-            description: null,
-            favorite: false,
-        });
-    });
-
-    it('throws a visible needs-connection result when a Household write is not confirmed', async () => {
-        const insert = vi.fn(() => ({
-            select: vi.fn(async () => ({ data: null, error: { message: 'offline' } })),
-        }));
-
-        TestBed.configureTestingModule({
-            providers: [
-                TodoService,
-                { provide: TODO_STORE, useValue: createStore(`todo-household-${crypto.randomUUID()}`, 'test-store') },
-                { provide: AuthService, useValue: { client: { from: vi.fn(() => ({ insert })) } } },
-                {
-                    provide: HouseholdContextService,
-                    useValue: {
-                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
-                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
-                        reconcileRemovedMembership: vi.fn(),
-                    },
-                },
-            ],
-        });
-
-        await expect(TestBed.inject(TodoService).addTodo('Shared task')).rejects.toEqual(
-            expect.objectContaining<TodoWriteError>({ reason: 'needs-connection' }),
+            },
         );
+        expect(todos).toMatchObject([{ title: 'Shared task', note: null }]);
     });
 
     it('reconciles and rejects writes when the active Household membership disappeared', async () => {
         const reconcileRemovedMembership = vi.fn();
         const from = vi.fn();
+        const engine = fakeSyncEngine();
 
         TestBed.configureTestingModule({
             providers: [
                 TodoService,
                 { provide: TODO_STORE, useValue: createStore(`todo-household-${crypto.randomUUID()}`, 'test-store') },
-                { provide: AuthService, useValue: { client: { from } } },
+                { provide: AuthService, useValue: { user: signal({ id: 'user-1' }), client: { from } } },
+                { provide: HouseholdSyncEngine, useValue: engine },
                 {
                     provide: HouseholdContextService,
                     useValue: {
@@ -189,6 +170,7 @@ describe('TodoService Household scope', () => {
         );
         expect(reconcileRemovedMembership).toHaveBeenCalledWith('household-1');
         expect(from).not.toHaveBeenCalled();
+        expect(engine.create).not.toHaveBeenCalled();
     });
 });
 

@@ -4,4 +4,5 @@ export interface TodoStep {
     title: string;
     completed: boolean;
     position: number;
+    syncStatus?: 'synced' | 'pending' | 'failed';
 }

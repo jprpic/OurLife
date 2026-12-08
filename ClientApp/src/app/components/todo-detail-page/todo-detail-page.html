@@ -40,6 +40,9 @@
             <label class="sr-only" for="todo-detail-title">Task title</label>
             <input id="todo-detail-title" type="text" [value]="currentTodo.title"
                 (input)="updateTitle($any($event.target).value)" />
+            @if (currentTodo.syncStatus === 'failed') {
+            <span class="sync-status" role="status">Unsynced</span>
+            }
             @if (!currentTodo.completedAt || !isTodoDone(currentTodo)) {
             <button class="favorite-toggle" type="button"
                 [attr.aria-label]="currentTodo.favorite ? 'Remove favorite from ' + currentTodo.title : 'Mark ' + currentTodo.title + ' favorite'"
@@ -92,6 +95,9 @@
                     <button class="step-title" type="button" [class.completed]="step.completed"
                         [attr.aria-label]="'Edit ' + step.title" (click)="startEditingStep(step)">{{ step.title
                         }}</button>
+                    @if (step.syncStatus === 'failed') {
+                    <span class="sync-status" role="status">Unsynced</span>
+                    }
                     <div class="step-row-actions">
                         <button class="step-reorder-handle reorder-handle" type="button"
                             [attr.aria-label]="'Reorder ' + step.title"

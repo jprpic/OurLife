@@ -9,9 +9,56 @@ import { ShoppingItem } from '../models/shopping.model';
 import { AuthService } from './auth.service';
 import { HouseholdContextService } from './household-context.service';
 import { ToBuyService, ShoppingDataError } from './to-buy.service';
+import { HouseholdSyncEngine, SyncEntity, SyncEntityType } from './household-sync-engine';
 
 const shoppingStore = createStore('our-life-to-buy-db', 'to-buy-store');
 const shoppingKey = 'shopping-items';
+
+function syncShopping(id: string, fields: Record<string, unknown>): SyncEntity {
+    return {
+        key: id,
+        scopeKey: '["user-1","household-1"]',
+        accountId: 'user-1',
+        householdId: 'household-1',
+        entityType: 'shopping_item',
+        localId: id,
+        externalId: null,
+        serverRevision: null,
+        fields,
+        parentLocalId: null,
+        parentExternalId: null,
+        deletedLocally: false,
+    };
+}
+
+function fakeSyncEngine(initialEntities: SyncEntity[] = []) {
+    const entities = [...initialEntities];
+    return {
+        read: vi.fn(async (_scope, entityType: SyncEntityType) =>
+            entities.filter((entity) => entity.entityType === entityType),
+        ),
+        create: vi.fn(async (_scope, entityType: SyncEntityType, fields: Record<string, unknown>) => {
+            const entity = syncShopping(`local-${crypto.randomUUID()}`, fields);
+            entity.entityType = entityType;
+            entities.push(entity);
+            return entity;
+        }),
+        patch: vi.fn(async (_scope, entityType: SyncEntityType, localId: string, field: string, value: unknown) => {
+            const entity = entities.find((candidate) =>
+                candidate.entityType === entityType && candidate.localId === localId,
+            );
+            if (!entity) return null;
+            entity.fields[field] = value;
+            return entity;
+        }),
+        delete: vi.fn(async (_scope, entityType: SyncEntityType, localId: string) => {
+            const index = entities.findIndex((entity) =>
+                entity.entityType === entityType && entity.localId === localId,
+            );
+            if (index >= 0) entities.splice(index, 1);
+        }),
+    };
+}
 
 describe('ToBuyService ordering', () => {
     let service: ToBuyService;
@@ -55,36 +102,29 @@ describe('ToBuyService ordering', () => {
     });
 });
 
-describe('ToBuyService Household scope', () => {
-    it('uses live Shopping rows first and a fresh scoped snapshot only for network failure', async () => {
-        let shoppingResult: { data: unknown; error: { message: string } | null } = {
-            data: [{
-                id: 'item-1',
-                household_id: 'household-1',
+describe('ToBuyService Household adapter', () => {
+    it('reads local Household shopping items with the local source and category order', async () => {
+        const engine = fakeSyncEngine([
+            syncShopping('item-later', {
+                title: 'Bread',
+                categoryId: 'groceries',
+                position: 1,
+                checked: false,
+                createdAt: '2026-12-04T12:00:00.000Z',
+            }),
+            syncShopping('item-first', {
                 title: 'Milk',
-                category_id: 'groceries',
+                categoryId: 'groceries',
                 position: 0,
                 checked: false,
-                created_at: '2026-12-04T12:00:00.000Z',
-            }],
-            error: null,
-        };
-        const order3 = vi.fn(async () => shoppingResult);
-        const order2 = vi.fn(() => ({ order: order3 }));
-        const order1 = vi.fn(() => ({ order: order2 }));
-        const eq = vi.fn(() => ({ order: order1 }));
-        const select = vi.fn(() => ({ eq }));
-
+                createdAt: '2026-12-04T12:00:00.000Z',
+            }),
+        ]);
         TestBed.configureTestingModule({
             providers: [
                 ToBuyService,
-                {
-                    provide: AuthService,
-                    useValue: {
-                        user: signal({ id: 'user-1' }),
-                        client: { from: vi.fn(() => ({ select })) },
-                    },
-                },
+                { provide: AuthService, useValue: { user: signal({ id: 'user-1' }), client: { from: vi.fn() } } },
+                { provide: HouseholdSyncEngine, useValue: engine },
                 {
                     provide: HouseholdContextService,
                     useValue: {
@@ -97,61 +137,35 @@ describe('ToBuyService Household scope', () => {
             ],
         });
 
-        const service = TestBed.inject(ToBuyService);
-        expect((await service.getItems()).source).toBe('live');
-
-        shoppingResult = { data: null, error: { message: 'offline' } };
-        const cached = await service.getItems();
-        expect(cached.source).toBe('cached');
-        expect(cached.items).toMatchObject([{ id: 'item-1', title: 'Milk' }]);
-
-        shoppingResult = { data: [], error: null };
-        expect(await service.getItems()).toEqual({ source: 'live', items: [] });
+        const result = await TestBed.inject(ToBuyService).getItems();
+        expect(result).toEqual({
+            source: 'local',
+            items: [
+                {
+                    id: 'item-first',
+                    title: 'Milk',
+                    categoryId: 'groceries',
+                    checked: false,
+                    createdAt: '2026-12-04T12:00:00.000Z',
+                },
+                {
+                    id: 'item-later',
+                    title: 'Bread',
+                    categoryId: 'groceries',
+                    checked: false,
+                    createdAt: '2026-12-04T12:00:00.000Z',
+                },
+            ],
+        });
     });
 
-    it('adds and maps an item with its selected category', async () => {
-        const insert = vi.fn(() => ({
-            select: vi.fn(async () => ({
-                data: [{
-                    id: 'shopping-household-1',
-                    household_id: 'household-1',
-                    title: 'Milk',
-                    category_id: 'groceries',
-                    position: 0,
-                    checked: false,
-                    created_at: '2026-12-04T12:00:00.000Z',
-                }],
-                error: null,
-            })),
-        }));
-        const from = vi.fn(() => ({
-            insert,
-            select: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                    order: vi.fn(() => ({
-                        order: vi.fn(() => ({
-                            order: vi.fn(async () => ({
-                                data: [{
-                                    id: 'shopping-household-1',
-                                    household_id: 'household-1',
-                                    title: 'Milk',
-                                    category_id: 'groceries',
-                                    position: 0,
-                                    checked: false,
-                                    created_at: '2026-12-04T12:00:00.000Z',
-                                }],
-                                error: null,
-                            })),
-                        })),
-                    })),
-                })),
-            })),
-        }));
-
+    it('creates a Household item locally with its selected category', async () => {
+        const engine = fakeSyncEngine();
         TestBed.configureTestingModule({
             providers: [
                 ToBuyService,
-                { provide: AuthService, useValue: { client: { from } } },
+                { provide: AuthService, useValue: { user: signal({ id: 'user-1' }), client: { from: vi.fn() } } },
+                { provide: HouseholdSyncEngine, useValue: engine },
                 {
                     provide: HouseholdContextService,
                     useValue: {
@@ -165,55 +179,30 @@ describe('ToBuyService Household scope', () => {
 
         const items = await TestBed.inject(ToBuyService).addItem(' milk ', 'groceries');
 
-        expect(insert).toHaveBeenCalledWith({
-            household_id: 'household-1',
-            title: 'Milk',
-            category_id: 'groceries',
-            position: 0,
-            checked: false,
-        });
-        expect(items).toEqual([{
-            id: 'shopping-household-1',
-            title: 'Milk',
-            categoryId: 'groceries',
-            checked: false,
-            createdAt: '2026-12-04T12:00:00.000Z',
-        }]);
-    });
-
-    it('throws needs-connection when a Household write is not confirmed', async () => {
-        const insert = vi.fn(() => ({
-            select: vi.fn(async () => ({ data: null, error: { message: 'offline' } })),
-        }));
-
-        TestBed.configureTestingModule({
-            providers: [
-                ToBuyService,
-                { provide: AuthService, useValue: { client: { from: vi.fn(() => ({ insert })) } } },
-                {
-                    provide: HouseholdContextService,
-                    useValue: {
-                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
-                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
-                        reconcileRemovedMembership: vi.fn(),
-                    },
-                },
-            ],
-        });
-
-        await expect(TestBed.inject(ToBuyService).addItem('Milk', 'groceries')).rejects.toEqual(
-            expect.objectContaining<ShoppingDataError>({ reason: 'needs-connection' }),
+        expect(engine.create).toHaveBeenCalledWith(
+            { accountId: 'user-1', householdId: 'household-1' },
+            'shopping_item',
+            {
+                title: 'Milk',
+                categoryId: 'groceries',
+                position: 0,
+                checked: false,
+                createdAt: expect.any(String),
+            },
         );
+        expect(items).toMatchObject([{ title: 'Milk', categoryId: 'groceries' }]);
     });
 
     it('reconciles and rejects operations when membership disappeared', async () => {
         const reconcileRemovedMembership = vi.fn();
         const from = vi.fn();
+        const engine = fakeSyncEngine();
 
         TestBed.configureTestingModule({
             providers: [
                 ToBuyService,
-                { provide: AuthService, useValue: { client: { from } } },
+                { provide: AuthService, useValue: { user: signal({ id: 'user-1' }), client: { from } } },
+                { provide: HouseholdSyncEngine, useValue: engine },
                 {
                     provide: HouseholdContextService,
                     useValue: {
@@ -230,5 +219,6 @@ describe('ToBuyService Household scope', () => {
         );
         expect(reconcileRemovedMembership).toHaveBeenCalledWith('household-1');
         expect(from).not.toHaveBeenCalled();
+        expect(engine.read).not.toHaveBeenCalled();
     });
 });

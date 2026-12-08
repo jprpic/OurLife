@@ -48,6 +48,9 @@
                             <input type="checkbox" [checked]="item.checked" (change)="toggleItem(item.id)"
                                 [attr.aria-label]="'Check ' + item.title" />
                             <span class="item-title">{{ item.title }}</span>
+                            @if (item.syncStatus === 'failed') {
+                            <span class="sync-status" role="status">Unsynced</span>
+                            }
                         </label>
                         <button class="item-reorder-handle reorder-handle" type="button"
                             [attr.aria-label]="'Reorder ' + item.title"

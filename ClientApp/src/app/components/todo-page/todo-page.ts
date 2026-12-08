@@ -71,7 +71,7 @@ export class TodoPageComponent {
     protected readonly draft = signal('');
     protected readonly now = signal(Date.now());
     protected readonly error = signal<string | null>(null);
-    protected readonly readStatus = signal<'live' | 'cached' | null>(null);
+    protected readonly readStatus = signal<'live' | 'local' | 'cached' | null>(null);
     protected readonly cachedAt = signal<string | null>(null);
     protected readonly archivePageSize = signal(10);
     protected readonly activeTodos = computed(() => sortActiveTodos(this.todos()).filter((todo) => isTodoActive(todo, this.now())));
@@ -131,7 +131,9 @@ export class TodoPageComponent {
             const todos = Array.isArray(result) ? result : result.items;
             this.todos.set(todos);
             if (!Array.isArray(result)) {
-                this.readStatus.set(result.source === 'cached' ? 'cached' : 'live');
+                this.readStatus.set(result.source === 'cached'
+                    ? 'cached'
+                    : result.source === 'local' || result.source === 'personal' ? 'local' : 'live');
                 this.cachedAt.set(result.source === 'cached' ? result.cachedAt : null);
             } else {
                 this.readStatus.set('live');

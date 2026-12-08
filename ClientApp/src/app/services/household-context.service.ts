@@ -1,6 +1,7 @@
-import { Injectable, effect, inject, signal } from '@angular/core';
+import { Injectable, Optional, effect, inject, signal } from '@angular/core';
 
 import { AuthService } from './auth.service';
+import { HouseholdSyncEngine } from './household-sync-engine';
 
 export const HOUSEHOLD_CONTEXT_STORAGE_KEY = 'ourlife-active-household-id';
 export const HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY = 'ourlife-active-household-selection';
@@ -23,14 +24,16 @@ export type ContextSelectionResult =
 export class HouseholdContextService {
     private readonly auth = inject(AuthService);
     private revision = 0;
-
+    private readonly syncEngine: HouseholdSyncEngine | null;
+ 
     readonly activeContext = signal<ActiveContext>({ kind: 'personal' });
     readonly memberships = signal<HouseholdMembership[]>([]);
     readonly loading = signal(false);
     readonly error = signal<string | null>(null);
     readonly selectionStatus = signal<HouseholdSelectionStatus>('verified');
 
-    constructor() {
+    constructor(@Optional() syncEngine: HouseholdSyncEngine | null = null) {
+        this.syncEngine = syncEngine;
         effect(() => {
             const initialized = this.auth.initialized();
             const user = this.auth.user();
@@ -97,6 +100,7 @@ export class HouseholdContextService {
                 this.selectionStatus.set('unverified');
                 this.loading.set(false);
                 this.error.set('Could not verify Household membership. Showing saved data only.');
+                void this.synchronizeHousehold(user.id, saved.householdId);
                 return;
             }
             this.activeContext.set({ kind: 'personal' });
@@ -110,6 +114,7 @@ export class HouseholdContextService {
         const memberships = this.parseMemberships(data);
         this.memberships.set(memberships);
         this.loading.set(false);
+        void this.synchronizeMemberships(user.id, memberships);
 
         const savedId = this.readSavedHouseholdId();
         if (!savedId) {
@@ -289,6 +294,31 @@ export class HouseholdContextService {
 
     private removeSavedHouseholdSelection(): void {
         window.localStorage.removeItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY);
+    }
+
+    private async synchronizeMemberships(
+        accountId: string,
+        memberships: HouseholdMembership[],
+    ): Promise<void> {
+        const active = this.activeContext();
+        const ordered = active.kind === 'household'
+            ? [
+                ...memberships.filter((membership) => membership.id === active.id),
+                ...memberships.filter((membership) => membership.id !== active.id),
+            ]
+            : memberships;
+        for (const membership of ordered) {
+            await this.synchronizeHousehold(accountId, membership.id);
+        }
+    }
+
+    private async synchronizeHousehold(accountId: string, householdId: string): Promise<void> {
+        if (!this.syncEngine) return;
+        try {
+            await this.syncEngine.processHousehold({ accountId, householdId });
+        } catch {
+            // A later mutation or refresh remains responsible for retrying pending work.
+        }
     }
 
     private isNetworkError(error: unknown): boolean {

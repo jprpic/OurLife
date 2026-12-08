@@ -5,4 +5,5 @@ export interface TodoItem {
     createdAt: string;
     completedAt: string | null;
     favorite: boolean;
+    syncStatus?: 'synced' | 'pending' | 'failed';
 }
