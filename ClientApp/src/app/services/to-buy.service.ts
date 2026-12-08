@@ -20,7 +20,7 @@ export interface ShoppingItemChanges {
 export type ShoppingReadResult = { source: 'personal' | 'local'; items: ShoppingItem[] };
 
 const shoppingCategoryIds: ShoppingCategoryId[] = [
-    'groceries', 'hygiene', 'hardware', 'household', 'car', 'online',
+    'groceries', 'hygiene', 'health', 'hardware', 'household', 'car', 'online',
 ];
 
 function isShoppingCategoryId(value: unknown): value is ShoppingCategoryId {

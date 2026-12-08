@@ -269,20 +269,20 @@ describe('ToBuyService Household adapter', () => {
             ],
         });
 
-        const items = await TestBed.inject(ToBuyService).addItem(' milk ', 'groceries');
+        const items = await TestBed.inject(ToBuyService).addItem(' ibuprofen ', 'health');
 
         expect(engine.create).toHaveBeenCalledWith(
             { accountId: 'user-1', householdId: 'household-1' },
             'shopping_item',
             {
-                title: 'Milk',
-                categoryId: 'groceries',
+                title: 'Ibuprofen',
+                categoryId: 'health',
                 position: 0,
                 checked: false,
                 createdAt: expect.any(String),
             },
         );
-        expect(items).toMatchObject([{ title: 'Milk', categoryId: 'groceries' }]);
+        expect(items).toMatchObject([{ title: 'Ibuprofen', categoryId: 'health' }]);
     });
 
     it('reconciles and rejects operations when membership disappeared', async () => {
