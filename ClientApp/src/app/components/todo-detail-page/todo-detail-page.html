@@ -2,11 +2,6 @@
     @if (error(); as message) {
     <p class="todo-error" role="alert">{{ message }}</p>
     }
-    @if (cachedAt(); as timestamp) {
-    <p class="todo-cached" role="status">
-        Cached Household data from {{ timestamp }}. Read-only while offline.
-    </p>
-    }
     @if (todo(); as currentTodo) {
     <header class="detail-header">
         <button class="back-button" type="button" (click)="router.navigateByUrl('/todo', { replaceUrl: true })">←

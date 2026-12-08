@@ -237,10 +237,10 @@ Recommended ordering: `Sync created-at` before or together with `Fix legacy impo
 
 **Implementation design:** Not required - mechanical removal of unreachable branches.
 
-- [ ] Read-result unions expose only `personal` and `local`.
-- [ ] No page reads or sets a cached timestamp, and no offline-cached banner remains.
-- [ ] `CONTEXT.md` no longer documents the cached Household read.
-- [ ] All page and service tests pass without cached-path coverage.
+- [x] Read-result unions expose only `personal` and `local`.
+- [x] No page reads or sets a cached timestamp, and no offline-cached banner remains.
+- [x] `CONTEXT.md` no longer documents the cached Household read.
+- [x] All page and service tests pass without cached-path coverage.
 
 ## Fix spec type errors and add a typecheck gate
 

@@ -5,11 +5,6 @@
     @if (loading()) {
     <p class="shopping-loading" role="status">Loading shopping items...</p>
     }
-    @if (cachedAt(); as timestamp) {
-    <p class="shopping-cached" role="status">
-        Cached Household data from {{ timestamp }}. Read-only while offline.
-    </p>
-    }
     <div class="add-bar" aria-label="Add item globally">
         <input type="text" [value]="draft()" (input)="draft.set($any($event.target).value)" placeholder="Add an item..."
             aria-label="New shopping item" (keydown.enter)="onGlobalAdd()" />

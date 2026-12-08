@@ -112,6 +112,5 @@ The app restores the saved Household and its local snapshot before membership ve
 
 - The implementation should preserve equal Household member permissions and current Household RLS boundaries.
 - UUID local identities prevent offline phone and PC records from colliding. Numeric positions remain the ordering mechanism for records and steps.
-- The existing 7-day cached Household read behavior is not a sync cursor. It is only an offline read fallback for network failures.
 - The stale snapshot threshold and tombstone retention period remain configurable server and sync settings; no fixed 30-day policy is required in this phase.
 - The sync architecture should stay deep: presentation-facing services own feature behavior, the central sync engine owns synchronization mechanics, and thin RPC adapters own Supabase protocol details.

@@ -17,13 +17,9 @@ const todoStepKeyPrefix = 'todo-step:';
 
 export type TodoWriteErrorReason = 'needs-connection' | 'unavailable-membership';
 
-export type TodoReadResult =
-    | { source: 'personal' | 'local' | 'live'; items: TodoItem[] }
-    | { source: 'cached'; items: TodoItem[]; cachedAt: string };
+export type TodoReadResult = { source: 'personal' | 'local'; items: TodoItem[] };
 
-export type TodoStepReadResult =
-    | { source: 'personal' | 'local' | 'live'; items: TodoStep[] }
-    | { source: 'cached'; items: TodoStep[]; cachedAt: string };
+export type TodoStepReadResult = { source: 'personal' | 'local'; items: TodoStep[] };
 
 export class TodoWriteError extends Error {
     constructor(readonly reason: TodoWriteErrorReason, readonly originalCause?: unknown) {

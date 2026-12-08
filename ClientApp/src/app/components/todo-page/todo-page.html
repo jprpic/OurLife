@@ -2,11 +2,6 @@
     @if (error(); as message) {
     <p class="todo-error" role="alert">{{ message }}</p>
     }
-    @if (readStatus() === 'cached'; as cached) {
-    <p class="todo-cached" role="status">
-        Cached Household data from {{ cachedAt() ?? 'an earlier read' }}. Read-only while offline.
-    </p>
-    }
     <form class="quick-add" (submit)="$event.preventDefault(); addTodo()">
         <input #taskInput type="text" [value]="draft()" (input)="updateDraft(taskInput.value)"
             placeholder="Add something to the list..." aria-label="New task" autocomplete="off" />

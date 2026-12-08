@@ -30,7 +30,6 @@ export class TodoDetailPageComponent {
     protected readonly todo = signal<TodoItem | null>(null);
     protected readonly steps = signal<TodoStep[]>([]);
     protected readonly error = signal<string | null>(null);
-    protected readonly cachedAt = signal<string | null>(null);
     private routeId: string | null = null;
     protected readonly isSaving = signal(false);
     protected readonly note = signal('');
@@ -106,13 +105,6 @@ export class TodoDetailPageComponent {
             const steps = stepRead
                 ? (Array.isArray(stepRead) ? stepRead : stepRead.items)
                 : [];
-            if (!Array.isArray(todoRead) && todoRead.source === 'cached') {
-                this.cachedAt.set(todoRead.cachedAt);
-            } else if (!Array.isArray(stepRead) && stepRead?.source === 'cached') {
-                this.cachedAt.set(stepRead.cachedAt);
-            } else {
-                this.cachedAt.set(null);
-            }
             if (loadSequence !== this.routeLoadSequence) return;
             this.todo.set(item);
             this.note.set(item?.note ?? '');

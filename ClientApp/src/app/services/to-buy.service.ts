@@ -17,9 +17,7 @@ export interface ShoppingItemChanges {
     categoryId?: ShoppingCategoryId;
 }
 
-export type ShoppingReadResult =
-    | { source: 'personal' | 'local' | 'live'; items: ShoppingItem[] }
-    | { source: 'cached'; items: ShoppingItem[]; cachedAt: string };
+export type ShoppingReadResult = { source: 'personal' | 'local'; items: ShoppingItem[] };
 
 const shoppingCategoryIds: ShoppingCategoryId[] = [
     'groceries', 'hygiene', 'hardware', 'household', 'car', 'online',
