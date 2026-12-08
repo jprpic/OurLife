@@ -217,13 +217,13 @@ Recommended ordering: `Sync created-at` before or together with `Fix legacy impo
 
 **Implementation design:** [Make tombstone pruning safe design](./make-tombstone-pruning-safe-implementation-design.md).
 
-- [ ] Pruning takes the same advisory lock as the sync RPCs for each affected Household.
-- [ ] Pruning todos invalidates both the `todo` and `todo_step` streams for affected Households.
-- [ ] Unaffected Households keep their `minimum_valid_revision`.
-- [ ] High-water revisions and revision numbering never change.
-- [ ] Pruning is idempotent and remains restricted to `service_role`.
-- [ ] A stale cursor receives `cursor_expired` after pruning and a current cursor still receives `ok`.
-- [ ] An operator page documents retention and the opt-in schedule.
+- [x] Pruning takes the same advisory lock as the sync RPCs for each affected Household.
+- [x] Pruning todos invalidates both the `todo` and `todo_step` streams for affected Households.
+- [x] Unaffected Households keep their `minimum_valid_revision`.
+- [x] High-water revisions and revision numbering never change.
+- [x] Pruning is idempotent and remains restricted to `service_role`.
+- [x] A stale cursor receives `cursor_expired` after pruning and a current cursor still receives `ok`.
+- [x] An operator page documents retention and the opt-in schedule.
 
 ## Remove the obsolete cached read path
 
