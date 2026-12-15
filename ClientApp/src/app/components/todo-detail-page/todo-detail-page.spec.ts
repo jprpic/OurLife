@@ -825,6 +825,233 @@ describe('TodoDetailPageComponent live completion window', () => {
     });
 });
 
+describe('TodoDetailPageComponent due date', () => {
+    let fixture: ComponentFixture<TodoDetailPageComponent> | null = null;
+    let updateTodo: ReturnType<typeof vi.fn>;
+    let router: { navigateByUrl: ReturnType<typeof vi.fn> };
+    let service: {
+        getTodos: ReturnType<typeof vi.fn>;
+        getTodoSteps: ReturnType<typeof vi.fn>;
+        addTodoStep: ReturnType<typeof vi.fn>;
+        toggleTodoStep: ReturnType<typeof vi.fn>;
+        updateTodoStepTitle: ReturnType<typeof vi.fn>;
+        deleteTodoStep: ReturnType<typeof vi.fn>;
+        reorderTodoSteps: ReturnType<typeof vi.fn>;
+        updateTodo: ReturnType<typeof vi.fn>;
+        deleteTodo: ReturnType<typeof vi.fn>;
+        syncVersion: WritableSignal<number>;
+    };
+
+    async function setup(options: { todo?: Partial<TodoItem> } = {}): Promise<void> {
+        const item: TodoItem = {
+            id: 'todo-1',
+            title: 'Meal prep',
+            note: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            completedAt: null,
+            dueDate: null,
+            favorite: false,
+            ...options.todo,
+        };
+        const routeParams = new BehaviorSubject(convertToParamMap({ id: item.id }));
+        router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
+        updateTodo = vi.fn().mockImplementation(async (saved: TodoItem) => [saved]);
+        service = {
+            getTodos: vi.fn().mockResolvedValue({ source: 'personal', items: [item] }),
+            getTodoSteps: vi.fn().mockResolvedValue({ source: 'personal', items: [] }),
+            addTodoStep: vi.fn(),
+            toggleTodoStep: vi.fn(),
+            updateTodoStepTitle: vi.fn(),
+            deleteTodoStep: vi.fn(),
+            reorderTodoSteps: vi.fn().mockResolvedValue([]),
+            updateTodo,
+            deleteTodo: vi.fn(),
+            syncVersion: signal(0),
+        };
+
+        await TestBed.configureTestingModule({
+            imports: [TodoDetailPageComponent],
+            providers: [
+                { provide: ActivatedRoute, useValue: { paramMap: routeParams } },
+                { provide: Router, useValue: router },
+                { provide: TodoService, useValue: service },
+                { provide: CompletionCelebrationService, useValue: { play: vi.fn() } },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(TodoDetailPageComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await vi.waitFor(() => expect(fixture!.nativeElement.querySelector('#todo-detail-title')).not.toBeNull());
+        fixture.detectChanges();
+    }
+
+    function dueDateInput(): HTMLInputElement {
+        return fixture!.nativeElement.querySelector('#todo-due-date') as HTMLInputElement;
+    }
+
+    function setDueDate(value: string): void {
+        const input = dueDateInput();
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture!.detectChanges();
+    }
+
+    async function save(): Promise<void> {
+        const button = fixture!.nativeElement.querySelector('.save-button') as HTMLButtonElement;
+        button.click();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+    }
+
+    afterEach(() => {
+        fixture?.destroy();
+        fixture = null;
+        vi.useRealTimers();
+        TestBed.resetTestingModule();
+    });
+
+    it('saves a due date through Save changes', async () => {
+        await setup();
+
+        setDueDate('2026-12-31');
+        await save();
+
+        expect(updateTodo).toHaveBeenCalledTimes(1);
+        expect(updateTodo).toHaveBeenCalledWith(expect.objectContaining({
+            id: 'todo-1',
+            title: 'Meal prep',
+            note: null,
+            dueDate: '2026-12-31',
+        }));
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/todo', { replaceUrl: true });
+    });
+
+    it('clears a due date by emptying the input and saves null', async () => {
+        await setup({ todo: { dueDate: '2026-12-31' } });
+        expect(dueDateInput().value).toBe('2026-12-31');
+        expect(fixture!.nativeElement.querySelector('.due-date-text')?.textContent).toContain('31-12-2026');
+
+        setDueDate('');
+        expect(fixture!.nativeElement.querySelector('.due-date-text')).toBeNull();
+        expect(fixture!.nativeElement.querySelector('.due-date-clear')).toBeNull();
+        await save();
+
+        expect(updateTodo).toHaveBeenCalledWith(expect.objectContaining({ dueDate: null }));
+    });
+
+    it('clears a due date with the Clear button', async () => {
+        await setup({ todo: { dueDate: '2026-12-31' } });
+
+        const clearButton = fixture!.nativeElement.querySelector('.due-date-clear') as HTMLButtonElement;
+        expect(clearButton).not.toBeNull();
+        clearButton.click();
+        fixture!.detectChanges();
+
+        expect(dueDateInput().value).toBe('');
+        expect(fixture!.nativeElement.querySelector('.due-date-text')).toBeNull();
+        expect(fixture!.nativeElement.querySelector('.due-date-clear')).toBeNull();
+        expect(updateTodo).not.toHaveBeenCalled();
+
+        await save();
+        expect(updateTodo).toHaveBeenCalledWith(expect.objectContaining({ dueDate: null }));
+    });
+
+    it('keeps the stored due date when saving only title or note edits', async () => {
+        await setup({ todo: { dueDate: '2026-12-31' } });
+
+        const titleInput = fixture!.nativeElement.querySelector('#todo-detail-title') as HTMLInputElement;
+        titleInput.value = 'Meal prep updated';
+        titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture!.detectChanges();
+        await save();
+
+        expect(updateTodo).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'Meal prep updated',
+            dueDate: '2026-12-31',
+        }));
+    });
+
+    it('does not persist an unsaved due-date draft through completion or favorite', async () => {
+        await setup({ todo: { dueDate: '2026-12-31' } });
+
+        setDueDate('2027-01-01');
+        const star = fixture!.nativeElement.querySelector('.favorite-toggle') as HTMLButtonElement;
+        star.click();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+        expect(updateTodo).toHaveBeenLastCalledWith(expect.objectContaining({
+            favorite: true,
+            dueDate: '2026-12-31',
+        }));
+
+        updateTodo.mockClear();
+        const toggle = fixture!.nativeElement.querySelector('.checkbox-row .todo-toggle') as HTMLButtonElement;
+        toggle.click();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+        expect(updateTodo).toHaveBeenLastCalledWith(expect.objectContaining({
+            dueDate: '2026-12-31',
+        }));
+    });
+
+    it('binds the native date input to YYYY-MM-DD and shows DD-MM-YYYY companion text', async () => {
+        await setup({ todo: { dueDate: '2026-03-05' } });
+
+        const input = dueDateInput();
+        expect(input.type).toBe('date');
+        expect(input.value).toBe('2026-03-05');
+        expect(input.disabled).toBe(false);
+        expect(fixture!.nativeElement.querySelector('.due-date-text')?.textContent).toContain('05-03-2026');
+    });
+
+    it('renders an empty date input with no companion text or Clear button when no due date is set', async () => {
+        await setup();
+
+        expect(dueDateInput().value).toBe('');
+        expect(fixture!.nativeElement.querySelector('.due-date-text')).toBeNull();
+        expect(fixture!.nativeElement.querySelector('.due-date-clear')).toBeNull();
+        expect(fixture!.nativeElement.querySelector('.due-date-text.overdue')).toBeNull();
+    });
+
+    it('marks overdue due dates with distinct styling and leaves today or future dates normal', async () => {
+        const now = new Date(2026, 11, 15, 12, 0, 0).getTime();
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        vi.setSystemTime(now);
+        await setup({ todo: { dueDate: '2026-12-14' } });
+
+        expect(fixture!.nativeElement.querySelector('.due-date-text')?.classList.contains('overdue')).toBe(true);
+
+        setDueDate('2026-12-15');
+        expect(fixture!.nativeElement.querySelector('.due-date-text')?.classList.contains('overdue')).toBe(false);
+
+        setDueDate('2026-12-16');
+        expect(fixture!.nativeElement.querySelector('.due-date-text')?.classList.contains('overdue')).toBe(false);
+    });
+
+    it('keeps the due-date field editable on a completed todo and saves a new date', async () => {
+        await setup({
+            todo: {
+                completedAt: '2026-01-02T00:00:00.000Z',
+                favorite: true,
+                dueDate: '2026-12-31',
+            },
+        });
+
+        const input = dueDateInput();
+        expect(input).not.toBeNull();
+        expect(input.disabled).toBe(false);
+
+        setDueDate('2027-02-01');
+        await save();
+
+        expect(updateTodo).toHaveBeenCalledWith(expect.objectContaining({
+            completedAt: '2026-01-02T00:00:00.000Z',
+            dueDate: '2027-02-01',
+        }));
+    });
+});
+
 function createPointerEvent(type: string, properties: Record<string, string | number>): Event {
     const event = new Event(type, { bubbles: true, cancelable: true });
     for (const [property, value] of Object.entries(properties)) {

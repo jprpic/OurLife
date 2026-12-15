@@ -86,12 +86,14 @@ Design: [Due-date model, helpers, and Household sync protocol — implementation
 
 **Blocked by:** Due-date model, helpers, and Household sync protocol
 
-- [ ] The detail view has an optional due-date field using the native date picker with no time component, bound directly to the `YYYY-MM-DD` value.
-- [ ] The due date is saved only when "Save changes" is pressed, together with title and description.
-- [ ] A due date can be cleared and remains optional after being set.
-- [ ] The due date survives completion and remains editable for active, recently completed, done, and archived todos.
-- [ ] Dated text in the detail view renders as DD-MM-YYYY; overdue due dates receive distinct styling; today or future dates display as normal due dates.
-- [ ] Rendered detail-view tests cover saving a due date through "Save changes", clearing it, and overdue styling.
+Design: [Due date in the todo detail view — implementation design](./due-date-in-the-todo-detail-view-implementation-design.md)
+
+- [x] The detail view has an optional due-date field using the native date picker with no time component, bound directly to the `YYYY-MM-DD` value.
+- [x] The due date is saved only when "Save changes" is pressed, together with title and description.
+- [x] A due date can be cleared and remains optional after being set.
+- [x] The due date survives completion and remains editable for active, recently completed, done, and archived todos.
+- [x] Dated text in the detail view renders as DD-MM-YYYY; overdue due dates receive distinct styling; today or future dates display as normal due dates.
+- [x] Rendered detail-view tests cover saving a due date through "Save changes", clearing it, and overdue styling.
 
 ## Due-date label and overdue styling on active list rows
 

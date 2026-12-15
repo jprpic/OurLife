@@ -54,6 +54,20 @@
                 placeholder="Optional note for this task..."></textarea>
         </div>
 
+        <div class="field-group">
+            <label for="todo-due-date">Due date</label>
+            <div class="due-date-row">
+                <input id="todo-due-date" type="date" [value]="dueDateDraft() ?? ''"
+                    (input)="updateDueDate($any($event.target).value)" />
+                @if (dueDateDraft() !== null) {
+                <button class="due-date-clear" type="button" (click)="clearDueDate()">Clear</button>
+                }
+            </div>
+            @if (dueDateDraft() !== null) {
+            <span class="due-date-text" [class.overdue]="dueDateOverdue()">{{ dueDateText() }}</span>
+            }
+        </div>
+
         <section class="steps-section" aria-labelledby="todo-steps-title">
             <div class="steps-heading">
                 <h2 id="todo-steps-title">Steps</h2>

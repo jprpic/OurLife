@@ -13,6 +13,7 @@ import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { isTodoDone, toggleTodoCompletion } from '../../utils/todo-completion.utils';
+import { formatTodoDueDate, isTodoDueDateOverdue } from '../../utils/todo-due-date.utils';
 import { SyncStatusComponent } from '../sync-status/sync-status';
 import { TodoControlIconComponent } from '../todo-control-icon/todo-control-icon';
 
@@ -39,6 +40,7 @@ export class TodoDetailPageComponent {
     private routeId: string | null = null;
     protected readonly isSaving = signal(false);
     protected readonly note = signal('');
+    protected readonly dueDateDraft = signal<string | null>(null);
     protected readonly stepDraft = signal('');
     protected readonly confirmingTodoDeletion = signal(false);
     protected readonly editingStepId = signal<string | null>(null);
@@ -84,6 +86,11 @@ export class TodoDetailPageComponent {
 
     protected readonly isComplete = computed(() => !!this.todo()?.completedAt);
     protected readonly completedStepCount = computed(() => this.steps().filter((step) => step.completed).length);
+    protected readonly dueDateText = computed(() => {
+        const due = this.dueDateDraft();
+        return due ? formatTodoDueDate(due) : null;
+    });
+    protected readonly dueDateOverdue = computed(() => isTodoDueDateOverdue(this.dueDateDraft(), this.now()));
 
     protected isTodoDone(todo: Pick<TodoItem, 'completedAt'> | null): boolean {
         return !!todo && isTodoDone(todo, this.now());
@@ -102,6 +109,14 @@ export class TodoDetailPageComponent {
         this.todo.set({ ...current, note: value.trim() ? value : null });
     }
 
+    protected updateDueDate(value: string): void {
+        this.dueDateDraft.set(value || null);
+    }
+
+    protected clearDueDate(): void {
+        this.dueDateDraft.set(null);
+    }
+
     private async loadTodo(id: string, loadSequence: number): Promise<void> {
         try {
             const todoRead = await this.todoService.getTodos();
@@ -115,6 +130,7 @@ export class TodoDetailPageComponent {
             if (loadSequence !== this.routeLoadSequence) return;
             this.todo.set(item);
             this.note.set(item?.note ?? '');
+            this.dueDateDraft.set(item?.dueDate ?? null);
             this.steps.set(steps);
             this.error.set(null);
             this.confirmingTodoDeletion.set(false);
@@ -127,6 +143,7 @@ export class TodoDetailPageComponent {
         } catch (error) {
             if (loadSequence !== this.routeLoadSequence) return;
             this.todo.set(null);
+            this.dueDateDraft.set(null);
             this.steps.set([]);
             this.setError(error);
         }
@@ -209,7 +226,12 @@ export class TodoDetailPageComponent {
         if (!trimmedTitle) return;
 
         this.isSaving.set(true);
-        const saved = { ...current, note: this.note().trim() ? this.note().trim() : null, title: trimmedTitle };
+        const saved = {
+            ...current,
+            note: this.note().trim() ? this.note().trim() : null,
+            title: trimmedTitle,
+            dueDate: this.dueDateDraft(),
+        };
         try {
             const todos = await this.todoService.updateTodo(saved);
             const confirmed = todos.find((item) => item.id === saved.id) ?? saved;

@@ -149,6 +149,7 @@
 
 #todo-detail-title,
 #todo-note,
+#todo-due-date,
 .add-step-form input,
 .step-edit-input {
     border: 1px solid var(--border-strong);
@@ -161,6 +162,7 @@
 
 #todo-detail-title,
 #todo-note,
+#todo-due-date,
 .add-step-form input {
     width: 100%;
 }
@@ -178,6 +180,42 @@
 .field-group {
     display: grid;
     gap: 8px;
+}
+
+.due-date-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.due-date-row #todo-due-date {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.due-date-clear {
+    flex: 0 0 auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: transparent;
+    color: var(--text);
+    font: 700 .78rem Arial, sans-serif;
+    cursor: pointer;
+}
+
+.due-date-clear:hover {
+    background: var(--surface-raised);
+}
+
+.due-date-text {
+    color: var(--text-muted);
+    font: 400 .9rem Arial, sans-serif;
+}
+
+.due-date-text.overdue {
+    color: var(--danger);
+    font-weight: 700;
 }
 
 .field-group label,
@@ -464,6 +502,8 @@
 .add-step-form input:focus-visible,
 #todo-detail-title:focus-visible,
 #todo-note:focus-visible,
+#todo-due-date:focus-visible,
+.due-date-clear:focus-visible,
 .step-edit-input:focus-visible,
 .add-step-button:focus-visible,
 .save-button:focus-visible,
