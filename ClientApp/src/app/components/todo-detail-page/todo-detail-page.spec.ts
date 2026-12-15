@@ -83,7 +83,7 @@ describe('TodoDetailPageComponent step checklist', () => {
         await TestBed.configureTestingModule({
             imports: [TodoDetailPageComponent],
             providers: [
-                { provide: ActivatedRoute, useValue: { paramMap: routeParams } },
+                { provide: ActivatedRoute, useValue: { paramMap: routeParams, snapshot: { queryParamMap: convertToParamMap({}) } } },
                 { provide: Router, useValue: router },
                 { provide: TodoService, useValue: service },
                 { provide: CompletionCelebrationService, useValue: celebration },
@@ -751,7 +751,7 @@ describe('TodoDetailPageComponent live completion window', () => {
         await TestBed.configureTestingModule({
             imports: [TodoDetailPageComponent],
             providers: [
-                { provide: ActivatedRoute, useValue: { paramMap: routeParams } },
+                { provide: ActivatedRoute, useValue: { paramMap: routeParams, snapshot: { queryParamMap: convertToParamMap({}) } } },
                 { provide: Router, useValue: { navigateByUrl: vi.fn() } },
                 { provide: TodoService, useValue: service },
                 { provide: CompletionCelebrationService, useValue: celebration },
@@ -803,7 +803,7 @@ describe('TodoDetailPageComponent live completion window', () => {
         await TestBed.configureTestingModule({
             imports: [TodoDetailPageComponent],
             providers: [
-                { provide: ActivatedRoute, useValue: { paramMap: routeParams } },
+                { provide: ActivatedRoute, useValue: { paramMap: routeParams, snapshot: { queryParamMap: convertToParamMap({}) } } },
                 { provide: Router, useValue: { navigateByUrl: vi.fn() } },
                 { provide: TodoService, useValue: service },
             ],
@@ -872,7 +872,7 @@ describe('TodoDetailPageComponent due date', () => {
         await TestBed.configureTestingModule({
             imports: [TodoDetailPageComponent],
             providers: [
-                { provide: ActivatedRoute, useValue: { paramMap: routeParams } },
+                { provide: ActivatedRoute, useValue: { paramMap: routeParams, snapshot: { queryParamMap: convertToParamMap({}) } } },
                 { provide: Router, useValue: router },
                 { provide: TodoService, useValue: service },
                 { provide: CompletionCelebrationService, useValue: { play: vi.fn() } },
@@ -1049,6 +1049,151 @@ describe('TodoDetailPageComponent due date', () => {
             completedAt: '2026-01-02T00:00:00.000Z',
             dueDate: '2027-02-01',
         }));
+    });
+});
+
+describe('TodoDetailPageComponent back navigation', () => {
+    let fixture: ComponentFixture<TodoDetailPageComponent> | null = null;
+    let router: { navigateByUrl: ReturnType<typeof vi.fn> };
+    let service: {
+        getTodos: ReturnType<typeof vi.fn>;
+        getTodoSteps: ReturnType<typeof vi.fn>;
+        addTodoStep: ReturnType<typeof vi.fn>;
+        toggleTodoStep: ReturnType<typeof vi.fn>;
+        updateTodoStepTitle: ReturnType<typeof vi.fn>;
+        deleteTodoStep: ReturnType<typeof vi.fn>;
+        reorderTodoSteps: ReturnType<typeof vi.fn>;
+        updateTodo: ReturnType<typeof vi.fn>;
+        deleteTodo: ReturnType<typeof vi.fn>;
+        syncVersion: WritableSignal<number>;
+    };
+
+    async function setup(queryParams: Record<string, string> = {}): Promise<void> {
+        const item: TodoItem = {
+            id: 'todo-1',
+            title: 'Meal prep',
+            note: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            completedAt: null,
+            dueDate: '2026-12-15',
+            favorite: false,
+        };
+        const routeParams = new BehaviorSubject(convertToParamMap({ id: item.id }));
+        router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
+        service = {
+            getTodos: vi.fn().mockResolvedValue({ source: 'personal', items: [item] }),
+            getTodoSteps: vi.fn().mockResolvedValue({ source: 'personal', items: [] }),
+            addTodoStep: vi.fn(),
+            toggleTodoStep: vi.fn(),
+            updateTodoStepTitle: vi.fn(),
+            deleteTodoStep: vi.fn(),
+            reorderTodoSteps: vi.fn().mockResolvedValue([]),
+            updateTodo: vi.fn().mockImplementation(async (saved: TodoItem) => [saved]),
+            deleteTodo: vi.fn(),
+            syncVersion: signal(0),
+        };
+
+        await TestBed.configureTestingModule({
+            imports: [TodoDetailPageComponent],
+            providers: [
+                {
+                    provide: ActivatedRoute,
+                    useValue: {
+                        paramMap: routeParams,
+                        snapshot: { queryParamMap: convertToParamMap(queryParams) },
+                    },
+                },
+                { provide: Router, useValue: router },
+                { provide: TodoService, useValue: service },
+                { provide: CompletionCelebrationService, useValue: { play: vi.fn() } },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(TodoDetailPageComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await vi.waitFor(() => expect(fixture!.nativeElement.querySelector('#todo-detail-title')).not.toBeNull());
+        fixture.detectChanges();
+    }
+
+    function clickBack(): void {
+        const button = fixture!.nativeElement.querySelector('.back-button') as HTMLButtonElement;
+        button.click();
+        fixture!.detectChanges();
+    }
+
+    afterEach(() => {
+        fixture?.destroy();
+        fixture = null;
+        TestBed.resetTestingModule();
+    });
+
+    it('returns to /calendar with the carried date using history replacement', async () => {
+        await setup({ from: 'calendar', date: '2026-12-15' });
+
+        clickBack();
+
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/calendar?date=2026-12-15', { replaceUrl: true });
+    });
+
+    it('returns to /todo when no query parameters are present', async () => {
+        await setup();
+
+        clickBack();
+
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/todo', { replaceUrl: true });
+    });
+
+    it('returns to /todo when a date is present without a calendar origin', async () => {
+        await setup({ date: '2026-12-15' });
+
+        clickBack();
+
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/todo', { replaceUrl: true });
+    });
+
+    it('returns to /todo for a non-calendar origin with a date', async () => {
+        await setup({ from: 'todo', date: '2026-12-15' });
+
+        clickBack();
+
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/todo', { replaceUrl: true });
+    });
+
+    it('returns to /calendar without a date when the calendar date is missing', async () => {
+        await setup({ from: 'calendar' });
+
+        clickBack();
+
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/calendar', { replaceUrl: true });
+    });
+
+    it('returns to /calendar without a date when the calendar date is impossible', async () => {
+        await setup({ from: 'calendar', date: '2026-02-31' });
+
+        clickBack();
+
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/calendar', { replaceUrl: true });
+    });
+
+    it('returns to /calendar without a date when the calendar date is malformed', async () => {
+        await setup({ from: 'calendar', date: 'not-a-date' });
+
+        clickBack();
+
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/calendar', { replaceUrl: true });
+    });
+
+    it('still returns to /todo on Save when opened from the calendar', async () => {
+        await setup({ from: 'calendar', date: '2026-12-15' });
+
+        const saveButton = fixture!.nativeElement.querySelector('.save-button') as HTMLButtonElement;
+        saveButton.click();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(service.updateTodo).toHaveBeenCalledTimes(1);
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/todo', { replaceUrl: true });
     });
 });
 

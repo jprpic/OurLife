@@ -12,6 +12,7 @@ import { HouseholdContextService } from '../../services/household-context.servic
 import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
+import { isValidCalendarDate } from '../../utils/todo-calendar.utils';
 import { isTodoDone, toggleTodoCompletion } from '../../utils/todo-completion.utils';
 import { isTodoDueDateOverdue } from '../../utils/todo-due-date.utils';
 import { SyncStatusComponent } from '../sync-status/sync-status';
@@ -289,6 +290,17 @@ export class TodoDetailPageComponent {
             this.confirmingTodoDeletion.set(false);
             this.setError(error);
         }
+    }
+
+    protected goBack(): void {
+        void this.router.navigateByUrl(this.backDestination(), { replaceUrl: true });
+    }
+
+    private backDestination(): string {
+        const query = this.route.snapshot.queryParamMap;
+        if (query.get('from') !== 'calendar') return '/todo';
+        const date = query.get('date');
+        return isValidCalendarDate(date) ? `/calendar?date=${date}` : '/calendar';
     }
 
     protected cancelRemovingTodo(): void {

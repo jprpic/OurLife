@@ -63,13 +63,15 @@ Design: [Open the calendar from the active list](./open-the-calendar-from-the-ac
 
 ## Calendar-to-detail round trip
 
+Design: [Calendar-to-detail round trip](./calendar-to-detail-round-trip-implementation-design.md)
+
 **Why:** Opening a todo from the calendar must not lose the user's selected day when they navigate back.
 
 **What to build:** The todo detail page's Back action inspects the calendar-origin information carried from the calendar. When present, Back navigates to `/calendar` with the carried selected date restored via query parameter using history replacement. Otherwise Back keeps its existing behaviour of returning to the todo list. This is the only change to the detail page.
 
 **Blocked by:** Calendar screen
 
-- [ ] Back from a todo opened from the calendar returns to `/calendar` with the selected day and visible month restored.
-- [ ] Back from a todo opened from the active list or Done archive continues to return to the todo list.
-- [ ] Both return paths use history replacement.
-- [ ] Extended rendered todo detail page tests cover the calendar-origin return with the carried date and the unchanged return-to-list behaviour.
+- [x] Back from a todo opened from the calendar returns to `/calendar` with the selected day and visible month restored.
+- [x] Back from a todo opened from the active list or Done archive continues to return to the todo list.
+- [x] Both return paths use history replacement.
+- [x] Extended rendered todo detail page tests cover the calendar-origin return with the carried date and the unchanged return-to-list behaviour.

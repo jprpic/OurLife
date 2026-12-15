@@ -4,7 +4,7 @@
     }
     @if (todo(); as currentTodo) {
     <header class="detail-header">
-        <button class="back-button" type="button" (click)="router.navigateByUrl('/todo', { replaceUrl: true })">←
+        <button class="back-button" type="button" (click)="goBack()">←
             Back</button>
         @if (!confirmingTodoDeletion()) {
         <button class="delete-button" type="button" (click)="removeTodo()">Remove</button>
