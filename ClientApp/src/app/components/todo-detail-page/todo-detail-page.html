@@ -55,17 +55,21 @@
         </div>
 
         <div class="field-group">
-            <label for="todo-due-date">Due date</label>
-            <div class="due-date-row">
-                <input id="todo-due-date" type="date" [value]="dueDateDraft() ?? ''"
-                    (input)="updateDueDate($any($event.target).value)" />
-                @if (dueDateDraft() !== null) {
-                <button class="due-date-clear" type="button" (click)="clearDueDate()">Clear</button>
+            <div class="due-date-header">
+                <label for="todo-due-date">Due date</label>
+                @if (dueDateOverdue() || dueDateDraft() !== null) {
+                <div class="due-date-actions">
+                    @if (dueDateOverdue()) {
+                    <span class="due-date-overdue">Overdue</span>
+                    }
+                    @if (dueDateDraft() !== null) {
+                    <button class="due-date-clear" type="button" (click)="clearDueDate()">Clear</button>
+                    }
+                </div>
                 }
             </div>
-            @if (dueDateDraft() !== null) {
-            <span class="due-date-text" [class.overdue]="dueDateOverdue()">{{ dueDateText() }}</span>
-            }
+            <input id="todo-due-date" type="date" [class.overdue]="dueDateOverdue()" [value]="dueDateDraft() ?? ''"
+                (input)="updateDueDate($any($event.target).value)" />
         </div>
 
         <section class="steps-section" aria-labelledby="todo-steps-title">

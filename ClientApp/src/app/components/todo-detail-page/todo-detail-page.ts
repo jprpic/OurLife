@@ -13,7 +13,7 @@ import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { isTodoDone, toggleTodoCompletion } from '../../utils/todo-completion.utils';
-import { formatTodoDueDate, isTodoDueDateOverdue } from '../../utils/todo-due-date.utils';
+import { isTodoDueDateOverdue } from '../../utils/todo-due-date.utils';
 import { SyncStatusComponent } from '../sync-status/sync-status';
 import { TodoControlIconComponent } from '../todo-control-icon/todo-control-icon';
 
@@ -86,10 +86,6 @@ export class TodoDetailPageComponent {
 
     protected readonly isComplete = computed(() => !!this.todo()?.completedAt);
     protected readonly completedStepCount = computed(() => this.steps().filter((step) => step.completed).length);
-    protected readonly dueDateText = computed(() => {
-        const due = this.dueDateDraft();
-        return due ? formatTodoDueDate(due) : null;
-    });
     protected readonly dueDateOverdue = computed(() => isTodoDueDateOverdue(this.dueDateDraft(), this.now()));
 
     protected isTodoDone(todo: Pick<TodoItem, 'completedAt'> | null): boolean {

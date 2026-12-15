@@ -930,10 +930,8 @@ describe('TodoDetailPageComponent due date', () => {
     it('clears a due date by emptying the input and saves null', async () => {
         await setup({ todo: { dueDate: '2026-12-31' } });
         expect(dueDateInput().value).toBe('2026-12-31');
-        expect(fixture!.nativeElement.querySelector('.due-date-text')?.textContent).toContain('31-12-2026');
 
         setDueDate('');
-        expect(fixture!.nativeElement.querySelector('.due-date-text')).toBeNull();
         expect(fixture!.nativeElement.querySelector('.due-date-clear')).toBeNull();
         await save();
 
@@ -949,7 +947,6 @@ describe('TodoDetailPageComponent due date', () => {
         fixture!.detectChanges();
 
         expect(dueDateInput().value).toBe('');
-        expect(fixture!.nativeElement.querySelector('.due-date-text')).toBeNull();
         expect(fixture!.nativeElement.querySelector('.due-date-clear')).toBeNull();
         expect(updateTodo).not.toHaveBeenCalled();
 
@@ -995,23 +992,23 @@ describe('TodoDetailPageComponent due date', () => {
         }));
     });
 
-    it('binds the native date input to YYYY-MM-DD and shows DD-MM-YYYY companion text', async () => {
+    it('binds the native date input to YYYY-MM-DD', async () => {
         await setup({ todo: { dueDate: '2026-03-05' } });
 
         const input = dueDateInput();
         expect(input.type).toBe('date');
         expect(input.value).toBe('2026-03-05');
         expect(input.disabled).toBe(false);
-        expect(fixture!.nativeElement.querySelector('.due-date-text')?.textContent).toContain('05-03-2026');
+        expect(fixture!.nativeElement.querySelector('.due-date-text')).toBeNull();
     });
 
-    it('renders an empty date input with no companion text or Clear button when no due date is set', async () => {
+    it('renders an empty date input with no Overdue pill or Clear button when no due date is set', async () => {
         await setup();
 
         expect(dueDateInput().value).toBe('');
-        expect(fixture!.nativeElement.querySelector('.due-date-text')).toBeNull();
         expect(fixture!.nativeElement.querySelector('.due-date-clear')).toBeNull();
-        expect(fixture!.nativeElement.querySelector('.due-date-text.overdue')).toBeNull();
+        expect(fixture!.nativeElement.querySelector('.due-date-overdue')).toBeNull();
+        expect(dueDateInput().classList.contains('overdue')).toBe(false);
     });
 
     it('marks overdue due dates with distinct styling and leaves today or future dates normal', async () => {
@@ -1020,13 +1017,16 @@ describe('TodoDetailPageComponent due date', () => {
         vi.setSystemTime(now);
         await setup({ todo: { dueDate: '2026-12-14' } });
 
-        expect(fixture!.nativeElement.querySelector('.due-date-text')?.classList.contains('overdue')).toBe(true);
+        expect(dueDateInput().classList.contains('overdue')).toBe(true);
+        expect(fixture!.nativeElement.querySelector('.due-date-overdue')?.textContent).toContain('Overdue');
 
         setDueDate('2026-12-15');
-        expect(fixture!.nativeElement.querySelector('.due-date-text')?.classList.contains('overdue')).toBe(false);
+        expect(dueDateInput().classList.contains('overdue')).toBe(false);
+        expect(fixture!.nativeElement.querySelector('.due-date-overdue')).toBeNull();
 
         setDueDate('2026-12-16');
-        expect(fixture!.nativeElement.querySelector('.due-date-text')?.classList.contains('overdue')).toBe(false);
+        expect(dueDateInput().classList.contains('overdue')).toBe(false);
+        expect(fixture!.nativeElement.querySelector('.due-date-overdue')).toBeNull();
     });
 
     it('keeps the due-date field editable on a completed todo and saves a new date', async () => {
