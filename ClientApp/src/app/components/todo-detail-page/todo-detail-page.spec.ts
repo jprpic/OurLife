@@ -36,6 +36,7 @@ describe('TodoDetailPageComponent step checklist', () => {
         note: null,
         createdAt: '2026-01-01T00:00:00.000Z',
         completedAt: null,
+        dueDate: null,
         favorite: false,
     };
 
@@ -729,6 +730,7 @@ describe('TodoDetailPageComponent live completion window', () => {
             note: null,
             createdAt: '2026-12-15T11:00:00.000Z',
             completedAt: new Date(now - 2_000).toISOString(),
+            dueDate: null,
             favorite: false,
         };
         const routeParams = new BehaviorSubject(convertToParamMap({ id: completedTodo.id }));
@@ -781,6 +783,7 @@ describe('TodoDetailPageComponent live completion window', () => {
             note: null,
             createdAt: '2026-12-15T11:00:00.000Z',
             completedAt: new Date(now - 9_000).toISOString(),
+            dueDate: null,
             favorite: true,
         };
         const routeParams = new BehaviorSubject(convertToParamMap({ id: completedTodo.id }));

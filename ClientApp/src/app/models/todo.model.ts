@@ -6,6 +6,7 @@ export interface TodoItem {
     note?: string | null;
     createdAt: string;
     completedAt: string | null;
+    dueDate: string | null;
     favorite: boolean;
     syncStatus?: SyncState;
     pendingFields?: string[];

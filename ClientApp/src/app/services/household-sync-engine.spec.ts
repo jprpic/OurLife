@@ -1601,4 +1601,168 @@ describe('SupabaseHouseholdSyncRpcAdapter', () => {
         expect(todo.entities[0].fields).toMatchObject({ createdAt: '2026-12-01T08:30:00.000Z' });
         expect(shopping.entities[0].fields).toMatchObject({ createdAt: '2026-11-15T09:00:00.000Z' });
     });
+
+    it('sends due_date on a todo create and maps it back without shifting the calendar day', async () => {
+        const rpc = vi.fn(async () => ({
+            data: {
+                status: 'created',
+                entity_type: 'todo',
+                entity_id: 'external-todo',
+                household_id: scope.householdId,
+                server_revision: 1,
+                deleted_at: null,
+                fields: {
+                    title: 'Task',
+                    description: null,
+                    favorite: false,
+                    completed: false,
+                    created_at: '2026-12-01T08:30:00+00:00',
+                    due_date: '2026-12-31',
+                },
+            },
+            error: null,
+        }));
+        const adapter = new SupabaseHouseholdSyncRpcAdapter(createAuth(rpc));
+
+        const remote = await adapter.create(scope, syncEntity('todo', {
+            title: 'Task',
+            note: null,
+            createdAt: '2026-12-01T08:30:00.000Z',
+            completedAt: null,
+            dueDate: '2026-12-31',
+            favorite: false,
+        }), null, crypto.randomUUID());
+
+        expect(rpc).toHaveBeenCalledWith('sync_create_entity', expect.objectContaining({
+            p_entity_type: 'todo',
+            p_fields: expect.objectContaining({ due_date: '2026-12-31' }),
+        }));
+        expect(remote.fields).toMatchObject({ dueDate: '2026-12-31' });
+    });
+
+    it('sends due_date null on a todo create without a due date', async () => {
+        const rpc = vi.fn(async () => ({
+            data: {
+                status: 'created',
+                entity_type: 'todo',
+                entity_id: 'external-todo',
+                household_id: scope.householdId,
+                server_revision: 1,
+                deleted_at: null,
+                fields: {
+                    title: 'Task',
+                    description: null,
+                    favorite: false,
+                    completed: false,
+                    created_at: '2026-12-01T08:30:00+00:00',
+                    due_date: null,
+                },
+            },
+            error: null,
+        }));
+        const adapter = new SupabaseHouseholdSyncRpcAdapter(createAuth(rpc));
+
+        const remote = await adapter.create(scope, syncEntity('todo', {
+            title: 'Task',
+            note: null,
+            createdAt: '2026-12-01T08:30:00.000Z',
+            completedAt: null,
+            dueDate: null,
+            favorite: false,
+        }), null, crypto.randomUUID());
+
+        expect(rpc).toHaveBeenCalledWith('sync_create_entity', expect.objectContaining({
+            p_entity_type: 'todo',
+            p_fields: expect.objectContaining({ due_date: null }),
+        }));
+        expect(remote.fields).toMatchObject({ dueDate: null });
+    });
+
+    it('normalizes due_date from delta and snapshot payloads including missing values', async () => {
+        const rpc = vi.fn(async (_name: string, args: Record<string, unknown>) => {
+            const entityType = args['p_entity_type'];
+            return {
+                data: {
+                    status: 'ok',
+                    entity_type: entityType,
+                    entities: [{
+                        entity_type: entityType,
+                        entity_id: 'external-todo',
+                        household_id: scope.householdId,
+                        server_revision: 2,
+                        deleted_at: null,
+                        fields: {
+                            title: 'Task',
+                            description: null,
+                            favorite: false,
+                            completed: false,
+                            created_at: '2026-12-01T08:30:00+00:00',
+                            due_date: args['p_after_revision'] === 0 ? '2026-12-31' : null,
+                        },
+                    }],
+                    high_water_revision: 2,
+                },
+                error: null,
+            };
+        });
+        const adapter = new SupabaseHouseholdSyncRpcAdapter(createAuth(rpc));
+
+        const delta = await adapter.pullDelta(scope, 'todo', 0);
+        const snapshot = await adapter.pullSnapshot(scope, 'todo');
+
+        expect(delta.entities[0].fields).toMatchObject({ dueDate: '2026-12-31' });
+        expect(snapshot.entities[0].fields).toMatchObject({ dueDate: null });
+    });
+
+    it('maps a missing due_date to null on pull', async () => {
+        const rpc = vi.fn(async () => ({
+            data: {
+                status: 'ok',
+                entity_type: 'todo',
+                entities: [{
+                    entity_type: 'todo',
+                    entity_id: 'external-todo',
+                    household_id: scope.householdId,
+                    server_revision: 2,
+                    deleted_at: null,
+                    fields: {
+                        title: 'Task',
+                        description: null,
+                        favorite: false,
+                        completed: false,
+                        created_at: '2026-12-01T08:30:00+00:00',
+                    },
+                }],
+                high_water_revision: 2,
+            },
+            error: null,
+        }));
+        const adapter = new SupabaseHouseholdSyncRpcAdapter(createAuth(rpc));
+
+        const result = await adapter.pullDelta(scope, 'todo', 0);
+
+        expect(result.entities[0].fields).toMatchObject({ dueDate: null });
+    });
+
+    it('patches dueDate as due_date forwarding strings and null unchanged', async () => {
+        const rpc = vi.fn(async () => ({
+            data: { status: 'patched', server_revision: 3 },
+            error: null,
+        }));
+        const adapter = new SupabaseHouseholdSyncRpcAdapter(createAuth(rpc));
+
+        await adapter.patch(scope, 'todo', 'external-todo', 'dueDate', '2026-12-31');
+        await adapter.patch(scope, 'todo', 'external-todo', 'dueDate', null);
+
+        expect(rpc).toHaveBeenNthCalledWith(1, 'sync_patch_entity', expect.objectContaining({
+            p_entity_type: 'todo',
+            p_field_name: 'due_date',
+            p_field_value: '2026-12-31',
+        }));
+        expect(rpc).toHaveBeenNthCalledWith(2, 'sync_patch_entity', expect.objectContaining({
+            p_entity_type: 'todo',
+            p_field_name: 'due_date',
+            p_field_value: null,
+        }));
+    });
 });

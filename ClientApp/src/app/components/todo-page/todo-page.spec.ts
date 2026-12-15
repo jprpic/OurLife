@@ -30,6 +30,7 @@ describe('TodoPageComponent live completion window', () => {
             title: 'Nearly done',
             createdAt: '2026-12-15T11:00:00.000Z',
             completedAt: new Date(now - 9_000).toISOString(),
+            dueDate: null,
             favorite: false,
         };
         const service = {
@@ -97,6 +98,7 @@ describe('TodoPageComponent completion celebration', () => {
         title: 'Finish report',
         createdAt: '2026-12-15T11:00:00.000Z',
         completedAt: null,
+        dueDate: null,
         favorite: false,
     };
 

@@ -10,6 +10,7 @@ const doneTodo: TodoItem = {
     title: 'File paperwork',
     createdAt: '2026-01-01T00:00:00.000Z',
     completedAt: '2026-01-02T00:00:00.000Z',
+    dueDate: null,
     favorite: false,
 };
 

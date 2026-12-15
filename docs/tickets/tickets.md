@@ -65,16 +65,18 @@ Design: [Confetti celebration on successful completion — implementation design
 
 **Blocked by:** None — can start immediately
 
-- [ ] Todo items carry an optional calendar-date due date; creating a todo always sets no due date.
-- [ ] One shared helper formats due dates as DD-MM-YYYY and one shared helper detects overdue against an explicit "now".
-- [ ] Personal todos persist the due date locally without timezone shifting.
-- [ ] The Household schema has a nullable `due_date` date column, and create, patch, delta, and snapshot sync functions accept and return it in every todo field object.
-- [ ] The Household create-entity function returns `due_date` in created and idempotent responses and still rejects unknown fields.
-- [ ] The Household patch-entity function sets or clears `due_date` and still rejects unknown fields.
-- [ ] The client Household sync adapter sends `due_date` on create, normalizes `due_date` (including missing or null) on pull and create, and patches the due date only when it changes.
-- [ ] SQL tests cover todo creation with a due date, patching it on and clearing it, delta/snapshot inclusion, idempotent create response, and unknown-field rejection.
-- [ ] Service tests cover due date on create and update, due-date patch only on change, and pull normalization of `due_date` including missing values.
-- [ ] The migration is applied to the hosted Supabase project preserving existing data, with local migration filenames and hosted registry versions aligned; the local database is reset and the SQL test suite passes.
+Design: [Due-date model, helpers, and Household sync protocol — implementation design](./due-date-model-helpers-and-household-sync-protocol-implementation-design.md)
+
+- [x] Todo items carry an optional calendar-date due date; creating a todo always sets no due date.
+- [x] One shared helper formats due dates as DD-MM-YYYY and one shared helper detects overdue against an explicit "now".
+- [x] Personal todos persist the due date locally without timezone shifting.
+- [x] The Household schema has a nullable `due_date` date column, and create, patch, delta, and snapshot sync functions accept and return it in every todo field object.
+- [x] The Household create-entity function returns `due_date` in created and idempotent responses and still rejects unknown fields.
+- [x] The Household patch-entity function sets or clears `due_date` and still rejects unknown fields.
+- [x] The client Household sync adapter sends `due_date` on create, normalizes `due_date` (including missing or null) on pull and create, and patches the due date only when it changes.
+- [x] SQL tests cover todo creation with a due date, patching it on and clearing it, delta/snapshot inclusion, idempotent create response, and unknown-field rejection.
+- [x] Service tests cover due date on create and update, due-date patch only on change, and pull normalization of `due_date` including missing values.
+- [x] The migration is applied to the hosted Supabase project preserving existing data, with local migration filenames and hosted registry versions aligned; the local database is reset and the SQL test suite passes.
 
 ## Due date in the todo detail view
 

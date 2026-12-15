@@ -1315,6 +1315,7 @@ export class SupabaseHouseholdSyncRpcAdapter implements HouseholdSyncRpcAdapter 
                 favorite: fields['favorite'] === true,
                 completed: fields['completedAt'] !== null && fields['completedAt'] !== undefined,
                 created_at: fields['createdAt'],
+                due_date: fields['dueDate'] ?? null,
             };
         }
         if (entity.entityType === 'todo_step') {
@@ -1338,6 +1339,7 @@ export class SupabaseHouseholdSyncRpcAdapter implements HouseholdSyncRpcAdapter 
     private serverField(entityType: SyncEntityType, field: string): string {
         if (entityType === 'todo' && field === 'note') return 'description';
         if (entityType === 'todo' && field === 'completedAt') return 'completed';
+        if (entityType === 'todo' && field === 'dueDate') return 'due_date';
         if (entityType === 'shopping_item' && field === 'categoryId') return 'category_id';
         if (entityType === 'todo_step' && field === 'todoId') {
             throw new Error('A Household todo step cannot be moved to another parent.');
@@ -1391,6 +1393,7 @@ export class SupabaseHouseholdSyncRpcAdapter implements HouseholdSyncRpcAdapter 
                 title: String(fields['title']),
                 note: typeof fields['description'] === 'string' ? fields['description'] : null,
                 completedAt: fields['completed'] === true ? new Date().toISOString() : null,
+                dueDate: typeof fields['due_date'] === 'string' ? fields['due_date'] : null,
                 favorite: fields['favorite'] === true,
             };
             const createdAt = asIsoTimestamp(fields['created_at']);

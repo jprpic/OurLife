@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 
 import { ErrorHandler, signal } from '@angular/core';
-import { createStore, get } from 'idb-keyval';
+import { createStore, get, set } from 'idb-keyval';
 import { describe, expect, it, vi } from 'vitest';
 
 import { TodoItem } from '../models/todo.model';
@@ -260,6 +260,71 @@ describe('TodoService Household adapter', () => {
 
         patch.resolve({ serverRevision: 2 });
         await harness.engine.processHousehold(householdScope);
+    });
+
+    it('creates Household todos without a due date and patches only changed due dates', async () => {
+        const rpc = createRpc();
+        const harness = createHarness({ rpc });
+        const [todo] = await harness.service.addTodo('Due task');
+
+        expect(todo.dueDate).toBeNull();
+        expect(await harness.repository.listOutbox(householdScope))
+            .toMatchObject([{ kind: 'create', createFields: { dueDate: null } }]);
+        await harness.engine.processHousehold(householdScope);
+
+        vi.mocked(rpc.patch).mockClear();
+        const updated = await harness.service.updateTodo({ ...todo, dueDate: '2026-12-31' });
+        expect(updated[0].dueDate).toBe('2026-12-31');
+        await vi.waitFor(() => expect(rpc.patch).toHaveBeenCalledOnce());
+        expect(vi.mocked(rpc.patch).mock.calls.map((call) => [call[3], call[4]]))
+            .toEqual([['dueDate', '2026-12-31']]);
+        await harness.engine.processHousehold(householdScope);
+
+        vi.mocked(rpc.patch).mockClear();
+        await harness.service.updateTodo({ ...updated[0], title: 'Renamed task' });
+        await vi.waitFor(() => expect(rpc.patch).toHaveBeenCalledOnce());
+        expect(vi.mocked(rpc.patch).mock.calls.map((call) => call[3])).toEqual(['title']);
+        await harness.engine.processHousehold(householdScope);
+
+        vi.mocked(rpc.patch).mockClear();
+        const cleared = await harness.service.updateTodo({
+            ...(await harness.service.getTodos()).items[0],
+            dueDate: null,
+        });
+        expect(cleared[0].dueDate).toBeNull();
+        await vi.waitFor(() => expect(rpc.patch).toHaveBeenCalledOnce());
+        expect(vi.mocked(rpc.patch).mock.calls.map((call) => [call[3], call[4]]))
+            .toEqual([['dueDate', null]]);
+        await harness.engine.processHousehold(householdScope);
+    });
+
+    it('maps a pulled Household todo with no due date to null', async () => {
+        const rpc = createRpc({
+            pullDelta: vi.fn(async (_scope, entityType, afterRevision) => entityType === 'todo'
+                ? {
+                    status: 'ok' as const,
+                    entityType,
+                    entities: [createRemote('todo', 'remote-todo', {
+                        title: 'Remote task',
+                        note: null,
+                        createdAt: '2026-12-01T08:30:00.000Z',
+                        completedAt: null,
+                        favorite: false,
+                    }, 1)],
+                    highWaterRevision: 1,
+                }
+                : {
+                    status: 'ok' as const,
+                    entityType,
+                    entities: [],
+                    highWaterRevision: afterRevision,
+                }),
+        });
+        const harness = createHarness({ rpc });
+
+        await harness.engine.processHousehold(householdScope);
+
+        expect((await harness.service.getTodos()).items[0].dueDate).toBeNull();
     });
 
     it('completes and reopens a Household todo locally while preserving favorite', async () => {
@@ -712,6 +777,39 @@ describe('TodoService Personal adapter', () => {
         });
         const reopenedLongAgo = await service.toggleTodo(todo.id);
         expect(reopenedLongAgo[0]).toMatchObject({ completedAt: null, favorite: true });
+    });
+
+    it('creates Personal todos without a due date and persists due dates and clears across recreation', async () => {
+        const store = createStore(`todo-personal-${crypto.randomUUID()}`, 'test-store');
+        const service = new TodoService(store);
+        const [todo] = await service.addTodo('Due task');
+        expect(todo.dueDate).toBeNull();
+
+        await service.updateTodo({ ...todo, dueDate: '2026-12-31' });
+        const recreated = new TodoService(store);
+        expect((await recreated.getTodos()).items[0].dueDate).toBe('2026-12-31');
+
+        const [stored] = (await recreated.getTodos()).items;
+        await recreated.updateTodo({ ...stored, dueDate: null });
+        expect((await new TodoService(store).getTodos()).items[0].dueDate).toBeNull();
+    });
+
+    it('reads legacy Personal todos without a due date as null', async () => {
+        const store = createStore(`todo-personal-${crypto.randomUUID()}`, 'test-store');
+        await set('todos', [{
+            id: 'legacy-todo',
+            title: 'Legacy task',
+            note: null,
+            createdAt: '2026-12-01T08:30:00.000Z',
+            completedAt: null,
+            favorite: false,
+        }] as unknown as TodoItem[], store);
+        const service = new TodoService(store);
+
+        expect((await service.getTodos()).items[0]).toMatchObject({
+            id: 'legacy-todo',
+            dueDate: null,
+        });
     });
 });
 

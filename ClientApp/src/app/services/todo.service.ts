@@ -56,7 +56,13 @@ export class TodoService {
             };
         }
         const todos = await get<TodoItem[]>(todosKey, this.store);
-        return { source: 'personal', items: todos ?? [] };
+        return {
+            source: 'personal',
+            items: (todos ?? []).map((todo) => ({
+                ...todo,
+                dueDate: typeof todo.dueDate === 'string' ? todo.dueDate : null,
+            })),
+        };
     }
 
     async getTodoSteps(todoId: string): Promise<TodoStepReadResult> {
@@ -237,6 +243,7 @@ export class TodoService {
                 note: null,
                 createdAt: new Date().toISOString(),
                 completedAt: null,
+                dueDate: null,
                 favorite: false,
             });
             return (await this.getTodos()).items;
@@ -248,6 +255,7 @@ export class TodoService {
             note: null,
             createdAt: new Date().toISOString(),
             completedAt: null,
+            dueDate: null,
             favorite: false,
         };
         return this.saveTodos([todo, ...todos]);
@@ -266,7 +274,11 @@ export class TodoService {
             return (await this.getTodos()).items;
         }
         const todos = await this.readTodoItems();
-        const updatedTodo = { ...todo, title: capitalizeTodoTitle(todo.title) };
+        const updatedTodo = {
+            ...todo,
+            title: capitalizeTodoTitle(todo.title),
+            dueDate: typeof todo.dueDate === 'string' ? todo.dueDate : null,
+        };
         const updated = todos.map((item) => item.id === todo.id ? { ...item, ...updatedTodo } : item);
         return this.saveTodos(updated);
     }
@@ -379,6 +391,9 @@ export class TodoService {
         const completedAt = todo.completedAt ?? null;
         const currentCompletedAt = typeof fields['completedAt'] === 'string' ? fields['completedAt'] : null;
         if (completedAt !== currentCompletedAt) changes.push(['completedAt', completedAt]);
+        const dueDate = typeof todo.dueDate === 'string' ? todo.dueDate : null;
+        const currentDueDate = typeof fields['dueDate'] === 'string' ? fields['dueDate'] : null;
+        if (dueDate !== currentDueDate) changes.push(['dueDate', dueDate]);
         const favorite = todo.favorite === true;
         if (favorite !== (fields['favorite'] === true)) changes.push(['favorite', favorite]);
         return changes;
@@ -395,6 +410,7 @@ export class TodoService {
                 ? fields['createdAt']
                 : new Date().toISOString(),
             completedAt: typeof fields['completedAt'] === 'string' ? fields['completedAt'] : null,
+            dueDate: typeof fields['dueDate'] === 'string' ? fields['dueDate'] : null,
             favorite: fields['favorite'] === true,
             syncStatus: entity.syncStatus,
         };

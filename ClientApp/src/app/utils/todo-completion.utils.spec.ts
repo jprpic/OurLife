@@ -23,6 +23,7 @@ describe('todo-completion utils', () => {
             title: 'Write report',
             createdAt: '2026-12-15T11:00:00.000Z',
             completedAt: new Date(now - 9_999).toISOString(),
+            dueDate: null,
             favorite: false,
         };
         const atBoundary: TodoItem = {
@@ -42,6 +43,7 @@ describe('todo-completion utils', () => {
             title: 'Just completed',
             createdAt: '2026-12-15T11:00:00.000Z',
             completedAt: new Date(now).toISOString(),
+            dueDate: null,
             favorite: false,
         };
         const open: TodoItem = { ...justCompleted, completedAt: null };
@@ -53,10 +55,10 @@ describe('todo-completion utils', () => {
     });
 
     it('keeps favorites first in the active list while preserving creation order for non-favorites', () => {
-        const olderFavorite = { id: '1', title: 'Old favorite', createdAt: '2024-01-01T00:00:00.000Z', completedAt: null, favorite: true };
-        const newerNonFavorite = { id: '2', title: 'New task', createdAt: '2024-01-02T00:00:00.000Z', completedAt: null, favorite: false };
-        const olderNonFavorite = { id: '3', title: 'Older task', createdAt: '2023-12-31T00:00:00.000Z', completedAt: null, favorite: false };
-        const newerFavorite = { id: '4', title: 'New favorite', createdAt: '2024-01-03T00:00:00.000Z', completedAt: null, favorite: true };
+        const olderFavorite = { id: '1', title: 'Old favorite', createdAt: '2024-01-01T00:00:00.000Z', completedAt: null, dueDate: null, favorite: true };
+        const newerNonFavorite = { id: '2', title: 'New task', createdAt: '2024-01-02T00:00:00.000Z', completedAt: null, dueDate: null, favorite: false };
+        const olderNonFavorite = { id: '3', title: 'Older task', createdAt: '2023-12-31T00:00:00.000Z', completedAt: null, dueDate: null, favorite: false };
+        const newerFavorite = { id: '4', title: 'New favorite', createdAt: '2024-01-03T00:00:00.000Z', completedAt: null, dueDate: null, favorite: true };
 
         const sorted = sortActiveTodos([newerNonFavorite, olderFavorite, olderNonFavorite, newerFavorite], now);
 
@@ -64,8 +66,8 @@ describe('todo-completion utils', () => {
     });
 
     it('filters the active list by the completion window at the supplied now', () => {
-        const recent = { id: '1', title: 'Recent', createdAt: '2024-01-01T00:00:00.000Z', completedAt: new Date(now - 9_999).toISOString(), favorite: false };
-        const stale = { id: '2', title: 'Stale', createdAt: '2024-01-02T00:00:00.000Z', completedAt: new Date(now - 10_000).toISOString(), favorite: false };
+        const recent = { id: '1', title: 'Recent', createdAt: '2024-01-01T00:00:00.000Z', completedAt: new Date(now - 9_999).toISOString(), dueDate: null, favorite: false };
+        const stale = { id: '2', title: 'Stale', createdAt: '2024-01-02T00:00:00.000Z', completedAt: new Date(now - 10_000).toISOString(), dueDate: null, favorite: false };
 
         expect(sortActiveTodos([recent, stale], now).map((todo) => todo.id)).toEqual(['1']);
     });
