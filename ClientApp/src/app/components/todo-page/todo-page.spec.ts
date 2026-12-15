@@ -497,3 +497,64 @@ describe('TodoPageComponent due-date grouping', () => {
         expect(localStorage.getItem(TODO_GROUP_BY_DATE_STORAGE_KEY)).toBe('true');
     });
 });
+
+describe('TodoPageComponent calendar navigation', () => {
+    let fixture: ComponentFixture<TodoPageComponent> | null = null;
+
+    afterEach(() => {
+        fixture?.destroy();
+        fixture = null;
+        localStorage.clear();
+        vi.restoreAllMocks();
+        TestBed.resetTestingModule();
+    });
+
+    it('navigates to /calendar without options when the calendar button is activated', async () => {
+        const navigateByUrl = vi.fn().mockResolvedValue(true);
+        const service = {
+            getTodos: vi.fn().mockResolvedValue({
+                source: 'personal',
+                items: [{
+                    id: 'todo-1',
+                    title: 'Task 1',
+                    createdAt: '2026-12-15T10:00:00.000Z',
+                    completedAt: null,
+                    dueDate: null,
+                    favorite: false,
+                } satisfies TodoItem],
+            }),
+            addTodo: vi.fn(),
+            toggleTodo: vi.fn(),
+            toggleTodoFavorite: vi.fn(),
+            syncVersion: signal(0),
+        };
+
+        await TestBed.configureTestingModule({
+            imports: [TodoPageComponent],
+            providers: [
+                { provide: TodoService, useValue: service },
+                { provide: CompletionCelebrationService, useValue: { play: vi.fn() } },
+                { provide: Router, useValue: { navigateByUrl } },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'personal' }),
+                        memberships: signal([]),
+                        selectionStatus: signal('verified'),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(TodoPageComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        (fixture.nativeElement.querySelector('.calendar-button') as HTMLButtonElement).click();
+
+        expect(navigateByUrl).toHaveBeenCalledWith('/calendar');
+        expect(navigateByUrl.mock.calls[0]).toHaveLength(1);
+    });
+});

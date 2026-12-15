@@ -22,10 +22,15 @@ export class TodoListComponent {
     readonly todoFavoriteToggled = output<string>();
     readonly todoSelected = output<string>();
     readonly groupingToggled = output<boolean>();
+    readonly calendarOpened = output<void>();
     protected readonly groups = computed(() => groupTodosByDueDate(this.todos(), this.now()));
 
     protected toggleGrouping(): void {
         this.groupingToggled.emit(!this.grouped());
+    }
+
+    protected openCalendar(): void {
+        this.calendarOpened.emit();
     }
 
     protected activateTodo(id: string): void {

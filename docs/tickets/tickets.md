@@ -48,16 +48,18 @@ Design: [Calendar screen](./calendar-screen-implementation-design.md)
 
 ## Open the calendar from the active list
 
+Design: [Open the calendar from the active list](./open-the-calendar-from-the-active-list-implementation-design.md)
+
 **Why:** Users need a discoverable entry point to the calendar where they already view their active list.
 
 **What to build:** The todo list component gains a circular, icon-only calendar button immediately to the right of the `On the list` heading, with the accessible name `Open calendar`. It is not a toggle, exposes no pressed state, does not read or change the grouping preference, renders in both flat and grouped modes, and stays visible when the active list is empty. The list remains presentational and emits a calendar-navigation output; the todo page owns the routing action and navigates to `/calendar`.
 
 **Blocked by:** Calendar screen
 
-- [ ] The calendar button renders immediately right of the `On the list` heading as a circular icon-only button with the accessible name `Open calendar`.
-- [ ] The button has no pressed state, does not change grouping output or preference, and renders in flat mode, grouped mode, and when the active list is empty.
-- [ ] Activating the button emits the calendar-navigation output, and the todo page navigates to `/calendar`.
-- [ ] Extended rendered todo list tests cover placement, accessible name, non-toggle semantics, visibility in both grouping modes and with an empty list, and emitting calendar navigation without changing grouping.
+- [x] The calendar button renders immediately right of the `On the list` heading as a circular icon-only button with the accessible name `Open calendar`.
+- [x] The button has no pressed state, does not change grouping output or preference, and renders in flat mode, grouped mode, and when the active list is empty.
+- [x] Activating the button emits the calendar-navigation output, and the todo page navigates to `/calendar`.
+- [x] Extended rendered todo list tests cover placement, accessible name, non-toggle semantics, visibility in both grouping modes and with an empty list, and emitting calendar navigation without changing grouping.
 
 ## Calendar-to-detail round trip
 

@@ -10,7 +10,8 @@
 
     <app-todo-list [todos]="activeTodos()" [now]="now()" [grouped]="groupByDate()"
         (groupingToggled)="setGroupByDate($event)" (todoToggled)="toggleTodo($event)"
-        (todoFavoriteToggled)="toggleTodoFavorite($event)" (todoSelected)="openTodo($event)"></app-todo-list>
+        (todoFavoriteToggled)="toggleTodoFavorite($event)" (todoSelected)="openTodo($event)"
+        (calendarOpened)="openCalendar()"></app-todo-list>
     <app-todo-archive [todos]="archivedTodos()" [visibleCount]="archivePageSize()" (todoSelected)="openTodo($event)"
         (loadMore)="loadMore()"></app-todo-archive>
 </section>

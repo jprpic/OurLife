@@ -105,6 +105,11 @@ export class TodoPageComponent {
     protected openTodo(id: string): void {
         this.router.navigateByUrl(`/todo/${id}`);
     }
+
+    protected openCalendar(): void {
+        this.router.navigateByUrl('/calendar');
+    }
+
     protected setGroupByDate(grouped: boolean): void {
         this.groupByDate.set(grouped);
         writeGroupByDatePreference(grouped);

@@ -259,4 +259,56 @@ describe('TodoListComponent', () => {
 
         expect(headings()).toEqual(['Overdue', 'Today']);
     });
+
+    describe('calendar button', () => {
+        function calendarButton(): HTMLButtonElement {
+            return fixture.nativeElement.querySelector('.calendar-button') as HTMLButtonElement;
+        }
+
+        it('renders immediately right of the active heading as a circular icon-only button named Open calendar', async () => {
+            await render([todo]);
+
+            const heading = fixture.nativeElement.querySelector('#active-heading') as HTMLElement;
+            const button = calendarButton();
+            expect(heading?.textContent?.trim()).toBe('On the list');
+            expect(heading.nextElementSibling).toBe(button);
+            expect(button.tagName).toBe('BUTTON');
+            expect(button.getAttribute('type')).toBe('button');
+            expect(button.getAttribute('aria-label')).toBe('Open calendar');
+            expect(button.textContent?.trim()).toBe('');
+            expect(button.getAttribute('aria-pressed')).toBeNull();
+            const svg = button.querySelector('svg') as SVGElement;
+            expect(svg.getAttribute('aria-hidden')).toBe('true');
+            expect(svg.getAttribute('focusable')).toBe('false');
+        });
+
+        it('renders in flat mode, grouped mode, and with an empty list', async () => {
+            await render([todo]);
+            expect(calendarButton()).not.toBeNull();
+
+            fixture.componentRef.setInput('grouped', true);
+            fixture.detectChanges();
+            expect(calendarButton()).not.toBeNull();
+
+            fixture.componentRef.setInput('todos', []);
+            fixture.detectChanges();
+            expect(calendarButton()).not.toBeNull();
+            expect(fixture.nativeElement.querySelector('.empty-state')).not.toBeNull();
+            expect(calendarButton().getAttribute('aria-pressed')).toBeNull();
+        });
+
+        it('emits calendarOpened once without changing grouping state or emitting groupingToggled', async () => {
+            await render([todo]);
+            const calendarSpy = vi.fn();
+            const groupingSpy = vi.fn();
+            fixture.componentInstance.calendarOpened.subscribe(calendarSpy);
+            fixture.componentInstance.groupingToggled.subscribe(groupingSpy);
+
+            calendarButton().click();
+
+            expect(calendarSpy).toHaveBeenCalledTimes(1);
+            expect(groupingSpy).not.toHaveBeenCalled();
+            expect(calendarButton().getAttribute('aria-pressed')).toBeNull();
+        });
+    });
 });
