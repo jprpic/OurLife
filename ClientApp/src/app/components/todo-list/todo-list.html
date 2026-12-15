@@ -19,6 +19,10 @@
                 @if (todo.completedAt) { <app-todo-control-icon name="check" /> }
             </button>
             <span class="todo-title">{{ todo.title }}</span>
+            @if (todo.dueDate) {
+            <span class="todo-due-date" [class.overdue]="isDueDateOverdue(todo)">{{ formatDueDate(todo.dueDate)
+                }}</span>
+            }
             <app-sync-status [state]="todo.syncStatus" [entityType]="'todo'" />
             <button class="todo-favorite" type="button"
                 [attr.aria-label]="todo.favorite ? 'Remove favorite from ' + todo.title : 'Mark ' + todo.title + ' favorite'"

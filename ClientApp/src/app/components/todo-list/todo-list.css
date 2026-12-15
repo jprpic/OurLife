@@ -62,6 +62,18 @@ h2 {
     overflow-wrap: anywhere;
 }
 
+.todo-due-date {
+    flex: 0 0 auto;
+    color: var(--text-muted);
+    font: 400 .78rem/1.2 Arial, sans-serif;
+    white-space: nowrap;
+}
+
+.todo-due-date.overdue {
+    color: var(--danger);
+    font-weight: 700;
+}
+
 .todo-row:focus-visible {
     outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
@@ -130,7 +142,7 @@ h2 {
     color: var(--text-muted);
 }
 
-.is-complete>span {
+.is-complete .todo-title {
     text-decoration: line-through;
 }
 

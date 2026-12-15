@@ -8,7 +8,7 @@
         <button type="submit" aria-label="Add task">+</button>
     </form>
 
-    <app-todo-list [todos]="activeTodos()" (todoToggled)="toggleTodo($event)"
+    <app-todo-list [todos]="activeTodos()" [now]="now()" (todoToggled)="toggleTodo($event)"
         (todoFavoriteToggled)="toggleTodoFavorite($event)" (todoSelected)="openTodo($event)"></app-todo-list>
     <app-todo-archive [todos]="archivedTodos()" [visibleCount]="archivePageSize()" (todoSelected)="openTodo($event)"
         (loadMore)="loadMore()"></app-todo-archive>

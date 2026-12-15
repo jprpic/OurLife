@@ -21,10 +21,13 @@ describe('TodoListComponent', () => {
         vi.restoreAllMocks();
     });
 
-    async function render(items: TodoItem[]): Promise<void> {
+    const localNoon = new Date(2026, 11, 15, 12).getTime();
+
+    async function render(items: TodoItem[], now: number = localNoon): Promise<void> {
         await TestBed.configureTestingModule({ imports: [TodoListComponent] }).compileComponents();
         fixture = TestBed.createComponent(TodoListComponent);
         fixture.componentRef.setInput('todos', items);
+        fixture.componentRef.setInput('now', now);
         fixture.detectChanges();
     }
 
@@ -76,5 +79,44 @@ describe('TodoListComponent', () => {
 
         expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
         expect(fixture.nativeElement.querySelector('.sync-detail')).toBeNull();
+    });
+
+    it('renders a DD-MM-YYYY due label without overdue styling for a future due date', async () => {
+        await render([{ ...todo, dueDate: '2026-12-31' }]);
+
+        const label = fixture.nativeElement.querySelector('.todo-due-date') as HTMLElement | null;
+        expect(label?.textContent?.trim()).toBe('31-12-2026');
+        expect(label?.classList.contains('overdue')).toBe(false);
+    });
+
+    it('marks an active row overdue when the due date is before today', async () => {
+        await render([{ ...todo, dueDate: '2026-12-14' }]);
+
+        expect(fixture.nativeElement.querySelector('.todo-due-date')?.classList.contains('overdue')).toBe(true);
+    });
+
+    it('treats today and future due dates as normal due dates', async () => {
+        await render([{ ...todo, dueDate: '2026-12-15' }]);
+        expect(fixture.nativeElement.querySelector('.todo-due-date')?.classList.contains('overdue')).toBe(false);
+
+        fixture.componentRef.setInput('todos', [{ ...todo, dueDate: '2026-12-16' }]);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.todo-due-date')?.classList.contains('overdue')).toBe(false);
+    });
+
+    it('renders no due label when a todo has no due date', async () => {
+        await render([{ ...todo, dueDate: null }]);
+
+        expect(fixture.nativeElement.querySelector('.todo-due-date')).toBeNull();
+    });
+
+    it('re-evaluates overdue styling when the clock rolls to the next local day', async () => {
+        await render([{ ...todo, dueDate: '2026-12-15' }]);
+        expect(fixture.nativeElement.querySelector('.todo-due-date')?.classList.contains('overdue')).toBe(false);
+
+        fixture.componentRef.setInput('now', new Date(2026, 11, 16, 0, 0, 1).getTime());
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.todo-due-date')?.classList.contains('overdue')).toBe(true);
     });
 });

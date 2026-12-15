@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 
 import { TodoItem } from '../../models/todo.model';
+import { formatTodoDueDate, isTodoDueDateOverdue } from '../../utils/todo-due-date.utils';
 import { SyncStatusComponent } from '../sync-status/sync-status';
 import { TodoControlIconComponent } from '../todo-control-icon/todo-control-icon';
 
@@ -13,6 +14,7 @@ import { TodoControlIconComponent } from '../todo-control-icon/todo-control-icon
 })
 export class TodoListComponent {
     readonly todos = input.required<TodoItem[]>();
+    readonly now = input.required<number>();
     readonly todoToggled = output<string>();
     readonly todoFavoriteToggled = output<string>();
     readonly todoSelected = output<string>();
@@ -29,5 +31,13 @@ export class TodoListComponent {
     protected toggleFavorite(id: string, event?: Event): void {
         event?.stopPropagation();
         this.todoFavoriteToggled.emit(id);
+    }
+
+    protected formatDueDate(dueDate: string): string {
+        return formatTodoDueDate(dueDate);
+    }
+
+    protected isDueDateOverdue(todo: TodoItem): boolean {
+        return isTodoDueDateOverdue(todo.dueDate, this.now());
     }
 }

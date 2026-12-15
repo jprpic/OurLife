@@ -103,10 +103,12 @@ Design: [Due date in the todo detail view — implementation design](./due-date-
 
 **Blocked by:** Due-date model, helpers, and Household sync protocol
 
-- [ ] Active list rows render a compact DD-MM-YYYY due label when a due date is set.
-- [ ] Active list rows with an overdue due date receive distinct styling; today or future dates display as normal due dates.
-- [ ] Active list rows without a due date render no extra label.
-- [ ] Done archive rows are unchanged and show no due dates.
-- [ ] Active list sorting is unchanged: favorites first, then newest creation time.
-- [ ] Rendered list tests cover due-label rendering, overdue styling, and the no-label case.
-- [ ] The remaining due-date feedback item is ticked once this ticket lands.
+Design: [Due-date label and overdue styling on active list rows — implementation design](./due-date-label-and-overdue-styling-on-active-list-rows-implementation-design.md)
+
+- [x] Active list rows render a compact DD-MM-YYYY due label when a due date is set.
+- [x] Active list rows with an overdue due date receive distinct styling; today or future dates display as normal due dates.
+- [x] Active list rows without a due date render no extra label.
+- [x] Done archive rows are unchanged and show no due dates.
+- [x] Active list sorting is unchanged: favorites first, then newest creation time.
+- [x] Rendered list tests cover due-label rendering, overdue styling, and the no-label case.
+- [x] The remaining due-date feedback item is ticked once this ticket lands.
