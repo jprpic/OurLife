@@ -7,6 +7,7 @@ import { interval } from 'rxjs';
 import { PointerReorderDirective } from '../../directives/pointer-reorder.directive';
 import { TodoItem } from '../../models/todo.model';
 import { TodoStep } from '../../models/todo-step.model';
+import { CompletionCelebrationService } from '../../services/completion-celebration.service';
 import { HouseholdContextService } from '../../services/household-context.service';
 import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
@@ -28,6 +29,7 @@ export class TodoDetailPageComponent {
     private readonly destroyRef = inject(DestroyRef);
     protected readonly router = inject(Router);
     private readonly todoService = inject(TodoService);
+    private readonly celebration = inject(CompletionCelebrationService);
     private readonly context = inject(HouseholdContextService);
     private routeLoadSequence = 0;
     protected readonly todo = signal<TodoItem | null>(null);
@@ -225,11 +227,13 @@ export class TodoDetailPageComponent {
     protected async toggleComplete(): Promise<void> {
         const current = this.todo();
         if (!current) return;
-        const updated = toggleTodoCompletion(current, !current.completedAt);
+        const wasActive = !current.completedAt;
+        const updated = toggleTodoCompletion(current, wasActive);
         try {
             await this.todoService.updateTodo(updated);
             this.todo.set(updated);
             this.error.set(null);
+            if (wasActive) this.celebration.play();
         } catch (error) {
             this.todo.set(current);
             this.setError(error);

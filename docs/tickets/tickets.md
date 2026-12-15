@@ -46,14 +46,16 @@ Design: [Favorite survives completion, archiving, and reopening — implementati
 
 **Blocked by:** 10-second completion window with live refresh
 
-- [ ] Completing an active todo from the overview list plays one confetti burst only after the completion write succeeds.
-- [ ] Completing an active todo from the detail view plays one confetti burst only after the completion write succeeds.
-- [ ] A failed completion write plays no confetti.
-- [ ] Reopening a completed todo plays no confetti.
-- [ ] Completing a todo step plays no confetti.
-- [ ] Reduced-motion users get no confetti animation.
-- [ ] The confetti library and its tuning parameters are accessed only through a single injectable completion-celebration service.
-- [ ] Component tests provide a spy celebration service and assert call counts at that boundary; the third-party library itself is not unit-tested.
+Design: [Confetti celebration on successful completion — implementation design](./confetti-celebration-on-successful-completion-implementation-design.md)
+
+- [x] Completing an active todo from the overview list plays one confetti burst only after the completion write succeeds.
+- [x] Completing an active todo from the detail view plays one confetti burst only after the completion write succeeds.
+- [x] A failed completion write plays no confetti.
+- [x] Reopening a completed todo plays no confetti.
+- [x] Completing a todo step plays no confetti.
+- [x] Reduced-motion users get no confetti animation.
+- [x] The confetti library and its tuning parameters are accessed only through a single injectable completion-celebration service.
+- [x] Component tests provide a spy celebration service and assert call counts at that boundary; the third-party library itself is not unit-tested.
 
 ## Due-date model, helpers, and Household sync protocol
 

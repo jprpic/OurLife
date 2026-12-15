@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TodoItem } from '../../models/todo.model';
 import { TodoStep } from '../../models/todo-step.model';
+import { CompletionCelebrationService } from '../../services/completion-celebration.service';
 import { TodoService } from '../../services/todo.service';
 import { TodoDetailPageComponent } from './todo-detail-page';
 
@@ -15,6 +16,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     let routeParams: BehaviorSubject<ParamMap>;
     let router: { navigateByUrl: ReturnType<typeof vi.fn> };
     let syncVersion: WritableSignal<number>;
+    let celebration: { play: ReturnType<typeof vi.fn> };
     let service: {
         getTodos: ReturnType<typeof vi.fn>;
         getTodoSteps: ReturnType<typeof vi.fn>;
@@ -63,6 +65,7 @@ describe('TodoDetailPageComponent step checklist', () => {
         routeParams = new BehaviorSubject(convertToParamMap({ id: todo.id }));
         router = { navigateByUrl: vi.fn() };
         syncVersion = signal(0);
+        celebration = { play: vi.fn() };
         service = {
             getTodos: vi.fn().mockResolvedValue({ source: 'personal', items: [todo] }),
             getTodoSteps: vi.fn().mockResolvedValue({ source: 'personal', items: [firstStep] }),
@@ -82,6 +85,7 @@ describe('TodoDetailPageComponent step checklist', () => {
                 { provide: ActivatedRoute, useValue: { paramMap: routeParams } },
                 { provide: Router, useValue: router },
                 { provide: TodoService, useValue: service },
+                { provide: CompletionCelebrationService, useValue: celebration },
             ],
         }).compileComponents();
 
@@ -659,6 +663,49 @@ describe('TodoDetailPageComponent step checklist', () => {
         expect(fixture.nativeElement.querySelector('.sync-detail')).toBeNull();
         expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
     });
+
+    it('plays once only after completing an active todo resolves', async () => {
+        let resolveUpdate!: (todos: TodoItem[]) => void;
+        service.updateTodo.mockImplementation(() => new Promise((resolve) => {
+            resolveUpdate = resolve;
+        }));
+
+        const toggle = fixture.nativeElement.querySelector('.checkbox-row .todo-toggle') as HTMLButtonElement;
+        toggle.click();
+        await Promise.resolve();
+        fixture.detectChanges();
+
+        expect(celebration.play).not.toHaveBeenCalled();
+
+        resolveUpdate([{ ...todo, completedAt: new Date().toISOString() }]);
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(celebration.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('plays no confetti when the completion write fails', async () => {
+        service.updateTodo.mockRejectedValue(new Error('write failed'));
+
+        const toggle = fixture.nativeElement.querySelector('.checkbox-row .todo-toggle') as HTMLButtonElement;
+        toggle.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(celebration.play).not.toHaveBeenCalled();
+    });
+
+    it('plays no confetti when completing a step', async () => {
+        service.toggleTodoStep.mockResolvedValue({ ...firstStep, completed: true });
+
+        const stepToggle = fixture.nativeElement.querySelector('.step-toggle') as HTMLButtonElement;
+        stepToggle.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(service.toggleTodoStep).toHaveBeenCalledWith(firstStep.id);
+        expect(celebration.play).not.toHaveBeenCalled();
+    });
 });
 
 describe('TodoDetailPageComponent live completion window', () => {
@@ -669,6 +716,58 @@ describe('TodoDetailPageComponent live completion window', () => {
         fixture = null;
         vi.useRealTimers();
         TestBed.resetTestingModule();
+    });
+
+    it('plays no confetti when reopening a completed todo', async () => {
+        const now = Date.parse('2026-12-15T12:00:00.000Z');
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        vi.setSystemTime(now);
+
+        const completedTodo: TodoItem = {
+            id: 'todo-1',
+            title: 'Finished task',
+            note: null,
+            createdAt: '2026-12-15T11:00:00.000Z',
+            completedAt: new Date(now - 2_000).toISOString(),
+            favorite: false,
+        };
+        const routeParams = new BehaviorSubject(convertToParamMap({ id: completedTodo.id }));
+        const celebration = { play: vi.fn() };
+        const service = {
+            getTodos: vi.fn().mockResolvedValue({ source: 'personal', items: [completedTodo] }),
+            getTodoSteps: vi.fn().mockResolvedValue({ source: 'personal', items: [] }),
+            updateTodo: vi.fn().mockResolvedValue([{ ...completedTodo, completedAt: null }]),
+            deleteTodo: vi.fn(),
+            addTodoStep: vi.fn(),
+            toggleTodoStep: vi.fn(),
+            updateTodoStepTitle: vi.fn(),
+            deleteTodoStep: vi.fn(),
+            reorderTodoSteps: vi.fn(),
+            syncVersion: signal(0),
+        };
+
+        await TestBed.configureTestingModule({
+            imports: [TodoDetailPageComponent],
+            providers: [
+                { provide: ActivatedRoute, useValue: { paramMap: routeParams } },
+                { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+                { provide: TodoService, useValue: service },
+                { provide: CompletionCelebrationService, useValue: celebration },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(TodoDetailPageComponent);
+        fixture.detectChanges();
+        await vi.waitFor(() => expect(fixture!.nativeElement.querySelector('#todo-detail-title')).not.toBeNull());
+        fixture.detectChanges();
+
+        const reopen = fixture.nativeElement.querySelector('.checkbox-row .todo-toggle') as HTMLButtonElement;
+        reopen.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(service.updateTodo).toHaveBeenCalledTimes(1);
+        expect(celebration.play).not.toHaveBeenCalled();
     });
 
     it('hides the favorite star when the one-second clock crosses ten seconds after completion', async () => {

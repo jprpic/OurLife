@@ -5,6 +5,7 @@ import { interval } from 'rxjs';
 
 import { TodoItem } from '../../models/todo.model';
 import { HouseholdContextService } from '../../services/household-context.service';
+import { CompletionCelebrationService } from '../../services/completion-celebration.service';
 import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { isTodoDone, sortActiveTodos } from '../../utils/todo-completion.utils';
@@ -20,6 +21,7 @@ import { TodoListComponent } from '../todo-list/todo-list';
 })
 export class TodoPageComponent {
     private readonly todoService = inject(TodoService);
+    private readonly celebration = inject(CompletionCelebrationService);
     private readonly context = inject(HouseholdContextService);
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
@@ -61,9 +63,12 @@ export class TodoPageComponent {
     }
 
     protected async toggleTodo(id: string): Promise<void> {
+        const target = this.todos().find((todo) => todo.id === id);
+        const wasActive = !!target && !target.completedAt;
         try {
             this.todos.set(await this.todoService.toggleTodo(id));
             this.error.set(null);
+            if (wasActive) this.celebration.play();
         } catch (error) {
             this.setError(error);
         }
