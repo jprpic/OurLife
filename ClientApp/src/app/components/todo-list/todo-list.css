@@ -23,6 +23,12 @@ h2 {
     letter-spacing: -.04em;
 }
 
+.section-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
 .count {
     display: grid;
     width: 30px;
@@ -32,6 +38,47 @@ h2 {
     color: var(--accent);
     background: var(--accent-soft);
     font: 700 .8rem Arial, sans-serif;
+}
+
+.group-toggle {
+    padding: 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    color: var(--text-muted);
+    background: transparent;
+    font: 700 .72rem/1.2 Arial, sans-serif;
+    letter-spacing: .04em;
+    cursor: pointer;
+}
+
+.group-toggle[aria-pressed='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.group-toggle:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+.due-date-group {
+    display: grid;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.due-date-group:first-of-type {
+    margin-top: 0;
+}
+
+.due-date-group h3 {
+    position: static;
+    margin: 0;
+    color: var(--text-muted);
+    font: 700 .78rem/1.2 Arial, sans-serif;
+    letter-spacing: .06em;
+    text-transform: uppercase;
 }
 
 .todo-list {

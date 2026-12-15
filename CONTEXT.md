@@ -80,3 +80,9 @@ The number of completed steps out of the total steps in a todo.
 
 **Todo detail view**:
 A dedicated place to inspect and edit a todo item. Opening the detail view is separate from the completion action; the completion radio remains the direct way to mark a task done.
+
+**Calendar view**:
+A month overview of active todo items that have a due date, each placed on its due date, with the selected day's active todos listed beneath the month. Overdue todos stay on their actual due date and are visually marked as overdue; opening a todo from the calendar opens its detail view. _Avoid_: Schedule screen, planner, date picker.
+
+**Selected day**:
+The calendar day whose active due todos are listed beneath the month overview. Opening the calendar selects today unless the user is returning to a specific day. _Avoid_: Active day, focused day.

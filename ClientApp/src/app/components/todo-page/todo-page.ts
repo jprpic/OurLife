@@ -12,6 +12,24 @@ import { isTodoDone, sortActiveTodos } from '../../utils/todo-completion.utils';
 import { TodoArchiveComponent } from '../todo-archive/todo-archive';
 import { TodoListComponent } from '../todo-list/todo-list';
 
+export const TODO_GROUP_BY_DATE_STORAGE_KEY = 'ourlife-todo-group-by-date';
+
+function readGroupByDatePreference(): boolean {
+    try {
+        return window.localStorage.getItem(TODO_GROUP_BY_DATE_STORAGE_KEY) === 'true';
+    } catch {
+        return false;
+    }
+}
+
+function writeGroupByDatePreference(grouped: boolean): void {
+    try {
+        window.localStorage.setItem(TODO_GROUP_BY_DATE_STORAGE_KEY, grouped ? 'true' : 'false');
+    } catch {
+        // Storage is best-effort; the session toggle still applies.
+    }
+}
+
 @Component({
     selector: 'app-todo-page',
     standalone: true,
@@ -30,6 +48,7 @@ export class TodoPageComponent {
     protected readonly now = signal(Date.now());
     protected readonly error = signal<string | null>(null);
     protected readonly archivePageSize = signal(10);
+    protected readonly groupByDate = signal(readGroupByDatePreference());
     protected readonly activeTodos = computed(() => sortActiveTodos(this.todos(), this.now()));
     protected readonly archivedTodos = computed(() => this.todos()
         .filter((todo) => isTodoDone(todo, this.now()))
@@ -85,6 +104,10 @@ export class TodoPageComponent {
 
     protected openTodo(id: string): void {
         this.router.navigateByUrl(`/todo/${id}`);
+    }
+    protected setGroupByDate(grouped: boolean): void {
+        this.groupByDate.set(grouped);
+        writeGroupByDatePreference(grouped);
     }
 
     protected loadMore(): void { this.archivePageSize.update((size) => size + 10); }

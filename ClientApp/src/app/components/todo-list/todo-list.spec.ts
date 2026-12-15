@@ -23,11 +23,12 @@ describe('TodoListComponent', () => {
 
     const localNoon = new Date(2026, 11, 15, 12).getTime();
 
-    async function render(items: TodoItem[], now: number = localNoon): Promise<void> {
+    async function render(items: TodoItem[], now: number = localNoon, grouped = false): Promise<void> {
         await TestBed.configureTestingModule({ imports: [TodoListComponent] }).compileComponents();
         fixture = TestBed.createComponent(TodoListComponent);
         fixture.componentRef.setInput('todos', items);
         fixture.componentRef.setInput('now', now);
+        fixture.componentRef.setInput('grouped', grouped);
         fixture.detectChanges();
     }
 
@@ -118,5 +119,144 @@ describe('TodoListComponent', () => {
         fixture.detectChanges();
 
         expect(fixture.nativeElement.querySelector('.todo-due-date')?.classList.contains('overdue')).toBe(true);
+    });
+
+    it('renders the Group by date toggle before the count, unpressed by default, even with an empty list', async () => {
+        await render([]);
+
+        const toggle = fixture.nativeElement.querySelector('.section-actions .group-toggle') as HTMLButtonElement;
+        const count = fixture.nativeElement.querySelector('.section-actions .count') as HTMLElement;
+        expect(toggle?.textContent?.trim()).toBe('Group by date');
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
+        expect(toggle.nextElementSibling).toBe(count);
+        expect(fixture.nativeElement.querySelector('.empty-state')).not.toBeNull();
+    });
+
+    it('emits the next grouping state when the toggle is clicked', async () => {
+        await render([todo]);
+        const spy = vi.fn();
+        fixture.componentInstance.groupingToggled.subscribe(spy);
+
+        (fixture.nativeElement.querySelector('.group-toggle') as HTMLButtonElement).click();
+        expect(spy).toHaveBeenLastCalledWith(true);
+
+        fixture.componentRef.setInput('grouped', true);
+        fixture.detectChanges();
+        (fixture.nativeElement.querySelector('.group-toggle') as HTMLButtonElement).click();
+        expect(spy).toHaveBeenLastCalledWith(false);
+    });
+
+    it('swaps the section label between Today and By due date while keeping the heading and count', async () => {
+        await render([todo, { ...todo, id: 'todo-2' }]);
+        expect(fixture.nativeElement.querySelector('.section-label')?.textContent?.trim()).toBe('Today');
+        expect(fixture.nativeElement.querySelector('#active-heading')?.textContent?.trim()).toBe('On the list');
+        expect(fixture.nativeElement.querySelector('.count')?.textContent?.trim()).toBe('2');
+
+        fixture.componentRef.setInput('grouped', true);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.section-label')?.textContent?.trim()).toBe('By due date');
+        expect(fixture.nativeElement.querySelector('#active-heading')?.textContent?.trim()).toBe('On the list');
+        expect(fixture.nativeElement.querySelector('.count')?.textContent?.trim()).toBe('2');
+    });
+
+    it('renders accessible due-date group sections with headings in order and no per-group counts', async () => {
+        await render([
+            { ...todo, id: 'overdue', dueDate: '2026-12-14' },
+            { ...todo, id: 'today', dueDate: '2026-12-15' },
+            { ...todo, id: 'tomorrow', dueDate: '2026-12-16' },
+            { ...todo, id: 'later', dueDate: '2026-12-17' },
+            { ...todo, id: 'undated', dueDate: null },
+        ], localNoon, true);
+
+        const sections = Array.from(
+            fixture.nativeElement.querySelectorAll('.due-date-group') as NodeListOf<HTMLElement>,
+        );
+        expect(sections.map((section) => section.querySelector('h3')?.textContent?.trim())).toEqual([
+            'Overdue',
+            'Today',
+            'Tomorrow',
+            'Thursday',
+            'No due date',
+        ]);
+        expect(sections).toHaveLength(5);
+        for (const section of sections) {
+            const heading = section.querySelector('h3') as HTMLElement;
+            expect(heading.tagName).toBe('H3');
+            expect(section.getAttribute('aria-labelledby')).toBe(heading.id);
+            expect(section.querySelectorAll('ul.todo-list')).toHaveLength(1);
+            expect(section.querySelector('.count')).toBeNull();
+            expect(getComputedStyle(heading).position).not.toBe('sticky');
+        }
+        expect(fixture.nativeElement.querySelector('h2#active-heading')?.textContent?.trim()).toBe('On the list');
+    });
+
+    it('shows due labels and overdue styling only in the overdue group while grouped', async () => {
+        await render([
+            { ...todo, id: 'overdue', title: 'Overdue task', dueDate: '2026-12-14' },
+            { ...todo, id: 'today', title: 'Today task', dueDate: '2026-12-15' },
+            { ...todo, id: 'undated', title: 'Undated task', dueDate: null },
+        ], localNoon, true);
+
+        const sections = Array.from(
+            fixture.nativeElement.querySelectorAll('.due-date-group') as NodeListOf<HTMLElement>,
+        );
+        const overdueSection = sections.find((section) => section.querySelector('h3')?.textContent?.trim() === 'Overdue')!;
+        const overdueLabel = overdueSection.querySelector('.todo-due-date') as HTMLElement;
+        expect(overdueLabel.textContent?.trim()).toBe('14-12-2026');
+        expect(overdueLabel.classList.contains('overdue')).toBe(true);
+
+        for (const section of sections.filter((candidate) => candidate !== overdueSection)) {
+            expect(section.querySelector('.todo-due-date')).toBeNull();
+        }
+    });
+
+    it('renders the existing empty state and no group sections while grouped with an empty list', async () => {
+        await render([], localNoon, true);
+
+        expect(fixture.nativeElement.querySelector('.empty-state')).not.toBeNull();
+        expect(fixture.nativeElement.querySelectorAll('.due-date-group')).toHaveLength(0);
+        expect(fixture.nativeElement.querySelector('.group-toggle')).not.toBeNull();
+    });
+
+    it('keeps row interactions identical inside grouped lists', async () => {
+        await render([
+            { ...todo, id: 'overdue', title: 'Overdue task', dueDate: '2026-12-14' },
+            { ...todo, id: 'today', title: 'Today task', dueDate: '2026-12-15' },
+        ], localNoon, true);
+        const selectedSpy = vi.fn();
+        const toggledSpy = vi.fn();
+        const favoriteSpy = vi.fn();
+        fixture.componentInstance.todoSelected.subscribe(selectedSpy);
+        fixture.componentInstance.todoToggled.subscribe(toggledSpy);
+        fixture.componentInstance.todoFavoriteToggled.subscribe(favoriteSpy);
+
+        const todaySection = Array.from(
+            fixture.nativeElement.querySelectorAll('.due-date-group') as NodeListOf<HTMLElement>,
+        ).find((section) => section.querySelector('h3')?.textContent?.trim() === 'Today')!;
+        const row = todaySection.querySelector('.todo-row') as HTMLElement;
+        (row.querySelector('.todo-toggle') as HTMLButtonElement).click();
+        (row.querySelector('.todo-favorite') as HTMLButtonElement).click();
+        row.click();
+
+        expect(toggledSpy).toHaveBeenCalledWith('today');
+        expect(favoriteSpy).toHaveBeenCalledWith('today');
+        expect(selectedSpy).toHaveBeenCalledWith('today');
+    });
+
+    it('re-groups and re-labels when now advances across local midnight while grouped', async () => {
+        await render([
+            { ...todo, id: 'due-today', dueDate: '2026-12-15' },
+            { ...todo, id: 'due-tomorrow', dueDate: '2026-12-16' },
+        ], localNoon, true);
+        const headings = () => Array.from(
+            fixture.nativeElement.querySelectorAll('.due-date-group h3') as NodeListOf<HTMLElement>,
+        ).map((heading) => heading.textContent?.trim());
+        expect(headings()).toEqual(['Today', 'Tomorrow']);
+
+        fixture.componentRef.setInput('now', new Date(2026, 11, 16, 0, 0, 1).getTime());
+        fixture.detectChanges();
+
+        expect(headings()).toEqual(['Overdue', 'Today']);
     });
 });

@@ -3,13 +3,16 @@ export function formatTodoDueDate(dueDate: string): string {
     return `${day}-${month}-${year}`;
 }
 
-export function isTodoDueDateOverdue(dueDate: string | null | undefined, now: number = Date.now()): boolean {
-    if (!dueDate) return false;
+export function localCalendarDate(now: number): string {
     const today = new Date(now);
-    const localToday = [
+    return [
         today.getFullYear(),
         String(today.getMonth() + 1).padStart(2, '0'),
         String(today.getDate()).padStart(2, '0'),
     ].join('-');
-    return dueDate < localToday;
+}
+
+export function isTodoDueDateOverdue(dueDate: string | null | undefined, now: number = Date.now()): boolean {
+    if (!dueDate) return false;
+    return dueDate < localCalendarDate(now);
 }

@@ -1,37 +1,37 @@
 <section aria-labelledby="active-heading">
     <div class="section-heading">
         <div>
-            <p class="section-label">Today</p>
+            <p class="section-label">{{ grouped() ? 'By due date' : 'Today' }}</p>
             <h2 id="active-heading">On the list</h2>
         </div>
-        <span class="count">{{ todos().length }}</span>
+        <div class="section-actions">
+            <button class="group-toggle" type="button" [attr.aria-pressed]="grouped()" (click)="toggleGrouping()">Group
+                by date</button>
+            <span class="count">{{ todos().length }}</span>
+        </div>
     </div>
 
     @if (todos().length) {
+    @if (grouped()) {
+    @for (group of groups(); track group.key) {
+    <section class="due-date-group" [attr.aria-labelledby]="'group-heading-' + group.key">
+        <h3 [id]="'group-heading-' + group.key">{{ group.label }}</h3>
+        <ul class="todo-list">
+            @for (todo of group.todos; track todo.id) {
+            <ng-container [ngTemplateOutlet]="todoRow"
+                [ngTemplateOutletContext]="{ $implicit: todo, showDueDate: group.kind === 'overdue' && !!todo.dueDate }" />
+            }
+        </ul>
+    </section>
+    }
+    } @else {
     <ul class="todo-list">
         @for (todo of todos(); track todo.id) {
-        <li class="todo-row" [class.is-complete]="todo.completedAt" tabindex="0" role="button"
-            [attr.aria-label]="'Open details for ' + todo.title" (click)="activateTodo(todo.id)"
-            (keydown.enter)="activateTodo(todo.id)" (keydown.space)="activateTodo(todo.id)">
-            <button class="todo-toggle" type="button"
-                [attr.aria-label]="todo.completedAt ? 'Mark ' + todo.title + ' active' : 'Complete ' + todo.title"
-                [attr.aria-pressed]="!!todo.completedAt" (click)="toggleTodo(todo.id, $event)">
-                @if (todo.completedAt) { <app-todo-control-icon name="check" /> }
-            </button>
-            <span class="todo-title">{{ todo.title }}</span>
-            @if (todo.dueDate) {
-            <span class="todo-due-date" [class.overdue]="isDueDateOverdue(todo)">{{ formatDueDate(todo.dueDate)
-                }}</span>
-            }
-            <app-sync-status [state]="todo.syncStatus" [entityType]="'todo'" />
-            <button class="todo-favorite" type="button"
-                [attr.aria-label]="todo.favorite ? 'Remove favorite from ' + todo.title : 'Mark ' + todo.title + ' favorite'"
-                [attr.aria-pressed]="todo.favorite" (click)="toggleFavorite(todo.id, $event)">
-                <app-todo-control-icon name="star" />
-            </button>
-        </li>
+        <ng-container [ngTemplateOutlet]="todoRow"
+            [ngTemplateOutletContext]="{ $implicit: todo, showDueDate: !!todo.dueDate }" />
         }
     </ul>
+    }
     } @else {
     <div class="empty-state">
         <span class="empty-mark" aria-hidden="true">&#10022;</span>
@@ -39,3 +39,26 @@
     </div>
     }
 </section>
+
+<ng-template #todoRow let-todo let-showDueDate="showDueDate">
+    <li class="todo-row" [class.is-complete]="todo.completedAt" tabindex="0" role="button"
+        [attr.aria-label]="'Open details for ' + todo.title" (click)="activateTodo(todo.id)"
+        (keydown.enter)="activateTodo(todo.id)" (keydown.space)="activateTodo(todo.id)">
+        <button class="todo-toggle" type="button"
+            [attr.aria-label]="todo.completedAt ? 'Mark ' + todo.title + ' active' : 'Complete ' + todo.title"
+            [attr.aria-pressed]="!!todo.completedAt" (click)="toggleTodo(todo.id, $event)">
+            @if (todo.completedAt) { <app-todo-control-icon name="check" /> }
+        </button>
+        <span class="todo-title">{{ todo.title }}</span>
+        @if (showDueDate) {
+        <span class="todo-due-date" [class.overdue]="isDueDateOverdue(todo)">{{ formatDueDate(todo.dueDate)
+            }}</span>
+        }
+        <app-sync-status [state]="todo.syncStatus" [entityType]="'todo'" />
+        <button class="todo-favorite" type="button"
+            [attr.aria-label]="todo.favorite ? 'Remove favorite from ' + todo.title : 'Mark ' + todo.title + ' favorite'"
+            [attr.aria-pressed]="todo.favorite" (click)="toggleFavorite(todo.id, $event)">
+            <app-todo-control-icon name="star" />
+        </button>
+    </li>
+</ng-template>
