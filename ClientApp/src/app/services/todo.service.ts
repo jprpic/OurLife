@@ -3,6 +3,7 @@ import { createStore, del, get, getMany, keys, set, setMany, UseStore } from 'id
 
 import { TodoItem } from '../models/todo.model';
 import { TodoStep } from '../models/todo-step.model';
+import { toggleTodoCompletion } from '../utils/todo-completion.utils';
 import { capitalizeTodoTitle } from '../utils/todo-title.utils';
 import { AuthService } from './auth.service';
 import { HouseholdContextService } from './household-context.service';
@@ -290,40 +291,19 @@ export class TodoService {
             const current = await this.findSyncEntity(household.id, 'todo', id);
             if (!current) return (await this.getTodos()).items;
             const todo = this.mapSyncTodo(current);
-            const isCompleting = !todo.completedAt;
-            let completedAt = isCompleting ? new Date().toISOString() : null;
-            let favorite = todo.favorite;
-            if (!isCompleting) {
-                const wasDone = !!todo.completedAt && (Date.now() - new Date(todo.completedAt).getTime()) >= 5 * 60 * 1000;
-                if (wasDone) favorite = false;
-            }
+            const updated = toggleTodoCompletion(todo, !todo.completedAt);
             const engine = this.syncEngineOrThrow();
             const syncScope = this.syncScope(household.id);
             await Promise.all([
-                engine.patch(syncScope, 'todo', id, 'completedAt', completedAt),
-                ...(favorite === todo.favorite ? [] : [engine.patch(syncScope, 'todo', id, 'favorite', favorite)]),
+                engine.patch(syncScope, 'todo', id, 'completedAt', updated.completedAt),
+                ...(updated.favorite === todo.favorite ? [] : [engine.patch(syncScope, 'todo', id, 'favorite', updated.favorite)]),
             ]);
             return (await this.getTodos()).items;
         }
         const todos = await this.readTodoItems();
-        const updated = todos.map((todo) => {
-            if (todo.id !== id) return todo;
-
-            const isCompleting = !todo.completedAt;
-            if (isCompleting) {
-                return {
-                    ...todo,
-                    completedAt: new Date().toISOString(),
-                };
-            }
-
-            const wasDone = !!todo.completedAt && (Date.now() - new Date(todo.completedAt).getTime()) >= 5 * 60 * 1000;
-            return {
-                ...todo,
-                completedAt: null,
-                favorite: wasDone ? false : todo.favorite,
-            };
-        });
+        const updated = todos.map((todo) => todo.id === id
+            ? toggleTodoCompletion(todo, !todo.completedAt)
+            : todo);
         return this.saveTodos(updated);
     }
 

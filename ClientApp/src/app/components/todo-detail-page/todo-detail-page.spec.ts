@@ -3,7 +3,7 @@ import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TodoItem } from '../../models/todo.model';
 import { TodoStep } from '../../models/todo-step.model';
@@ -643,6 +643,68 @@ describe('TodoDetailPageComponent step checklist', () => {
     it('renders no sync feedback for Personal items', () => {
         expect(fixture.nativeElement.querySelector('.sync-detail')).toBeNull();
         expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
+    });
+});
+
+describe('TodoDetailPageComponent live completion window', () => {
+    let fixture: ComponentFixture<TodoDetailPageComponent> | null = null;
+
+    afterEach(() => {
+        fixture?.destroy();
+        fixture = null;
+        vi.useRealTimers();
+        TestBed.resetTestingModule();
+    });
+
+    it('hides the favorite star when the one-second clock crosses ten seconds after completion', async () => {
+        const now = Date.parse('2026-12-15T12:00:00.000Z');
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        vi.setSystemTime(now);
+
+        const completedTodo: TodoItem = {
+            id: 'todo-1',
+            title: 'Nearly done',
+            note: null,
+            createdAt: '2026-12-15T11:00:00.000Z',
+            completedAt: new Date(now - 9_000).toISOString(),
+            favorite: true,
+        };
+        const routeParams = new BehaviorSubject(convertToParamMap({ id: completedTodo.id }));
+        const service = {
+            getTodos: vi.fn().mockResolvedValue({ source: 'personal', items: [completedTodo] }),
+            getTodoSteps: vi.fn().mockResolvedValue({ source: 'personal', items: [] }),
+            updateTodo: vi.fn(),
+            deleteTodo: vi.fn(),
+            addTodoStep: vi.fn(),
+            toggleTodoStep: vi.fn(),
+            updateTodoStepTitle: vi.fn(),
+            deleteTodoStep: vi.fn(),
+            reorderTodoSteps: vi.fn(),
+            syncVersion: signal(0),
+        };
+
+        await TestBed.configureTestingModule({
+            imports: [TodoDetailPageComponent],
+            providers: [
+                { provide: ActivatedRoute, useValue: { paramMap: routeParams } },
+                { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+                { provide: TodoService, useValue: service },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(TodoDetailPageComponent);
+        fixture.detectChanges();
+        await vi.waitFor(() => expect(fixture!.nativeElement.querySelector('#todo-detail-title')).not.toBeNull());
+        fixture.detectChanges();
+
+        const favoriteStar = fixture.nativeElement.querySelector('.favorite-toggle') as HTMLButtonElement | null;
+        expect(favoriteStar).not.toBeNull();
+        expect(favoriteStar!.disabled).toBe(true);
+
+        vi.advanceTimersByTime(1_000);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.favorite-toggle')).toBeNull();
     });
 });
 

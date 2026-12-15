@@ -48,8 +48,14 @@ A user-selected status that marks a todo as personally important. The UI may pre
 **Active todo sorting**:
 Active todos are ordered with favorites first, regardless of the creation timestamp. Among favorites, newer items appear before older items; among non-favorites, the same creation-time ordering applies.
 
+**Due date**:
+An optional calendar date attached to a todo item, set only in the detail view after creation. It is not a deadline moment and it does not change active todo sorting; a due date before today marks the todo as overdue. _Avoid_: Due timestamp, deadline.
+
 **Done todo behavior**:
-A completed todo remains editable in full, including its title and note, and it can be reopened. A favorite is preserved while a task is merely complete and still active in the recent-completion window; it is only cleared when the item is reopened from the done bucket, which means the item had already crossed into the done archive semantics. When done items are shown in the archive, the star is hidden and the item behaves as a completed history entry rather than an active favorite.
+A completed todo remains editable in full, including its title and note, and it can be reopened. Favorite is a property of the todo item that completion and reopening never clear: a favorite stays a favorite through the recent-completion window, the done archive, and reopening from done. When done items are shown in the archive, the star is hidden, and the item behaves as a completed history entry.
+
+**Recent-completion window**:
+The 10-second period after a todo is completed during which it still counts as active and remains in the active list. Once 10 seconds have elapsed since completion, the todo counts as done and moves to the Done archive. The same window is the sole boundary used by the overview, the detail view, and the completion paths.
 
 **Todo description**:
 Optional freeform text attached to a todo item to capture context, reminders, or details that are not part of the item title. It is the same concept currently referred to as the todo note. _Avoid_: Note.

@@ -1,6 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { interval } from 'rxjs';
 
 import { PointerReorderDirective } from '../../directives/pointer-reorder.directive';
 import { TodoItem } from '../../models/todo.model';
@@ -9,9 +11,9 @@ import { HouseholdContextService } from '../../services/household-context.servic
 import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
+import { isTodoDone, toggleTodoCompletion } from '../../utils/todo-completion.utils';
 import { SyncStatusComponent } from '../sync-status/sync-status';
 import { TodoControlIconComponent } from '../todo-control-icon/todo-control-icon';
-import { isTodoDone, toggleTodoCompletion } from '../todo-page/todo-page';
 
 @Component({
     selector: 'app-todo-detail-page',
@@ -23,6 +25,7 @@ import { isTodoDone, toggleTodoCompletion } from '../todo-page/todo-page';
 export class TodoDetailPageComponent {
     private readonly route = inject(ActivatedRoute);
     private readonly injector = inject(Injector);
+    private readonly destroyRef = inject(DestroyRef);
     protected readonly router = inject(Router);
     private readonly todoService = inject(TodoService);
     private readonly context = inject(HouseholdContextService);
@@ -30,6 +33,7 @@ export class TodoDetailPageComponent {
     protected readonly todo = signal<TodoItem | null>(null);
     protected readonly steps = signal<TodoStep[]>([]);
     protected readonly error = signal<string | null>(null);
+    protected readonly now = signal(Date.now());
     private routeId: string | null = null;
     protected readonly isSaving = signal(false);
     protected readonly note = signal('');
@@ -73,13 +77,14 @@ export class TodoDetailPageComponent {
             if (version === 0) return;
             void this.refreshSyncState();
         });
+        interval(1_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.now.set(Date.now()));
     }
 
     protected readonly isComplete = computed(() => !!this.todo()?.completedAt);
     protected readonly completedStepCount = computed(() => this.steps().filter((step) => step.completed).length);
 
     protected isTodoDone(todo: Pick<TodoItem, 'completedAt'> | null): boolean {
-        return !!todo && isTodoDone(todo);
+        return !!todo && isTodoDone(todo, this.now());
     }
 
     protected updateTitle(value: string): void {

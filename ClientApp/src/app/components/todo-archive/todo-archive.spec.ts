@@ -47,4 +47,11 @@ describe('TodoArchiveComponent', () => {
 
         expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
     });
+
+    it('describes the ten-second settling window when the archive is empty', async () => {
+        await render([]);
+
+        expect(fixture.nativeElement.querySelector('.archive-empty')?.textContent)
+            .toContain('Completed tasks settle here after 10 seconds.');
+    });
 });

@@ -1,0 +1,3 @@
+- I want the sound like in Microsoft ToDo when completing a to-do item, the 'TING' sound
+- Let's change the to-do item to move to 'Done' after 10 seconds instead of current minute if I am correct.
+- Let's add an optional 'Due' or how it's called timestamp to to-do items. This field would be datepicker, not datetime. It should be available in to-do item details to be set after the item is created. We keep the to-do item creation simple.
