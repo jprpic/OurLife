@@ -4,6 +4,7 @@ import { localCalendarDate } from './todo-due-date.utils';
 export interface CalendarDayCell {
     date: string;
     dayNumber: number;
+    fullDateLabel: string;
     inVisibleMonth: boolean;
     isToday: boolean;
     isSelected: boolean;
@@ -109,6 +110,10 @@ function formatYear(year: number): string {
     return String(year).padStart(4, '0');
 }
 
+function formatFullDate(dayNumber: number, parts: CalendarParts): string {
+    return `${weekdayNameFor(dayNumber)}, ${parts.day} ${MONTH_NAMES[parts.month - 1]} ${formatYear(parts.year)}`;
+}
+
 function shiftMonthKeepingDay(selected: CalendarParts, delta: number): string {
     const totalMonths = selected.year * 12 + (selected.month - 1) + delta;
     const year = Math.floor(totalMonths / 12);
@@ -156,11 +161,13 @@ export function buildCalendarMonth(
 
     const cells: CalendarDayCell[] = [];
     for (let offset = 0; offset < cellCount; offset += 1) {
-        const parts = dateFromDayNumber(firstCellDayNumber + offset);
+        const dayNumber = firstCellDayNumber + offset;
+        const parts = dateFromDayNumber(dayNumber);
         const date = serializeDate(parts);
         cells.push({
             date,
             dayNumber: parts.day,
+            fullDateLabel: formatFullDate(dayNumber, parts),
             inVisibleMonth: parts.year === visible.year && parts.month === visible.month,
             isToday: date === localToday,
             isSelected: date === selectedDate,
@@ -176,13 +183,12 @@ export function buildCalendarMonth(
 
     const selectedDayNumber = utcDayNumber(selected);
     const monthName = MONTH_NAMES[visible.month - 1];
-    const selectedMonthName = MONTH_NAMES[selected.month - 1];
 
     return {
         monthTitle: `${monthName} ${formatYear(visible.year)}`,
         weekdayHeaders: WEEKDAY_HEADERS,
         weeks,
-        selectedDateHeading: `${weekdayNameFor(selectedDayNumber)}, ${selected.day} ${selectedMonthName} ${formatYear(selected.year)}`,
+        selectedDateHeading: formatFullDate(selectedDayNumber, selected),
         previousMonthDate: shiftMonthKeepingDay(selected, -1),
         nextMonthDate: shiftMonthKeepingDay(selected, 1),
         hasAnyDatedTodo,

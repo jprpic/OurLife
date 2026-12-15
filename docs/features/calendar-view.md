@@ -6,7 +6,7 @@ Active todo items can carry a due date, and the active list can already be group
 
 Add a **calendar view** reachable from the active todo list.
 
-- A circular icon-only calendar button sits immediately to the right of the `On the list` heading. It is always visible, including when the active list is empty, and it is independent of the `Group by date` toggle.
+- A circular icon-only calendar button sits immediately to the right of the `On the list` heading. It is always visible, including when the active list is empty, and it is independent of the `Group by due date` toggle.
 - The button opens a dedicated calendar screen. The calendar screen shows a month navigator, a Monday-start month grid, and the selected day's active due todos beneath the grid.
 - Every active todo item with a due date appears on its exact due date, including overdue items, which stay on their actual past date and are visually marked as overdue. Active todos without a due date never appear on the calendar.
 - Day cells show a dot per active todo due that day. Tapping a day selects it and fills the selected-day agenda below the grid.
@@ -21,7 +21,7 @@ Add a **calendar view** reachable from the active todo list.
 1. As a todo owner, I want a calendar button beside the `On the list` heading, so that the calendar is discoverable where I already look at my active list.
 2. As a todo owner, I want the calendar button to be a compact circular icon control, so that it fits cleanly in the heading row without competing with the list controls.
 3. As a todo owner, I want the calendar button to remain visible when my active list is empty, so that I can still discover and open the calendar.
-4. As a todo owner, I want the calendar button to be separate from the `Group by date` toggle, so that opening the calendar never changes how my active list is grouped.
+4. As a todo owner, I want the calendar button to be separate from the `Group by due date` toggle, so that opening the calendar never changes how my active list is grouped.
 5. As a todo owner, I want tapping the calendar button to open a dedicated calendar screen, so that the month overview has room to breathe and does not squeeze into the list page.
 6. As a todo owner, I want a Back control on the calendar screen, so that I can return to the todo list predictably.
 7. As a todo owner, I want the bottom navigation to stay unchanged, so that the two primary destinations remain To-Do and To-Buy.

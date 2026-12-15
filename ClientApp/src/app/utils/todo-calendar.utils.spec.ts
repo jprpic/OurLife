@@ -325,6 +325,23 @@ describe('buildCalendarMonth', () => {
         });
     });
 
+    describe('full date labels', () => {
+        it('formats in-month and adjacent-month cells in fixed English', () => {
+            const month = buildCalendarMonth(localNoon, '2026-12-15', []);
+
+            expect(findCell(month.weeks, '2026-12-15').fullDateLabel).toBe('Tuesday, 15 December 2026');
+            expect(findCell(month.weeks, '2026-12-01').fullDateLabel).toBe('Tuesday, 1 December 2026');
+            expect(findCell(month.weeks, '2026-11-30').fullDateLabel).toBe('Monday, 30 November 2026');
+            expect(findCell(month.weeks, '2027-01-03').fullDateLabel).toBe('Sunday, 3 January 2027');
+        });
+
+        it('matches the selected-date heading for the selected cell', () => {
+            const month = buildCalendarMonth(localNoon, '2026-12-10', []);
+
+            expect(findCell(month.weeks, '2026-12-10').fullDateLabel).toBe(month.selectedDateHeading);
+        });
+    });
+
     describe('midnight rollover', () => {
         it('flips today and before-today flags without changing grid shape or heading', () => {
             const beforeMidnight = new Date(2026, 11, 15, 23, 59, 59).getTime();

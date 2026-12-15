@@ -6,7 +6,7 @@ Source ticket: [Group the active list by due date](./tickets.md#group-the-active
 
 `TodoPageComponent` already projects `activeTodos` with `sortActiveTodos(todos, now)` (favorites first, newest created, including the 10-second recent-completion window) and refreshes `now` every second. `TodoListComponent` renders that list flat with DD-MM-YYYY due labels and overdue styling from `todo-due-date.utils.ts`. `TodoArchiveComponent` is separate and stays untouched.
 
-This ticket adds a pure grouping helper, a `Group by date` toggle in the active heading row, grouped rendering, and an in-memory grouping preference owned by the page. Device persistence is a following ticket and is not part of this design.
+This ticket adds a pure grouping helper, a `Group by due date` toggle in the active heading row, grouped rendering, and an in-memory grouping preference owned by the page. Device persistence is a following ticket and is not part of this design.
 
 ## Module interface
 
@@ -64,7 +64,7 @@ Interface contract:
 
     ```html
     <button class="group-toggle" type="button"
-        [attr.aria-pressed]="grouped()" (click)="toggleGrouping()">Group by date</button>
+        [attr.aria-pressed]="grouped()" (click)="toggleGrouping()">Group by due date</button>
     ```
 
     The button is native/keyboard operable and visible even when `todos()` is empty; a layout gap between toggle and count is reserved for the future calendar button (no calendar button is rendered).
@@ -117,7 +117,7 @@ TodoListComponent:
     render heading row:
         section label = grouped() ? 'By due date' : 'Today'
         h2 = 'On the list'
-        actions = [Group by date toggle (aria-pressed = grouped())] [count]
+        actions = [Group by due date toggle (aria-pressed = grouped())] [count]
 
     if todos empty:
         render existing empty state
@@ -183,7 +183,7 @@ groupTodosByDueDate(todos, now):
 
 ### 2. Rendered list — extend `src/app/components/todo-list/todo-list.spec.ts` render helper with `grouped` input
 
-- toggle in heading row immediately before count, label `Group by date`, `aria-pressed` false/true, visible with empty list;
+- toggle in heading row immediately before count, label `Group by due date`, `aria-pressed` false/true, visible with empty list;
 - clicking toggle emits the next boolean;
 - section label swaps `Today` ↔ `By due date`; `On the list` heading and count unchanged;
 - grouped headings text/order, one `<ul>` per group, sections labelled by `<h3>` one level below `<h2>`, non-sticky headings, no per-group counts;

@@ -26,23 +26,25 @@ Design: [Calendar date helpers and month grid rules](./calendar-date-helpers-and
 
 ## Calendar screen
 
+Design: [Calendar screen](./calendar-screen-implementation-design.md)
+
 **Why:** Users need a dedicated month overview showing when active work is due and reading the selected day's todos without leaving the month.
 
 **What to build:** A top-level `/calendar` route and standalone calendar page component. The page loads todos through the existing todo service, reloads on active-context changes, refreshes sync markers through the existing sync-state merge when the sync version changes, and runs the same one-second clock that drives `now`. It filters to active todos using the existing active-completion rule and delegates grid and label rules to the pure calendar helper. The selected date is the single navigation state; on open it is today in the current local month unless a valid `date` query parameter supplies a date, otherwise it falls back to today. The screen renders a Back control (history-replacing navigation to the todo list), a month title with previous/next chevrons, a fixed Monday-first English weekday header, and the month grid of day buttons. Each day shows its number and one dot per active todo due that day, with no dots on empty days; today and the selected day have distinct visual treatments; days before today use the existing danger styling for their dots. Tapping a day selects it; tapping an adjacent-month day selects that date and moves the month. Beneath the grid, a labelled agenda section shows the selected day's full English date heading (danger styling when before today) and the day's active todos as read-only rows showing title, a display-only favorite indicator, and sync marker, with no due-date label, no completion or favorite toggle, and existing active todo sorting. Each row is a single full-row activation target that opens the todo detail view carrying calendar-origin information and the selected date. An empty day shows `Nothing due this day.`; when no active todo in the current context has a due date, the month grid and agenda are replaced by a calm empty state explaining that due dates populate the calendar. The calendar has no add bar or quick-add and the bottom navigation is unchanged. The grid is an accessible labelled region; each day button exposes its full date, the number of active todos due that day, today as the current date, and its selected state; the agenda is a labelled section and month navigation and Back are labelled standard buttons, all keyboard operable.
 
 **Blocked by:** Calendar date helpers and month grid rules
 
-- [ ] `/calendar` renders the calendar screen with Back returning to the todo list using history replacement, and the bottom navigation has no calendar tab.
-- [ ] The calendar opens on the current local month with today selected, or restores a valid `date` parameter, and falls back to today for missing, malformed, or impossible values.
-- [ ] The month title has previous/next chevrons; grid rows overlap only the visible month; weekday headers are fixed English starting Monday; adjacent-month cells are muted but selectable and move the month.
-- [ ] Today and the selected day are visually distinct; selecting a day fills the agenda and updates the selected state.
-- [ ] Each active dated todo appears on its exact due date as a dot; overdue todos stay on their past date with danger-styled dots; undated active todos never appear.
-- [ ] The selected-day agenda shows the full English date heading with danger styling for past days, uses existing active todo sorting, and renders rows with title, favorite indicator, and sync marker but no due-date label and no completion or favorite controls.
-- [ ] Each agenda row opens the todo detail view with calendar-origin information and the selected date.
-- [ ] An empty day shows `Nothing due this day.`; without any active dated todo the screen shows the empty state instead of the grid and agenda.
-- [ ] The calendar follows Personal and Household context changes, refreshes sync markers when the sync version changes, keeps a just-completed todo during the recent-completion window, drops it once settled into Done, and rolls today's highlight and overdue styling across local midnight via the one-second clock.
-- [ ] Screen readers get full date and due-count names on day buttons, current-date and selected state announcements, and labelled grid, agenda, and month navigation; day buttons, chevrons, Back, and agenda rows are keyboard operable.
-- [ ] Rendered calendar page tests cover initial state, date parameter restore and invalid fallback, grid and dot rendering, day selection, month navigation and clamping, adjacent-month selection, overdue styling, empty day line, no-due-dates empty state, agenda content and ordering, calendar-origin navigation, context switching, sync-version refresh, and clock crossing midnight and the recent-completion window.
+- [x] `/calendar` renders the calendar screen with Back returning to the todo list using history replacement, and the bottom navigation has no calendar tab.
+- [x] The calendar opens on the current local month with today selected, or restores a valid `date` parameter, and falls back to today for missing, malformed, or impossible values.
+- [x] The month title has previous/next chevrons; grid rows overlap only the visible month; weekday headers are fixed English starting Monday; adjacent-month cells are muted but selectable and move the month.
+- [x] Today and the selected day are visually distinct; selecting a day fills the agenda and updates the selected state.
+- [x] Each active dated todo appears on its exact due date as a dot; overdue todos stay on their past date with danger-styled dots; undated active todos never appear.
+- [x] The selected-day agenda shows the full English date heading with danger styling for past days, uses existing active todo sorting, and renders rows with title, favorite indicator, and sync marker but no due-date label and no completion or favorite controls.
+- [x] Each agenda row opens the todo detail view with calendar-origin information and the selected date.
+- [x] An empty day shows `Nothing due this day.`; without any active dated todo the screen shows the empty state instead of the grid and agenda.
+- [x] The calendar follows Personal and Household context changes, refreshes sync markers when the sync version changes, keeps a just-completed todo during the recent-completion window, drops it once settled into Done, and rolls today's highlight and overdue styling across local midnight via the one-second clock.
+- [x] Screen readers get full date and due-count names on day buttons, current-date and selected state announcements, and labelled grid, agenda, and month navigation; day buttons, chevrons, Back, and agenda rows are keyboard operable.
+- [x] Rendered calendar page tests cover initial state, date parameter restore and invalid fallback, grid and dot rendering, day selection, month navigation and clamping, adjacent-month selection, overdue styling, empty day line, no-due-dates empty state, agenda content and ordering, calendar-origin navigation, context switching, sync-version refresh, and clock crossing midnight and the recent-completion window.
 
 ## Open the calendar from the active list
 

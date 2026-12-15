@@ -1,0 +1,78 @@
+<section class="page-shell">
+    @if (error(); as message) {
+    <p class="todo-error" role="alert">{{ message }}</p>
+    }
+    <header class="calendar-header">
+        <button class="back-button" type="button" (click)="goBack()">
+            <span aria-hidden="true">←</span> Back
+        </button>
+    </header>
+
+    <nav class="month-navigation" aria-label="Month navigation">
+        <button class="month-nav-button" type="button" aria-label="Previous month" (click)="showPreviousMonth()">
+            <span aria-hidden="true">‹</span>
+        </button>
+        <h2 id="calendar-month-title" class="month-title">{{ calendar().monthTitle }}</h2>
+        <button class="month-nav-button" type="button" aria-label="Next month" (click)="showNextMonth()">
+            <span aria-hidden="true">›</span>
+        </button>
+    </nav>
+
+    @if (calendar().hasAnyDatedTodo) {
+    <section class="calendar-grid-region" role="region" aria-labelledby="calendar-month-title">
+        <div class="calendar-weekdays">
+            @for (weekday of calendar().weekdayHeaders; track weekday) {
+            <span class="calendar-weekday">{{ weekday }}</span>
+            }
+        </div>
+        @for (week of calendar().weeks; track week[0].date) {
+        <div class="calendar-week">
+            @for (cell of week; track cell.date) {
+            <button class="calendar-day" type="button" [class.is-outside-month]="!cell.inVisibleMonth"
+                [class.is-today]="cell.isToday" [class.is-selected]="cell.isSelected"
+                [attr.aria-label]="dayAriaLabel(cell)" [attr.aria-current]="cell.isToday ? 'date' : null"
+                [attr.aria-pressed]="cell.isSelected" (click)="selectDay(cell.date)">
+                <span class="day-number" aria-hidden="true">{{ cell.dayNumber }}</span>
+                <span class="day-dots" aria-hidden="true">
+                    @for (todo of cell.todos; track todo.id) {
+                    <span class="day-dot" [class.overdue]="cell.isBeforeToday"></span>
+                    }
+                </span>
+            </button>
+            }
+        </div>
+        }
+    </section>
+
+    <section class="calendar-agenda" aria-labelledby="calendar-agenda-heading">
+        <h2 id="calendar-agenda-heading" class="calendar-agenda-heading"
+            [class.overdue]="selectedCell()?.isBeforeToday">{{ calendar().selectedDateHeading }}</h2>
+        @if (selectedCell(); as cell) {
+        @if (cell.todos.length) {
+        <ul class="calendar-agenda-list">
+            @for (todo of cell.todos; track todo.id) {
+            <li class="calendar-agenda-row" role="button" tabindex="0"
+                [attr.aria-label]="'Open details for ' + todo.title" (click)="openTodo(todo)"
+                (keydown.enter)="openTodo(todo)" (keydown.space)="openTodo(todo)">
+                <span class="calendar-agenda-title">{{ todo.title }}</span>
+                @if (todo.favorite) {
+                <span class="calendar-favorite-indicator" aria-hidden="true">
+                    <app-todo-control-icon name="star" />
+                </span>
+                }
+                <app-sync-status [state]="todo.syncStatus" [entityType]="'todo'" />
+            </li>
+            }
+        </ul>
+        } @else {
+        <p class="calendar-agenda-empty">Nothing due this day.</p>
+        }
+        }
+    </section>
+    } @else {
+    <div class="empty-state">
+        <span class="empty-mark" aria-hidden="true">&#10022;</span>
+        <p>No due dates yet.<br />Give a todo a due date to see it on the calendar.</p>
+    </div>
+    }
+</section>

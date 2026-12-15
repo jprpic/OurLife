@@ -121,12 +121,12 @@ describe('TodoListComponent', () => {
         expect(fixture.nativeElement.querySelector('.todo-due-date')?.classList.contains('overdue')).toBe(true);
     });
 
-    it('renders the Group by date toggle before the count, unpressed by default, even with an empty list', async () => {
+    it('renders the Group by due date toggle before the count, unpressed by default, even with an empty list', async () => {
         await render([]);
 
         const toggle = fixture.nativeElement.querySelector('.section-actions .group-toggle') as HTMLButtonElement;
         const count = fixture.nativeElement.querySelector('.section-actions .count') as HTMLElement;
-        expect(toggle?.textContent?.trim()).toBe('Group by date');
+        expect(toggle?.textContent?.trim()).toBe('Group by due date');
         expect(toggle.getAttribute('aria-pressed')).toBe('false');
         expect(toggle.nextElementSibling).toBe(count);
         expect(fixture.nativeElement.querySelector('.empty-state')).not.toBeNull();

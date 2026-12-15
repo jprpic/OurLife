@@ -4,9 +4,9 @@ Active todos carry an optional due date that is already shown on each row, but t
 
 ## Solution
 
-Offer an optional **group by date** view of the active todo list.
+Offer an optional **group by due date** view of the active todo list.
 
-- The active list gains a `Group by date` toggle in its heading row. The toggle is a pressed/unpressed button; grouping is off by default.
+- The active list gains a `Group by due date` toggle in its heading row. The toggle is a pressed/unpressed button; grouping is off by default.
 - When grouping is on, active todos are partitioned into **due-date groups**:
   - First, a single **Overdue group** collecting every active todo whose due date is before today.
   - Then one group per calendar day, in ascending date order, for the next 14 days, using friendly labels: `Today`, `Tomorrow`, then weekday names for the following five days, then `Next <weekday>` for days 7 through 13.
@@ -88,7 +88,7 @@ Offer an optional **group by date** view of the active todo list.
 - **Within-group order**: The grouping helper preserves the input order of todos within each group. The caller passes the already-sorted active list, so existing active todo sorting (favorites first, then newest created) continues to govern row order inside every group.
 - **Which due-date groups exist for a todo**: Each active todo belongs to exactly one group. A todo is in the overdue group when its due date is strictly before today's local calendar date, in its exact-day group when its due date is today or later, and in the no due date group when it has no due date. Todo membership uses the same 10-second recent-completion window as the flat list, so recently completed todos stay grouped until they move to Done.
 - **Row due label in grouped mode**: The existing DD-MM-YYYY due label on active rows is rendered only in the overdue group in grouped mode. In single-day groups it is omitted because the group heading already states the date. In the no due date group there is no due date to show. In flat (ungrouped) mode the label behaves exactly as today.
-- **Toggle control**: The grouping control is a standard toggle button labelled `Group by date` that exposes its pressed state. It sits in the active section's heading row, immediately before the total count badge in the right-hand cluster. A slot to the right of the toggle, before the count, is left free for a future calendar button; the future calendar screen is not part of this feature.
+- **Toggle control**: The grouping control is a standard toggle button labelled `Group by due date` that exposes its pressed state. It sits in the active section's heading row, immediately before the total count badge in the right-hand cluster. A slot to the right of the toggle, before the count, is left free for a future calendar button; the future calendar screen is not part of this feature.
 - **Section heading and empty state**: The section keeps its main `On the list` heading and total active count in both modes. In grouped mode the small uppercase label above the heading switches from `Today` to `By due date`; in flat mode it remains `Today`. The toggle stays visible when the active list is empty, and grouped mode with no active todos renders the same existing empty-state block as flat mode.
 - **Group markup and accessibility**: In grouped mode each due-date group is rendered as a section labelled by its heading, with the heading one level below the section heading, and containing a list of todo rows with exactly the same row semantics, controls, and interaction handlers as the flat list. There are no per-group counts and group headings are not sticky.
 - **Presentation-only boundary**: No new services, dependency injection registrations, models, persistence formats, Household sync changes, or database migrations are introduced.
