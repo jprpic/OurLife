@@ -1,3 +1,5 @@
-- I want the sound like in Microsoft ToDo when completing a to-do item, the 'TING' sound
-- Let's change the to-do item to move to 'Done' after 10 seconds instead of current minute if I am correct.
-- [x] Let's add an optional 'Due' or how it's called timestamp to to-do items. This field would be datepicker, not datetime. It should be available in to-do item details to be set after the item is created. We keep the to-do item creation simple.
+- I want us to be able to group to-do items by due date.
+When groupped, first list by group would be 'Overdue'.
+lists would be groupped by date. First 14 days would be in a pattern of 'Today','Tomorrow',then we go by day names for example 'Tuesday',..., next week would be 'Next Tuesday'...all in 14 days. 14days+ goes by date.
+I want this option to be done by standard ui/ux. I was thinking either left or above of current numbers of to-do items. You give it a think if you know better option.
+Out of current scope, but next item for implementation will be calendar. I was thinking of having a clickable icon/circular button of calendar that would switch to view of calendar like the google calendar on phone so you see whole month and items on days when they are due. If there are no items with due date, say so, don't show empty calendar. But this is currently out of scope, I'm just saying for design and placement of group by toggle. The calendar would be a new screen as a whole.

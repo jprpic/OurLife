@@ -51,6 +51,15 @@ Active todos are ordered with favorites first, regardless of the creation timest
 **Due date**:
 An optional calendar date attached to a todo item, set only in the detail view after creation. It is not a deadline moment and it does not change active todo sorting; a due date before today marks the todo as overdue. _Avoid_: Due timestamp, deadline.
 
+**Due-date group**:
+A heading in the active todo list that collects the active todos due on the same calendar day. When active todos are grouped, overdue todos form the first group and active todos without a due date form a trailing group only when non-empty; the Done archive is never grouped. _Avoid_: Date bucket, section.
+
+**Overdue group**:
+The first due-date group, collecting every active todo whose due date is before today; unlike the single-day due-date groups, it spans multiple dates.
+
+**No due date group**:
+The trailing due-date group, present only when at least one active todo has no due date. _Avoid_: Undated group.
+
 **Done todo behavior**:
 A completed todo remains editable in full, including its title and note, and it can be reopened. Favorite is a property of the todo item that completion and reopening never clear: a favorite stays a favorite through the recent-completion window, the done archive, and reopening from done. When done items are shown in the archive, the star is hidden, and the item behaves as a completed history entry.
 
