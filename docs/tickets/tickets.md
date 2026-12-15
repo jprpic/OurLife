@@ -30,11 +30,13 @@ Design: [10-second completion window with live refresh — implementation design
 
 **Blocked by:** 10-second completion window with live refresh
 
-- [ ] Completing a todo never changes its favorite status.
-- [ ] Reopening a todo, either within the recent-completion window or from the Done archive, preserves its favorite status in Personal and Household paths.
-- [ ] The previous rule that cleared favorite on reopening from Done is removed from the pure helper and both service paths.
-- [ ] The favorite star stays hidden in the Done archive and disabled in the detail view for done items.
-- [ ] Pure-helper and service tests assert favorite preservation across completion, archiving, and reopening; stale expectations that reopen clears favorite are replaced.
+Design: [Favorite survives completion, archiving, and reopening — implementation design](./favorite-survives-completion-archiving-reopening-implementation-design.md)
+
+- [x] Completing a todo never changes its favorite status.
+- [x] Reopening a todo, either within the recent-completion window or from the Done archive, preserves its favorite status in Personal and Household paths.
+- [x] The previous rule that cleared favorite on reopening from Done is removed from the pure helper and both service paths.
+- [x] The favorite star stays hidden in the Done archive and disabled in the detail view for done items.
+- [x] Pure-helper and service tests assert favorite preservation across completion, archiving, and reopening; stale expectations that reopen clears favorite are replaced.
 
 ## Confetti celebration on successful completion
 

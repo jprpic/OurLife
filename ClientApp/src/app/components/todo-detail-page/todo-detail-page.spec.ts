@@ -98,6 +98,21 @@ describe('TodoDetailPageComponent step checklist', () => {
         expect(fixture.nativeElement.textContent).toContain('0 / 1 complete');
     });
 
+    it('renders an enabled favorite star on an active todo and toggles it on', async () => {
+        const star = fixture.nativeElement.querySelector('.favorite-toggle') as HTMLButtonElement;
+        expect(star).not.toBeNull();
+        expect(star.disabled).toBe(false);
+        expect(star.getAttribute('aria-pressed')).toBe('false');
+
+        star.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(service.updateTodo).toHaveBeenCalledWith(expect.objectContaining({ favorite: true }));
+        const toggled = fixture.nativeElement.querySelector('.favorite-toggle') as HTMLButtonElement;
+        expect(toggled.getAttribute('aria-pressed')).toBe('true');
+    });
+
     it('does not show progress when the todo has no steps', async () => {
         service.getTodoSteps.mockResolvedValue([]);
         fixture.destroy();

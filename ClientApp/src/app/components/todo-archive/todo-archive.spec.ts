@@ -48,6 +48,13 @@ describe('TodoArchiveComponent', () => {
         expect(fixture.nativeElement.querySelector('.sync-marker')).toBeNull();
     });
 
+    it('renders no favorite star for a favorite done item', async () => {
+        await render([{ ...doneTodo, favorite: true }]);
+
+        expect(fixture.nativeElement.querySelector('.favorite-toggle')).toBeNull();
+        expect(fixture.nativeElement.querySelector('[aria-label*="favorite"]')).toBeNull();
+    });
+
     it('describes the ten-second settling window when the archive is empty', async () => {
         await render([]);
 

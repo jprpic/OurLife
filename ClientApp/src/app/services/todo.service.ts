@@ -294,10 +294,7 @@ export class TodoService {
             const updated = toggleTodoCompletion(todo, !todo.completedAt);
             const engine = this.syncEngineOrThrow();
             const syncScope = this.syncScope(household.id);
-            await Promise.all([
-                engine.patch(syncScope, 'todo', id, 'completedAt', updated.completedAt),
-                ...(updated.favorite === todo.favorite ? [] : [engine.patch(syncScope, 'todo', id, 'favorite', updated.favorite)]),
-            ]);
+            await engine.patch(syncScope, 'todo', id, 'completedAt', updated.completedAt);
             return (await this.getTodos()).items;
         }
         const todos = await this.readTodoItems();

@@ -15,7 +15,7 @@ export function toggleFavorite<T extends Pick<TodoItem, 'favorite'>>(todo: T): T
     return { ...todo, favorite: !todo.favorite };
 }
 
-export function toggleTodoCompletion<T extends Pick<TodoItem, 'completedAt' | 'favorite'>>(todo: T, isComplete: boolean, now: number = Date.now()): T {
+export function toggleTodoCompletion<T extends Pick<TodoItem, 'completedAt'>>(todo: T, isComplete: boolean, now: number = Date.now()): T {
     if (isComplete) {
         return {
             ...todo,
@@ -30,7 +30,6 @@ export function toggleTodoCompletion<T extends Pick<TodoItem, 'completedAt' | 'f
     return {
         ...todo,
         completedAt: null,
-        favorite: isTodoDone(todo, now) ? false : todo.favorite,
     };
 }
 

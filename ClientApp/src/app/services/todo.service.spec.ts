@@ -262,7 +262,7 @@ describe('TodoService Household adapter', () => {
         await harness.engine.processHousehold(householdScope);
     });
 
-    it('completes and reopens a Household todo locally while applying the 10-second favorite done-window rule', async () => {
+    it('completes and reopens a Household todo locally while preserving favorite', async () => {
         const harness = createHarness();
         const [todo] = await harness.service.addTodo('Long task');
         await harness.engine.processHousehold(householdScope);
@@ -283,7 +283,7 @@ describe('TodoService Household adapter', () => {
             completedAt: completedLongAgo,
         });
         const reopenedLongAgo = await harness.service.toggleTodo(todo.id);
-        expect(reopenedLongAgo[0]).toMatchObject({ completedAt: null, favorite: false });
+        expect(reopenedLongAgo[0]).toMatchObject({ completedAt: null, favorite: true });
     });
 
     it('patches only the fields changed by a Household reopen', async () => {
@@ -301,6 +301,26 @@ describe('TodoService Household adapter', () => {
         vi.mocked(rpc.patch).mockClear();
 
         await harness.service.toggleTodo(todo.id);
+        await vi.waitFor(() => expect(rpc.patch).toHaveBeenCalled());
+        expect(vi.mocked(rpc.patch).mock.calls.map((call) => call[3])).toEqual(['completedAt']);
+    });
+
+    it('patches only completedAt when reopening a long-done Household favorite', async () => {
+        const rpc = createRpc();
+        const harness = createHarness({ rpc });
+        const [todo] = await harness.service.addTodo('Long done task');
+        await harness.engine.processHousehold(householdScope);
+
+        await harness.service.updateTodo({
+            ...todo,
+            favorite: true,
+            completedAt: new Date(Date.now() - 11_000).toISOString(),
+        });
+        await vi.waitFor(() => expect(rpc.patch).toHaveBeenCalled());
+        vi.mocked(rpc.patch).mockClear();
+
+        const reopened = await harness.service.toggleTodo(todo.id);
+        expect(reopened[0]).toMatchObject({ completedAt: null, favorite: true });
         await vi.waitFor(() => expect(rpc.patch).toHaveBeenCalled());
         expect(vi.mocked(rpc.patch).mock.calls.map((call) => call[3])).toEqual(['completedAt']);
     });
@@ -668,7 +688,7 @@ describe('TodoService Personal adapter', () => {
         expect(await get(`todo-step:${step!.id}`, store)).toBeUndefined();
     });
 
-    it('applies the 10-second completion window when reopening a Personal todo', async () => {
+    it('preserves favorite when completing and reopening a Personal todo', async () => {
         const store = createStore(`todo-personal-${crypto.randomUUID()}`, 'test-store');
         const service = new TodoService(store);
         const [todo] = await service.addTodo('Favorite task');
@@ -681,13 +701,17 @@ describe('TodoService Personal adapter', () => {
         const reopenedRecently = await service.toggleTodo(todo.id);
         expect(reopenedRecently[0]).toMatchObject({ completedAt: null, favorite: true });
 
+        const completed = await service.toggleTodo(todo.id);
+        expect(completed[0].completedAt).not.toBeNull();
+        expect(completed[0].favorite).toBe(true);
+
         await service.updateTodo({
-            ...reopenedRecently[0],
+            ...completed[0],
             favorite: true,
             completedAt: new Date(Date.now() - 11_000).toISOString(),
         });
         const reopenedLongAgo = await service.toggleTodo(todo.id);
-        expect(reopenedLongAgo[0]).toMatchObject({ completedAt: null, favorite: false });
+        expect(reopenedLongAgo[0]).toMatchObject({ completedAt: null, favorite: true });
     });
 });
 

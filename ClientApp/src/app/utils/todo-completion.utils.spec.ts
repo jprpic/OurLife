@@ -81,7 +81,7 @@ describe('todo-completion utils', () => {
         expect(reopened.completedAt).toBeNull();
     });
 
-    it('clears favorite when reopening a todo at or after the completion window', () => {
+    it('preserves favorite when reopening a todo at or after the completion window', () => {
         const done = {
             id: '2',
             title: 'Done task',
@@ -91,8 +91,15 @@ describe('todo-completion utils', () => {
         };
         const reopened = toggleTodoCompletion(done, false, now);
 
-        expect(reopened.favorite).toBe(false);
+        expect(reopened.favorite).toBe(true);
         expect(reopened.completedAt).toBeNull();
+    });
+
+    it('returns a non-completed todo unchanged when reopening', () => {
+        const active = { id: '3', title: 'Active task', createdAt: '2024-01-01T00:00:00.000Z', completedAt: null, favorite: true };
+        const reopened = toggleTodoCompletion(active, false, now);
+
+        expect(reopened).toBe(active);
     });
 
     it('toggles favorite state without altering completion state', () => {
