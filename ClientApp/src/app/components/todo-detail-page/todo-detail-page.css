@@ -513,6 +513,32 @@
     border-radius: 15px;
 }
 
+.todo-load-failure {
+    display: grid;
+    gap: 12px;
+    justify-items: center;
+}
+
+.todo-load-failure .empty-state {
+    width: 100%;
+}
+
+.retry-load-button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: 700 .85rem Arial, sans-serif;
+    cursor: pointer;
+}
+
+.retry-load-button:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
 .step-reorder-handle {
     display: grid;
     width: 36px;

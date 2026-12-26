@@ -41,6 +41,7 @@ export class TodoDetailPageComponent {
     private routeLoadSequence = 0;
     protected readonly todo = signal<TodoItem | null>(null);
     protected readonly loadingTodo = signal(true);
+    protected readonly loadFailed = signal(false);
     protected readonly steps = signal<TodoStep[]>([]);
     protected readonly error = signal<string | null>(null);
     protected readonly now = signal(Date.now());
@@ -69,6 +70,9 @@ export class TodoDetailPageComponent {
             const loadSequence = ++this.routeLoadSequence;
             const id = params.get('id');
             if (!id) {
+                this.routeId = null;
+                this.loadingTodo.set(false);
+                this.loadFailed.set(false);
                 this.router.navigateByUrl('/todo', { replaceUrl: true });
                 return;
             }
@@ -155,6 +159,8 @@ export class TodoDetailPageComponent {
 
     private async loadTodo(id: string, loadSequence: number): Promise<void> {
         this.loadingTodo.set(true);
+        this.loadFailed.set(false);
+        this.error.set(null);
         try {
             const todoRead = await this.todoService.getTodos();
             const todos = Array.isArray(todoRead) ? todoRead : todoRead.items;
@@ -186,6 +192,7 @@ export class TodoDetailPageComponent {
             this.steps.set([]);
             this.resetDraftFlags();
             this.setError(error);
+            this.loadFailed.set(true);
             this.loadingTodo.set(false);
         }
     }
@@ -240,6 +247,7 @@ export class TodoDetailPageComponent {
         this.keyboardReorderSnapshot = null;
         this.reorderAnnouncement.set('');
         this.resetDraftFlags();
+        this.loadFailed.set(false);
         this.loadingTodo.set(false);
     }
 
@@ -271,6 +279,7 @@ export class TodoDetailPageComponent {
             this.keyboardReorderSnapshot = null;
         }
         this.error.set(null);
+        this.loadFailed.set(false);
         this.loadingTodo.set(false);
     }
 
@@ -434,6 +443,12 @@ export class TodoDetailPageComponent {
 
     protected goBack(): void {
         void this.router.navigateByUrl(this.backDestination(), { replaceUrl: true });
+    }
+
+    protected retryLoad(): void {
+        const id = this.routeId;
+        if (!id) return;
+        void this.loadTodo(id, ++this.routeLoadSequence);
     }
 
     private backDestination(): string {

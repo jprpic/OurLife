@@ -146,6 +146,11 @@
     </div>
     } @else if (loadingTodo()) {
     <p class="empty-state" role="status">Loading task…</p>
+    } @else if (loadFailed()) {
+    <div class="todo-load-failure">
+        <p class="empty-state">Could not load this task.</p>
+        <button class="retry-load-button" type="button" (click)="retryLoad()">Retry</button>
+    </div>
     } @else {
     <p class="empty-state">Todo not found.</p>
     }

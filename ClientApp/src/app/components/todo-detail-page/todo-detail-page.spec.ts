@@ -1207,13 +1207,17 @@ describe('TodoDetailPageComponent load state', () => {
         TestBed.resetTestingModule();
     });
 
-    async function setup(getTodos: ReturnType<typeof vi.fn>): Promise<void> {
-        const routeParams = new BehaviorSubject(convertToParamMap({ id: 'todo-1' }));
+    async function setup(
+        getTodos: ReturnType<typeof vi.fn>,
+        initialParams: Record<string, string> = { id: 'todo-1' },
+    ): Promise<{ router: { navigateByUrl: ReturnType<typeof vi.fn> } }> {
+        const routeParams = new BehaviorSubject(convertToParamMap(initialParams));
+        const router = { navigateByUrl: vi.fn() };
         await TestBed.configureTestingModule({
             imports: [TodoDetailPageComponent],
             providers: [
                 { provide: ActivatedRoute, useValue: { paramMap: routeParams, snapshot: { queryParamMap: convertToParamMap({}) } } },
-                { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+                { provide: Router, useValue: router },
                 {
                     provide: TodoService,
                     useValue: {
@@ -1235,6 +1239,7 @@ describe('TodoDetailPageComponent load state', () => {
 
         fixture = TestBed.createComponent(TodoDetailPageComponent);
         fixture.detectChanges();
+        return { router };
     }
 
     it('shows a loading state instead of Todo not found while the todo read is pending', async () => {
@@ -1274,6 +1279,57 @@ describe('TodoDetailPageComponent load state', () => {
         fixture!.detectChanges();
 
         expect(fixture!.nativeElement.textContent).toContain('Todo not found');
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading task');
+    });
+
+    it('shows the error message and a retryable failure state when the todo read fails', async () => {
+        const getTodos = vi.fn()
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValueOnce({
+                source: 'personal',
+                items: [{
+                    id: 'todo-1',
+                    title: 'Meal prep',
+                    note: null,
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                    completedAt: null,
+                    dueDate: null,
+                    favorite: false,
+                }],
+            });
+
+        await setup(getTodos);
+        await vi.waitFor(() =>
+            expect(fixture!.nativeElement.querySelector('.todo-load-failure')).not.toBeNull());
+        fixture!.detectChanges();
+
+        expect(fixture!.nativeElement.querySelector('.todo-error')?.textContent)
+            .toContain('Could not connect to Household data.');
+        const failure = fixture!.nativeElement.querySelector('.todo-load-failure') as HTMLElement;
+        expect(failure.textContent).toContain('Could not load this task.');
+        expect(fixture!.nativeElement.textContent).not.toContain('Todo not found');
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading task');
+
+        (failure.querySelector('.retry-load-button') as HTMLButtonElement).click();
+        await vi.waitFor(() =>
+            expect(fixture!.nativeElement.querySelector('#todo-detail-title')).not.toBeNull());
+        fixture!.detectChanges();
+
+        expect((fixture!.nativeElement.querySelector('#todo-detail-title') as HTMLTextAreaElement).value).toBe('Meal prep');
+        expect(fixture!.nativeElement.querySelector('.todo-error')).toBeNull();
+        expect(fixture!.nativeElement.querySelector('.todo-load-failure')).toBeNull();
+        expect(getTodos).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not leave a loading state when the route has no todo id', async () => {
+        const getTodos = vi.fn().mockResolvedValue({ source: 'personal', items: [] });
+
+        const { router } = await setup(getTodos, {});
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/todo', { replaceUrl: true });
+        expect(getTodos).not.toHaveBeenCalled();
         expect(fixture!.nativeElement.textContent).not.toContain('Loading task');
     });
 });

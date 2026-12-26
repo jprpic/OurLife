@@ -204,11 +204,11 @@ Design: [Household renames update labels without resetting pages](./household-re
 
 **Blocked by:** None - can start immediately.
 
-- [ ] A failed read shows the error message and a failure state, never "Todo not found."
-- [ ] A successful read without the todo still shows "Todo not found."
-- [ ] The pending and loaded states behave as the existing `load state` tests describe.
-- [ ] Missing-id redirect never leaves "Loading task..." behind.
-- [ ] The `todo-detail-page.spec.ts` load-state describe covers all three states.
+- [x] A failed read shows the error message and a failure state, never "Todo not found."
+- [x] A successful read without the todo still shows "Todo not found."
+- [x] The pending and loaded states behave as the existing `load state` tests describe.
+- [x] Missing-id redirect never leaves "Loading task..." behind.
+- [x] The `todo-detail-page.spec.ts` load-state describe covers all three states.
 
 ## 8. Installed iOS experience is complete
 
