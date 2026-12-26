@@ -8,6 +8,8 @@ import { HouseholdContextService } from '../../services/household-context.servic
 import { CompletionCelebrationService } from '../../services/completion-celebration.service';
 import { StartupLoadingService } from '../../services/startup-loading.service';
 import { TodoService, TodoWriteError } from '../../services/todo.service';
+import { activeContextKey } from '../../utils/active-context-key.utils';
+import { LoadState } from '../../utils/load-state.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { isTodoDone, sortActiveTodos } from '../../utils/todo-completion.utils';
 import { TodoArchiveComponent } from '../todo-archive/todo-archive';
@@ -45,10 +47,10 @@ export class TodoPageComponent {
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
     private readonly startupLoading = inject(StartupLoadingService);
-    private readRevision = 0;
+    private readonly loads = new LoadState(() => this.contextKey());
     private loadedContextKey: string | null = null;
     protected readonly todos = signal<TodoItem[]>([]);
-    protected readonly loading = signal(true);
+    protected readonly loading = this.loads.loading;
     protected readonly draft = signal('');
     protected readonly now = signal(Date.now());
     protected readonly error = signal<string | null>(null);
@@ -87,7 +89,7 @@ export class TodoPageComponent {
         if (!title) return;
         try {
             this.todos.set(await this.todoService.addTodo(title));
-            this.readRevision++;
+            this.loads.invalidate();
             this.loading.set(false);
             this.error.set(null);
             this.draft.set('');
@@ -101,7 +103,7 @@ export class TodoPageComponent {
         const wasActive = !!target && !target.completedAt;
         try {
             this.todos.set(await this.todoService.toggleTodo(id));
-            this.readRevision++;
+            this.loads.invalidate();
             this.error.set(null);
             if (wasActive) this.celebration.play();
         } catch (error) {
@@ -112,7 +114,7 @@ export class TodoPageComponent {
     protected async toggleTodoFavorite(id: string): Promise<void> {
         try {
             this.todos.set(await this.todoService.toggleTodoFavorite(id));
-            this.readRevision++;
+            this.loads.invalidate();
             this.error.set(null);
         } catch (error) {
             this.setError(error);
@@ -135,48 +137,45 @@ export class TodoPageComponent {
     protected loadMore(): void { this.archivePageSize.update((size) => size + 10); }
 
     private contextKey(): string {
-        const active = this.context.activeContext();
-        return active.kind === 'household' ? `household:${active.id}` : 'personal';
+        return activeContextKey(this.context.activeContext());
     }
 
-    private async loadTodos(): Promise<void> {
-        const contextKey = this.contextKey();
-        const revision = ++this.readRevision;
-        this.loading.set(true);
-        try {
-            const result = await this.todoService.getTodos();
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            const todos = Array.isArray(result) ? result : result.items;
-            this.todos.set(todos);
-            this.error.set(null);
-            this.loading.set(false);
-        } catch (error) {
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            this.todos.set([]);
-            this.setError(error);
-            this.loading.set(false);
-        }
+    private loadTodos(): void {
+        this.loads.load(
+            () => this.todoService.getTodos(),
+            {
+                apply: (result) => {
+                    const todos = Array.isArray(result) ? result : result.items;
+                    this.todos.set(todos);
+                    this.error.set(null);
+                },
+                fail: (error) => {
+                    this.todos.set([]);
+                    this.setError(error);
+                },
+            },
+        );
     }
 
     /**
      * Re-reads Household data after a refresh pass without showing a loading state or
      * clearing visible content. Drafts, grouping, and archive paging stay untouched.
      */
-    private async reloadTodosAfterRefresh(): Promise<void> {
-        const contextKey = this.contextKey();
-        const revision = ++this.readRevision;
-        try {
-            const result = await this.todoService.getTodos();
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            const todos = Array.isArray(result) ? result : result.items;
-            this.todos.set(todos);
-            this.error.set(null);
-            this.loading.set(false);
-        } catch {
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            // Keep the visible todos; a first read still pending must resolve its loading state.
-            if (this.loading()) void this.loadTodos();
-        }
+    private reloadTodosAfterRefresh(): void {
+        this.loads.loadSilently(
+            () => this.todoService.getTodos(),
+            {
+                apply: (result) => {
+                    const todos = Array.isArray(result) ? result : result.items;
+                    this.todos.set(todos);
+                    this.error.set(null);
+                },
+                fail: () => {
+                    // Keep the visible todos; a first read still pending must resolve its loading state.
+                    if (this.loading()) this.loadTodos();
+                },
+            },
+        );
     }
 
     /**

@@ -53,61 +53,6 @@
     font-family: Arial, sans-serif;
 }
 
-.menu-actions {
-    display: grid;
-    gap: 2px;
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border-muted);
-}
-
-.menu-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 44px;
-    border: 0;
-    border-radius: 12px;
-    padding: 0 10px;
-    background: transparent;
-    color: var(--text);
-    font: 600 .9rem Arial, sans-serif;
-    text-align: left;
-    cursor: pointer;
-    transition: background .18s ease;
-}
-
-.menu-row:hover:not(:disabled) {
-    background: var(--nav-hover);
-}
-
-.menu-row:disabled {
-    cursor: wait;
-    opacity: .65;
-}
-
-.menu-row-icon {
-    flex: 0 0 18px;
-    width: 18px;
-    height: 18px;
-    stroke: var(--text-muted);
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.menu-row:hover:not(:disabled) .menu-row-icon {
-    stroke: var(--text);
-}
-
-.menu-error {
-    margin: 8px 10px 0;
-    color: var(--danger);
-    font-size: .85rem;
-    line-height: 1.45;
-}
-
 .account-copy,
 .account-status,
 .account-label,
@@ -203,8 +148,7 @@ button:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .menu-trigger,
-    .menu-row {
+    .menu-trigger {
         transition: none;
     }
 }

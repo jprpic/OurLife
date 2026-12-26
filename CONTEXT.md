@@ -16,6 +16,9 @@ A Household shown from the last saved selection before the current account's mem
 **Startup context**:
 On launch, the app opens with the context resolved for the signed-in account: the verified Household, Personal when verification rejects the saved Household, or the saved Household as unverified when verification cannot reach the service. Opening waits only a bounded time for that first verification; if it cannot finish, the user can retry or continue with the saved context instead of waiting indefinitely. _Avoid_: Transient Personal default, splash context.
 
+**Refresh**:
+Re-checking Household membership and catching up on Household data when the app returns to the foreground, when connectivity returns, or on demand from the Refresh data action. A refresh updates open surfaces in place: it does not change the active context, reload the screen, or discard unsaved drafts. _Avoid_: Context reload, pull-to-refresh.
+
 ## Household Synchronization
 
 **Unsynced item**:

@@ -1,7 +1,7 @@
 import '@angular/compiler';
-import { signal, WritableSignal } from '@angular/core';
+import { Component, inject, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
@@ -12,6 +12,19 @@ import {
   HouseholdStartupRecoveryReason,
 } from './services/household-context.service';
 import { STARTUP_LOADING_TIMEOUT_MS, StartupLoadingService } from './services/startup-loading.service';
+
+const routedProbeMounts: unknown[] = [];
+
+@Component({
+  selector: 'app-routed-probe',
+  standalone: true,
+  template: '<p class="routed-probe">Routed content</p>',
+})
+class RoutedProbeComponent {
+  constructor() {
+    routedProbeMounts.push(inject(HouseholdContextService).activeContext());
+  }
+}
 
 describe('App', () => {
   let ready: WritableSignal<boolean>;
@@ -191,5 +204,77 @@ describe('App', () => {
 
     expect(links).toHaveLength(2);
     expect(compiled.querySelector('app-account-menu')).not.toBeNull();
+  });
+});
+
+describe('App readiness gate invariant', () => {
+  afterEach(() => {
+    routedProbeMounts.length = 0;
+    TestBed.resetTestingModule();
+  });
+
+  it('mounts routed content only after ready resolves, never on the transient Personal default', async () => {
+    const ready = signal(false);
+    const activeContext = signal<{ kind: 'personal' } | { kind: 'household'; id: string; name: string }>({
+      kind: 'personal',
+    });
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter([{ path: 'todo', component: RoutedProbeComponent }]),
+        {
+          provide: AuthService,
+          useValue: {
+            initialized: signal(true),
+            user: signal(null),
+          },
+        },
+        {
+          provide: HouseholdContextService,
+          useValue: {
+            activeContext,
+            memberships: signal([]),
+            activeContextLabel: signal('Personal'),
+            loading: signal(false),
+            error: signal(null),
+            ready,
+            startupRecovery: signal(null),
+            refreshMemberships: vi.fn(async () => undefined),
+            selectContext: vi.fn(async () => 'selected'),
+            retryStartup: vi.fn(async () => undefined),
+            continueWithSavedContext: vi.fn(),
+          },
+        },
+        {
+          provide: StartupLoadingService,
+          useValue: {
+            loading: signal(false),
+            report: vi.fn(),
+            reveal: vi.fn(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await router.navigateByUrl('/todo');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(routedProbeMounts).toHaveLength(0);
+    expect(compiled.querySelector('router-outlet')).toBeNull();
+    expect(compiled.querySelector('.routed-probe')).toBeNull();
+
+    activeContext.set({ kind: 'household', id: 'household-1', name: 'Family' });
+    ready.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(routedProbeMounts).toEqual([{ kind: 'household', id: 'household-1', name: 'Family' }]);
+    expect(compiled.querySelector('.routed-probe')?.textContent).toContain('Routed content');
   });
 });

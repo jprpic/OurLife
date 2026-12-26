@@ -11,6 +11,8 @@ import { CompletionCelebrationService } from '../../services/completion-celebrat
 import { HouseholdContextService } from '../../services/household-context.service';
 import { StartupLoadingService } from '../../services/startup-loading.service';
 import { TodoService, TodoWriteError } from '../../services/todo.service';
+import { activeContextKey } from '../../utils/active-context-key.utils';
+import { LoadState } from '../../utils/load-state.utils';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { isValidCalendarDate } from '../../utils/todo-calendar.utils';
@@ -38,9 +40,9 @@ export class TodoDetailPageComponent {
     private readonly celebration = inject(CompletionCelebrationService);
     private readonly context = inject(HouseholdContextService);
     private readonly startupLoading = inject(StartupLoadingService);
-    private routeLoadSequence = 0;
+    private readonly loads = new LoadState(() => this.contextKey());
     protected readonly todo = signal<TodoItem | null>(null);
-    protected readonly loadingTodo = signal(true);
+    protected readonly loadingTodo = this.loads.loading;
     protected readonly loadFailed = signal(false);
     protected readonly steps = signal<TodoStep[]>([]);
     protected readonly error = signal<string | null>(null);
@@ -66,11 +68,11 @@ export class TodoDetailPageComponent {
 
     constructor() {
         effect(() => this.startupLoading.report(this.loadingTodo()));
-        this.route.paramMap.subscribe(async (params) => {
-            const loadSequence = ++this.routeLoadSequence;
+        this.route.paramMap.subscribe((params) => {
             const id = params.get('id');
             if (!id) {
                 this.routeId = null;
+                this.loads.invalidate();
                 this.loadingTodo.set(false);
                 this.loadFailed.set(false);
                 this.router.navigateByUrl('/todo', { replaceUrl: true });
@@ -78,7 +80,7 @@ export class TodoDetailPageComponent {
             }
             this.routeId = id;
             this.loadedContextKey = this.contextKey();
-            await this.loadTodo(id, loadSequence);
+            this.loadTodo(id);
         });
         effect(() => {
             const contextKey = this.contextKey();
@@ -86,7 +88,7 @@ export class TodoDetailPageComponent {
             const id = this.routeId;
             if (!id) return;
             this.loadedContextKey = contextKey;
-            void this.loadTodo(id, ++this.routeLoadSequence);
+            void this.loadTodo(id);
         });
         effect(() => {
             const version = this.todoService.syncVersion();
@@ -151,26 +153,23 @@ export class TodoDetailPageComponent {
     }
 
     private contextKey(): string {
-        const active = this.context.activeContext();
-        return active.kind === 'household'
-            ? `household:${active.id}`
-            : 'personal';
+        return activeContextKey(this.context.activeContext());
     }
 
-    private async loadTodo(id: string, loadSequence: number): Promise<void> {
-        this.loadingTodo.set(true);
+    private async loadTodo(id: string): Promise<void> {
+        const attempt = this.loads.start();
         this.loadFailed.set(false);
         this.error.set(null);
         try {
             const todoRead = await this.todoService.getTodos();
             const todos = Array.isArray(todoRead) ? todoRead : todoRead.items;
-            if (loadSequence !== this.routeLoadSequence) return;
+            if (!attempt.isCurrent()) return;
             const item = todos.find((todo) => todo.id === id) ?? null;
             const stepRead = item ? await this.todoService.getTodoSteps(item.id) : null;
             const steps = stepRead
                 ? (Array.isArray(stepRead) ? stepRead : stepRead.items)
                 : [];
-            if (loadSequence !== this.routeLoadSequence) return;
+            if (!attempt.complete()) return;
             this.todo.set(item);
             this.note.set(item?.note ?? '');
             this.dueDateDraft.set(item?.dueDate ?? null);
@@ -184,16 +183,14 @@ export class TodoDetailPageComponent {
             this.reorderAnnouncement.set('');
             this.keyboardReorderSnapshot = null;
             this.resetDraftFlags();
-            this.loadingTodo.set(false);
         } catch (error) {
-            if (loadSequence !== this.routeLoadSequence) return;
+            if (!attempt.fail()) return;
             this.todo.set(null);
             this.dueDateDraft.set(null);
             this.steps.set([]);
             this.resetDraftFlags();
             this.setError(error);
             this.loadFailed.set(true);
-            this.loadingTodo.set(false);
         }
     }
 
@@ -204,32 +201,28 @@ export class TodoDetailPageComponent {
     private async reloadTodoAfterRefresh(): Promise<void> {
         const id = this.routeId;
         if (!id) return;
-        const contextKey = this.contextKey();
         const writeRevision = this.localWriteRevision;
-        const loadSequence = ++this.routeLoadSequence;
+        const attempt = this.loads.startSilent(() =>
+            this.routeId === id && writeRevision === this.localWriteRevision,
+        );
         try {
             const todoRead = await this.todoService.getTodos();
-            if (loadSequence !== this.routeLoadSequence) return;
-            if (contextKey !== this.contextKey() || this.routeId !== id) return;
-            if (writeRevision !== this.localWriteRevision) return;
+            if (!attempt.isCurrent()) return;
             const todos = Array.isArray(todoRead) ? todoRead : todoRead.items;
             const freshItem = todos.find((todo) => todo.id === id) ?? null;
             if (!freshItem) {
+                if (!attempt.complete()) return;
                 this.applyMissingTodo();
                 return;
             }
             const stepRead = await this.todoService.getTodoSteps(id);
-            if (loadSequence !== this.routeLoadSequence) return;
-            if (contextKey !== this.contextKey() || this.routeId !== id) return;
-            if (writeRevision !== this.localWriteRevision) return;
+            if (!attempt.complete()) return;
             const freshSteps = Array.isArray(stepRead) ? stepRead : stepRead.items;
             this.applyRefreshedTodo(freshItem, freshSteps);
         } catch {
-            if (loadSequence !== this.routeLoadSequence) return;
-            if (contextKey !== this.contextKey() || this.routeId !== id) return;
-            if (writeRevision !== this.localWriteRevision) return;
+            if (!attempt.fail()) return;
             // Keep visible fields, steps, and drafts; a pending first read must resolve its loading state.
-            if (this.loadingTodo()) void this.loadTodo(id, ++this.routeLoadSequence);
+            if (this.loadingTodo()) void this.loadTodo(id);
         }
     }
 
@@ -248,7 +241,6 @@ export class TodoDetailPageComponent {
         this.reorderAnnouncement.set('');
         this.resetDraftFlags();
         this.loadFailed.set(false);
-        this.loadingTodo.set(false);
     }
 
     private applyRefreshedTodo(freshItem: TodoItem, freshSteps: TodoStep[]): void {
@@ -280,7 +272,6 @@ export class TodoDetailPageComponent {
         }
         this.error.set(null);
         this.loadFailed.set(false);
-        this.loadingTodo.set(false);
     }
 
     private resetDraftFlags(): void {
@@ -448,7 +439,7 @@ export class TodoDetailPageComponent {
     protected retryLoad(): void {
         const id = this.routeId;
         if (!id) return;
-        void this.loadTodo(id, ++this.routeLoadSequence);
+        void this.loadTodo(id);
     }
 
     private backDestination(): string {

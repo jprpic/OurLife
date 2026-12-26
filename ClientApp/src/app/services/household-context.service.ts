@@ -123,7 +123,7 @@ export class HouseholdContextService {
             // A cached Household was restored: keep the splash until the bounded first
             // verification resolves so the shell opens with the correct context.
             this.armStartupTimeout('membership');
-            void this.verifyRestoredHouseholdForStartup();
+            void this.refreshMemberships();
         });
 
         // The app has no realtime channel, so catch up whenever it returns to the
@@ -145,13 +145,16 @@ export class HouseholdContextService {
     }
 
     /**
-     * Re-verifies Household membership and then synchronizes Household data for every
-     * verified Household, or for the saved Household when offline verification keeps it
-     * usable as unverified.
+     * The refresh contract for every passive and manual refresh trigger (resume,
+     * regaining connectivity, and the menu's Refresh data action): re-verify Household
+     * membership first, then synchronize Household data for every verified Household,
+     * or for the saved Household when offline verification keeps it usable as
+     * unverified. Bumps `refreshVersion` when the active Household's sync settles.
      *
      * Overlapping calls share the same pass. The returned promise is bounded so a hung
      * verification or sync cannot block a caller forever, and failures are contained so
-     * a later trigger can retry.
+     * a later trigger can retry. Never rejects. Surfaces that only own the membership
+     * list use `refreshMemberships()` instead of combining verification with refresh.
      */
     refreshData(): Promise<void> {
         if (!this.auth.initialized() || !this.auth.user()) return Promise.resolve();
@@ -166,10 +169,11 @@ export class HouseholdContextService {
     }
 
     /**
-     * Verifies Household membership and updates the membership list and active selection.
-     *
-     * Used by the context sheet, startup, and write-flow retries. Starts a background
-     * synchronization of verified Households and never changes the refresh generation.
+     * The explicit membership-list contract, not a refresh pass: verifies Household
+     * membership and updates the membership list and active selection. Used by
+     * startup, the context sheet, and write-flow retries. Starts a background
+     * synchronization of verified Households and never changes `refreshVersion` or
+     * awaits sync. Every refresh trigger uses `refreshData()`.
      */
     async refreshMemberships(): Promise<void> {
         const verification = await this.verifyMemberships();
@@ -213,7 +217,7 @@ export class HouseholdContextService {
         }
 
         this.armStartupTimeout('membership');
-        await this.verifyRestoredHouseholdForStartup();
+        await this.refreshMemberships();
     }
 
     /**
@@ -234,16 +238,6 @@ export class HouseholdContextService {
             this.resetToPersonal();
         }
         this.markReady();
-    }
-
-    private async verifyRestoredHouseholdForStartup(): Promise<void> {
-        const verification = await this.verifyMemberships();
-        this.settleStartupFromVerification(verification);
-        if (verification.kind === 'verified') {
-            this.synchronizeVerifiedHouseholds(verification.accountId, verification.memberships);
-        } else if (verification.kind === 'unverified') {
-            void this.synchronizeHousehold(verification.accountId, verification.householdId);
-        }
     }
 
     /**

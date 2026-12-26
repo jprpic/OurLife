@@ -234,6 +234,8 @@ Design: [Installed iOS experience is complete](./installed-ios-experience-is-com
 
 ## 9. Remove the copy-paste seams this change set introduced
 
+Design: [Remove the copy-paste seams this change set introduced](./remove-the-copy-paste-seams-this-change-set-introduced-implementation-design.md)
+
 **Why:** The review found duplications and one undocumented invariant left by the change set. They are not user-visible failures, but they are where the next bug will hide: the two menu templates must be edited in lockstep and one has no tests; the refresh public surface overlaps; load-state boilerplate is copied across three pages; the `ready` invariant is enforced only by an `@if` in `app.html`; and the readiness, refresh, and update rules are undocumented.
 
 **Context:** Dev and production menu components duplicate `reloadApp()` and the menu-actions markup. `HouseholdContextService` exposes `refreshData()` and `refreshMemberships()` whose callers overlap (after ticket 3, collapse to one contract or document the split). `todo-page`, `calendar-page`, and `todo-detail-page` repeat `loadRevision`/`loading` try/catch logic. `ready` gates only the shell template. There is no feature/spec doc or ADR for readiness, refresh, or the version policy.
@@ -242,9 +244,9 @@ Design: [Installed iOS experience is complete](./installed-ios-experience-is-com
 
 **Blocked by:** *Show Household changes after a refresh*, *Resume and connectivity re-verify the Household*, and *Refresh and reload are separate menu actions* - this cleans up what those tickets settle.
 
-- [ ] Dev and production menus share one implementation of the actions (or have test-verified identical behaviour); the production menu has test coverage.
-- [ ] One documented refresh contract on `HouseholdContextService`; no overlapping callers.
-- [ ] One load-state implementation across pages, with success, failure, and superseded-read tests.
-- [ ] A test or guard documents and enforces the `ready` invariant.
-- [ ] `CONTEXT.md`/ADR updates landed where the behaviour is canonical; no change where meaning is unchanged.
-- [ ] `npm test` green; no behaviour change.
+- [x] Dev and production menus share one implementation of the actions (or have test-verified identical behaviour); the production menu has test coverage.
+- [x] One documented refresh contract on `HouseholdContextService`; no overlapping callers.
+- [x] One load-state implementation across pages, with success, failure, and superseded-read tests.
+- [x] A test or guard documents and enforces the `ready` invariant.
+- [x] `CONTEXT.md`/ADR updates landed where the behaviour is canonical; no change where meaning is unchanged.
+- [x] `npm test` green; no behaviour change.

@@ -6,6 +6,8 @@ import { ShoppingCategoryId, shoppingCategories, ShoppingItem } from '../../mode
 import { HouseholdContextService } from '../../services/household-context.service';
 import { StartupLoadingService } from '../../services/startup-loading.service';
 import { ShoppingDataError, ToBuyService } from '../../services/to-buy.service';
+import { activeContextKey } from '../../utils/active-context-key.utils';
+import { LoadState } from '../../utils/load-state.utils';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { SyncStatusComponent } from '../sync-status/sync-status';
@@ -23,7 +25,7 @@ export class ToBuyPageComponent implements OnDestroy {
     private readonly toBuyService = inject(ToBuyService);
     private readonly context = inject(HouseholdContextService);
     private readonly startupLoading = inject(StartupLoadingService);
-    private readRevision = 0;
+    private readonly loads = new LoadState(() => this.contextKey());
     private loadedContextKey: string | null = null;
     protected readonly shoppingCategories = shoppingCategories;
     protected readonly items = signal<ShoppingItem[]>([]);
@@ -33,7 +35,7 @@ export class ToBuyPageComponent implements OnDestroy {
     protected readonly keyboardPickedUpItemId = signal<string | null>(null);
     protected readonly announcement = signal('');
     protected readonly pendingRemoval = signal<{ id: string; title: string } | null>(null);
-    protected readonly loading = signal(true);
+    protected readonly loading = this.loads.loading;
     protected readonly error = signal<string | null>(null);
     private readonly hiddenItemIds = signal<ReadonlySet<string>>(new Set());
     private removalTimer: ReturnType<typeof setTimeout> | null = null;
@@ -99,7 +101,7 @@ export class ToBuyPageComponent implements OnDestroy {
         try {
             const items = await this.toBuyService.addItem(value, this.categoryDraft());
             this.items.set(items);
-            this.readRevision++;
+            this.loads.invalidate();
             this.loading.set(false);
             this.draft.set('');
             this.openDrawers.update((current) => ({ ...current, [this.categoryDraft()]: true }));
@@ -123,7 +125,7 @@ export class ToBuyPageComponent implements OnDestroy {
     protected async toggleItem(id: string): Promise<void> {
         try {
             this.items.set(await this.toBuyService.toggleChecked(id));
-            this.readRevision++;
+            this.loads.invalidate();
             this.error.set(null);
         } catch (error) {
             this.setError(error);
@@ -163,7 +165,7 @@ export class ToBuyPageComponent implements OnDestroy {
         this.pendingRemoval.set(null);
         try {
             this.items.set(await this.toBuyService.deleteItem(removal.id));
-            this.readRevision++;
+            this.loads.invalidate();
             this.error.set(null);
             return true;
         } catch (error) {
@@ -188,7 +190,7 @@ export class ToBuyPageComponent implements OnDestroy {
         await this.commitRemovalIfOpen();
         try {
             this.items.set(await this.toBuyService.clearChecked());
-            this.readRevision++;
+            this.loads.invalidate();
             this.error.set(null);
         } catch (error) {
             this.setError(error);
@@ -304,7 +306,7 @@ export class ToBuyPageComponent implements OnDestroy {
         try {
             const reordered = await this.toBuyService.reorderItems(categoryId, orderedItemIds);
             this.items.set(reordered);
-            this.readRevision++;
+            this.loads.invalidate();
             this.error.set(null);
         } catch (error) {
             if (this.keyboardReorderSnapshot) {
@@ -313,7 +315,7 @@ export class ToBuyPageComponent implements OnDestroy {
                 this.items.set(removed
                     ? this.keyboardReorderSnapshot.filter((item) => item.id !== pendingId)
                     : this.keyboardReorderSnapshot);
-                this.readRevision++;
+                this.loads.invalidate();
             }
             this.setError(error);
             throw error;
@@ -349,51 +351,48 @@ export class ToBuyPageComponent implements OnDestroy {
     }
 
     private contextKey(): string {
-        const active = this.context.activeContext();
-        return active.kind === 'household' ? `household:${active.id}` : 'personal';
+        return activeContextKey(this.context.activeContext());
     }
 
-    private async loadItems(): Promise<void> {
-        const contextKey = this.contextKey();
-        const revision = ++this.readRevision;
+    private loadItems(): void {
         this.discardRemovalWindow();
-        this.loading.set(true);
         this.items.set([]);
-        try {
-            const result = await this.toBuyService.getItems();
-            const items = Array.isArray(result) ? result : result.items;
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            this.items.set(items);
-            this.error.set(null);
-        } catch (error) {
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            this.items.set([]);
-            this.setError(error);
-        } finally {
-            if (revision === this.readRevision && contextKey === this.contextKey()) this.loading.set(false);
-        }
+        this.loads.load(
+            () => this.toBuyService.getItems(),
+            {
+                apply: (result) => {
+                    const items = Array.isArray(result) ? result : result.items;
+                    this.items.set(items);
+                    this.error.set(null);
+                },
+                fail: (error) => {
+                    this.items.set([]);
+                    this.setError(error);
+                },
+            },
+        );
     }
 
     /**
      * Re-reads Household items after a refresh pass without showing a loading state or
      * clearing visible content. Drafts, drawers, and an open removal window are kept.
      */
-    private async reloadItemsAfterRefresh(): Promise<void> {
-        const contextKey = this.contextKey();
-        const revision = ++this.readRevision;
-        try {
-            const result = await this.toBuyService.getItems();
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            const items = Array.isArray(result) ? result : result.items;
-            this.items.set(items);
-            this.error.set(null);
-            this.loading.set(false);
-            this.discardResolvedRemoval();
-        } catch {
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            // Keep the visible items; a pending first read must resolve its loading state.
-            if (this.loading()) void this.loadItems();
-        }
+    private reloadItemsAfterRefresh(): void {
+        this.loads.loadSilently(
+            () => this.toBuyService.getItems(),
+            {
+                apply: (result) => {
+                    const items = Array.isArray(result) ? result : result.items;
+                    this.items.set(items);
+                    this.error.set(null);
+                    this.discardResolvedRemoval();
+                },
+                fail: () => {
+                    // Keep the visible items; a pending first read must resolve its loading state.
+                    if (this.loading()) this.loadItems();
+                },
+            },
+        );
     }
 
     private setError(error: unknown): void {

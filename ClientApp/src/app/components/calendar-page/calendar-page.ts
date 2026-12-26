@@ -7,6 +7,8 @@ import { TodoItem } from '../../models/todo.model';
 import { HouseholdContextService } from '../../services/household-context.service';
 import { StartupLoadingService } from '../../services/startup-loading.service';
 import { TodoService, TodoWriteError } from '../../services/todo.service';
+import { activeContextKey } from '../../utils/active-context-key.utils';
+import { LoadState } from '../../utils/load-state.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { buildCalendarMonth, CalendarDayCell, isValidCalendarDate } from '../../utils/todo-calendar.utils';
 import { sortActiveTodos } from '../../utils/todo-completion.utils';
@@ -28,11 +30,11 @@ export class CalendarPageComponent {
     private readonly route = inject(ActivatedRoute);
     private readonly destroyRef = inject(DestroyRef);
     private readonly startupLoading = inject(StartupLoadingService);
-    private readRevision = 0;
+    private readonly loads = new LoadState(() => this.contextKey());
     private loadedContextKey: string | null = null;
 
     protected readonly todos = signal<TodoItem[]>([]);
-    protected readonly loading = signal(true);
+    protected readonly loading = this.loads.loading;
     protected readonly now = signal(Date.now());
     protected readonly error = signal<string | null>(null);
     protected readonly selectedDate = signal<string>(this.initialSelectedDate());
@@ -99,48 +101,45 @@ export class CalendarPageComponent {
     }
 
     private contextKey(): string {
-        const active = this.context.activeContext();
-        return active.kind === 'household' ? `household:${active.id}` : 'personal';
+        return activeContextKey(this.context.activeContext());
     }
 
-    private async loadTodos(): Promise<void> {
-        const contextKey = this.contextKey();
-        const revision = ++this.readRevision;
-        this.loading.set(true);
-        try {
-            const result = await this.todoService.getTodos();
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            const todos = Array.isArray(result) ? result : result.items;
-            this.todos.set(todos);
-            this.error.set(null);
-            this.loading.set(false);
-        } catch (error) {
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            this.todos.set([]);
-            this.setError(error);
-            this.loading.set(false);
-        }
+    private loadTodos(): void {
+        this.loads.load(
+            () => this.todoService.getTodos(),
+            {
+                apply: (result) => {
+                    const todos = Array.isArray(result) ? result : result.items;
+                    this.todos.set(todos);
+                    this.error.set(null);
+                },
+                fail: (error) => {
+                    this.todos.set([]);
+                    this.setError(error);
+                },
+            },
+        );
     }
 
     /**
      * Re-reads Household data after a refresh pass without showing a loading state or
      * clearing the grid, agenda, or selected day.
      */
-    private async reloadTodosAfterRefresh(): Promise<void> {
-        const contextKey = this.contextKey();
-        const revision = ++this.readRevision;
-        try {
-            const result = await this.todoService.getTodos();
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            const todos = Array.isArray(result) ? result : result.items;
-            this.todos.set(todos);
-            this.error.set(null);
-            this.loading.set(false);
-        } catch {
-            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
-            // Keep the visible todos and selection; a pending first read must resolve its loading state.
-            if (this.loading()) void this.loadTodos();
-        }
+    private reloadTodosAfterRefresh(): void {
+        this.loads.loadSilently(
+            () => this.todoService.getTodos(),
+            {
+                apply: (result) => {
+                    const todos = Array.isArray(result) ? result : result.items;
+                    this.todos.set(todos);
+                    this.error.set(null);
+                },
+                fail: () => {
+                    // Keep the visible todos and selection; a pending first read must resolve its loading state.
+                    if (this.loading()) this.loadTodos();
+                },
+            },
+        );
     }
 
     /**

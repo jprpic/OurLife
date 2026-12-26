@@ -17,6 +17,7 @@
     }
 }
 @if (context.ready()) {
+<!-- Routed pages mount only inside the ready gate, so they never read the transient Personal default. -->
 <div class="app-shell" [hidden]="showStartup()">
     <header class="app-header">
         <div class="title-context">
