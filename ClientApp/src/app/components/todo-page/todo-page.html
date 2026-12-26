@@ -1,12 +1,21 @@
 <section class="page-shell">
+    @if (error(); as message) {
+    <p class="todo-error" role="alert">{{ message }}</p>
+    }
     <form class="quick-add" (submit)="$event.preventDefault(); addTodo()">
         <input #taskInput type="text" [value]="draft()" (input)="updateDraft(taskInput.value)"
             placeholder="Add something to the list..." aria-label="New task" autocomplete="off" />
         <button type="submit" aria-label="Add task">+</button>
     </form>
 
-    <app-todo-list [todos]="activeTodos()" (todoToggled)="toggleTodo($event)"
-        (todoFavoriteToggled)="toggleTodoFavorite($event)" (todoSelected)="openTodo($event)"></app-todo-list>
+    @if (loading()) {
+    <p class="todo-loading" role="status">Loading your lists…</p>
+    } @else {
+    <app-todo-list [todos]="activeTodos()" [now]="now()" [grouped]="groupByDate()"
+        (groupingToggled)="setGroupByDate($event)" (todoToggled)="toggleTodo($event)"
+        (todoFavoriteToggled)="toggleTodoFavorite($event)" (todoSelected)="openTodo($event)"
+        (calendarOpened)="openCalendar()"></app-todo-list>
     <app-todo-archive [todos]="archivedTodos()" [visibleCount]="archivePageSize()" (todoSelected)="openTodo($event)"
         (loadMore)="loadMore()"></app-todo-archive>
+    }
 </section>

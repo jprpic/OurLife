@@ -7,6 +7,15 @@
     margin: 0 auto;
 }
 
+.todo-error {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    color: var(--text);
+    background: var(--surface);
+}
+
 .detail-header {
     display: flex;
     align-items: center;
@@ -62,13 +71,23 @@
 
 .checkbox-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 14px;
 }
 
 .checkbox-row #todo-detail-title {
     flex: 1 1 0;
     min-width: 0;
+}
+
+/*
+ * The title wraps onto multiple lines, so the row aligns to the top. The buttons
+ * keep a small top offset so they sit centered on the title's first line.
+ */
+.checkbox-row .todo-toggle,
+.checkbox-row .favorite-toggle {
+    flex: 0 0 auto;
+    margin-top: 6px;
 }
 
 .todo-toggle,
@@ -140,6 +159,7 @@
 
 #todo-detail-title,
 #todo-note,
+#todo-due-date,
 .add-step-form input,
 .step-edit-input {
     border: 1px solid var(--border-strong);
@@ -152,13 +172,17 @@
 
 #todo-detail-title,
 #todo-note,
+#todo-due-date,
 .add-step-form input {
     width: 100%;
 }
 
 #todo-detail-title {
+    box-sizing: border-box;
     font-size: 1.4rem;
     font-weight: 700;
+    overflow: hidden;
+    resize: none;
 }
 
 #todo-note {
@@ -166,9 +190,93 @@
     resize: vertical;
 }
 
+#todo-due-date {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+}
+
+/*
+ * iOS Safari gives native date inputs an intrinsic minimum width (which grows once
+ * a date value is displayed) and centers the value both ways inside its own chrome.
+ * That overflowed the grid track and misaligned the field on iPhone. Normalizing the
+ * control to a plain, left-aligned box keeps it identical to the other fields.
+ */
+@supports (-webkit-touch-callout: none) {
+    #todo-due-date {
+        display: block;
+        -webkit-appearance: none;
+        appearance: none;
+        min-height: 46px;
+        text-align: left;
+    }
+
+    #todo-due-date::-webkit-date-and-time-value {
+        text-align: left;
+    }
+}
+
 .field-group {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 8px;
+}
+
+.field-group > * {
+    min-width: 0;
+}
+
+.due-date-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+    min-height: 28px;
+}
+
+.due-date-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.due-date-overdue {
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--danger-surface);
+    color: var(--danger);
+    font: 700 .68rem/1 Arial, sans-serif;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.due-date-clear {
+    min-height: 44px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: 700 .75rem/1.2 Arial, sans-serif;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.due-date-clear:hover {
+    color: var(--accent-action-hover);
+}
+
+.due-date-clear:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+#todo-due-date.overdue {
+    border-color: var(--danger);
+    color: var(--danger);
 }
 
 .field-group label,
@@ -237,22 +345,28 @@
 }
 
 .step-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 8px;
+    row-gap: 4px;
     min-width: 0;
     min-height: 54px;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 8px;
+    padding: 8px;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--surface);
+}
+
+.step-row>app-sync-status {
+    grid-column: 2 / -1;
+    padding: 0 0 2px;
 }
 
 .step-toggle {
     display: grid;
     width: 36px;
     height: 36px;
-    flex: 0 0 36px;
     position: relative;
     place-items: center;
     padding: 0;
@@ -289,11 +403,12 @@
 }
 
 .step-title {
+    justify-self: stretch;
     min-width: 0;
-    flex: 1 1 auto;
+    max-width: 100%;
     overflow-wrap: anywhere;
     border: 0;
-    padding: 8px 2px;
+    padding: 6px 2px;
     background: transparent;
     color: var(--text);
     text-align: left;
@@ -312,20 +427,29 @@
 }
 
 .step-edit-input {
-    flex: 1 1 0;
     min-width: 0;
+    max-width: 100%;
 }
 
 .step-edit-actions,
 .step-row-actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
 }
 
 .step-edit-actions,
 .step-row-actions {
-    flex: 0 0 auto;
+    justify-self: end;
+}
+
+.step-row-actions {
+    align-self: start;
+}
+
+.step-edit-actions {
+    align-self: center;
 }
 
 .step-save-button,
@@ -363,7 +487,15 @@
 }
 
 .step-delete-button {
+    min-height: 34px;
+    white-space: nowrap;
     color: var(--danger);
+}
+
+.step-delete-button,
+.step-reorder-handle {
+    display: grid;
+    place-items: center;
 }
 
 .step-delete-button:hover,
@@ -381,10 +513,36 @@
     border-radius: 15px;
 }
 
+.todo-load-failure {
+    display: grid;
+    gap: 12px;
+    justify-items: center;
+}
+
+.todo-load-failure .empty-state {
+    width: 100%;
+}
+
+.retry-load-button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: 700 .85rem Arial, sans-serif;
+    cursor: pointer;
+}
+
+.retry-load-button:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
 .step-reorder-handle {
     display: grid;
     width: 36px;
-    height: 40px;
+    height: 34px;
     place-items: center;
     border: 0;
     border-radius: 8px;
@@ -449,6 +607,8 @@
 .add-step-form input:focus-visible,
 #todo-detail-title:focus-visible,
 #todo-note:focus-visible,
+#todo-due-date:focus-visible,
+.due-date-clear:focus-visible,
 .step-edit-input:focus-visible,
 .add-step-button:focus-visible,
 .save-button:focus-visible,
@@ -473,13 +633,21 @@
     }
 
     .step-row {
-        gap: 4px;
-        padding-inline: 4px;
+        grid-template-columns: 36px minmax(0, 1fr) auto;
+        column-gap: 4px;
+        padding-inline: 6px;
     }
 
-    .step-row.editing {
-        display: grid;
-        grid-template-columns: 36px minmax(0, 1fr);
+    .step-row-actions {
+        gap: 0;
+    }
+
+    .step-reorder-handle {
+        width: 28px;
+    }
+
+    .step-delete-button {
+        padding-inline: 6px;
     }
 
     .step-row.editing .step-edit-input {
@@ -488,7 +656,8 @@
     }
 
     .step-row.editing .step-edit-actions {
-        grid-column: 2;
+        grid-column: 2 / -1;
+        grid-row: 2;
         justify-self: end;
     }
 

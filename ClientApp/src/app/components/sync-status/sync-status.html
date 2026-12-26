@@ -1,0 +1,13 @@
+@if (descriptor().unsynced) {
+@if (mode() === 'detail') {
+<p class="sync-detail" role="status">
+    <span class="sync-detail-message">{{ descriptor().message }}</span>
+    @if (descriptor().pendingLabels.length) {
+    <span class="sync-detail-fields">Pending: {{ descriptor().pendingLabels.join(', ') }}</span>
+    }
+</p>
+} @else {
+<span class="sync-marker" role="status" [attr.aria-label]="descriptor().message"
+    [attr.title]="descriptor().message">Unsynced</span>
+}
+}

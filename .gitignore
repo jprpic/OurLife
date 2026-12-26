@@ -1,0 +1,4 @@
+# Dependencies and local tool caches
+node_modules/
+.vite/
+.vitest-cache/

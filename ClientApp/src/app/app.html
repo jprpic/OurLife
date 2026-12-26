@@ -1,7 +1,33 @@
-<div class="app-shell">
-    <header class="app-header">
+@if (showStartup()) {
+    @if (!context.ready() && context.startupRecovery()) {
+    <div class="app-startup app-startup-recovery" role="alert">
         <h1>OurLife</h1>
-        <span class="status-dot" aria-label="Offline-first app"></span>
+        <p class="app-startup-message">{{ recoveryMessage() }}</p>
+        <div class="app-startup-actions">
+            <button class="app-startup-retry" type="button" (click)="retryStartup()">Retry</button>
+            <button class="app-startup-continue" type="button" (click)="continueWithSavedData()">Continue with saved
+                data</button>
+        </div>
+    </div>
+    } @else {
+    <div class="app-startup" role="status" aria-live="polite">
+        <h1>OurLife</h1>
+        <p class="app-startup-message">Opening your lists…</p>
+    </div>
+    }
+}
+@if (context.ready()) {
+<!-- Routed pages mount only inside the ready gate, so they never read the transient Personal default. -->
+<div class="app-shell" [hidden]="showStartup()">
+    <header class="app-header">
+        <div class="title-context">
+            <h1>OurLife</h1>
+            <app-context-switcher></app-context-switcher>
+        </div>
+        <div class="header-actions">
+            <span class="status-dot" role="img" aria-label="Offline-first app"></span>
+            <app-account-menu></app-account-menu>
+        </div>
     </header>
 
     <main class="page-content">
@@ -19,3 +45,4 @@
         </a>
     </nav>
 </div>
+}

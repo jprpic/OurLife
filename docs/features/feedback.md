@@ -1,16 +1,5 @@
-## SimpleFinance app
-
-
-### Spending pagination/width bug
-- Spendings pagination is bugged for mobile view. When adding more than 5 pages worth of spendings, the pages just keep on appearing 5,6,7,8,9... and that causes the whole screen to expand in width. This causes even Spending page to have horizontal scroll bar. We need to limit the amount of pages that are shown for navigation, like current -2, current -1, current, current+1, current+2 or whatever the industry standard is regarding the UX for this. But anyways yeah, we need to fix the width and pagination issue.
-
-
-
-## OurLife app
-
-### Favorite star and 'done' check marks are ugly
-
-
-
-### Tasks need subtasks
-
+- I want us to be able to group to-do items by due date.
+When groupped, first list by group would be 'Overdue'.
+lists would be groupped by date. First 14 days would be in a pattern of 'Today','Tomorrow',then we go by day names for example 'Tuesday',..., next week would be 'Next Tuesday'...all in 14 days. 14days+ goes by date.
+I want this option to be done by standard ui/ux. I was thinking either left or above of current numbers of to-do items. You give it a think if you know better option.
+next item for implementation will be calendar. I was thinking of having a clickable icon/circular button of calendar that would switch to view of calendar like the google calendar on phone so you see whole month and items on days when they are due. If there are no items with due date, say so, don't show empty calendar. But this is currently out of scope, I'm just saying for design and placement of group by toggle. The calendar would be a new screen as a whole. Clicking on item on calendar goes into the item detail. I think that's good ui/ux. However I don't want accidental clicks on items, maybe we don't have to do anything to prevent that, just saying, I want good ui/ux, I don't want it looking horrible.

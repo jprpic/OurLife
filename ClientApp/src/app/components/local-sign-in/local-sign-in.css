@@ -1,0 +1,70 @@
+:host {
+    display: block;
+}
+
+.local-sign-in {
+    display: grid;
+    gap: 12px;
+    border: 1px solid var(--border-muted);
+    border-radius: 12px;
+    padding: 12px;
+    background: var(--surface-raised);
+}
+
+.local-sign-in-copy {
+    margin: 0;
+    color: var(--text-muted);
+    font: 400 .85rem/1.5 Arial, sans-serif;
+}
+
+.local-sign-in-field {
+    display: grid;
+    gap: 6px;
+    color: var(--text-subtle);
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+.local-sign-in-field input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 0 10px;
+    background: var(--surface);
+    color: var(--text);
+    font: 400 .9rem Arial, sans-serif;
+}
+
+.local-sign-in-field input:focus {
+    border-color: var(--accent);
+    outline: 2px solid var(--focus-ring);
+}
+
+.local-sign-in-action {
+    min-height: 44px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 0 14px;
+    background: var(--accent-action);
+    color: var(--text-on-action);
+    font: 700 .9rem Arial, sans-serif;
+    cursor: pointer;
+}
+
+.local-sign-in-action:hover:not(:disabled) {
+    background: var(--accent-action-hover);
+}
+
+.local-sign-in-action:disabled {
+    cursor: wait;
+    opacity: .65;
+}
+
+.local-sign-in-error {
+    margin: 0;
+    color: var(--danger);
+    font-size: .85rem;
+    line-height: 1.45;
+}

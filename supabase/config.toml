@@ -1,0 +1,8 @@
+project_id = "ourlife"
+
+[auth]
+site_url = "http://localhost:4200/"
+additional_redirect_urls = [
+  "http://localhost:4200/**"
+]
+enable_signup = false

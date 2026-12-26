@@ -9,7 +9,50 @@
     min-height: 100dvh;
     max-width: 760px;
     margin: 0 auto;
-    padding: 28px 20px calc(108px + env(safe-area-inset-bottom));
+    padding: calc(28px + env(safe-area-inset-top)) 20px calc(108px + env(safe-area-inset-bottom));
+}
+
+.app-startup {
+    display: flex;
+    min-height: 100dvh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+    text-align: center;
+}
+
+.app-startup-message {
+    max-width: 32rem;
+    margin: 0;
+    color: var(--text-muted);
+    font: 700 .85rem Arial, sans-serif;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.app-startup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.app-startup-actions button {
+    padding: 10px 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    color: var(--text);
+    background: transparent;
+    font: 700 .9rem Arial, sans-serif;
+    cursor: pointer;
+}
+
+.app-startup-actions .app-startup-retry {
+    border-color: transparent;
+    color: var(--text-on-action);
+    background: var(--nav-active);
 }
 
 .app-header {
@@ -17,6 +60,18 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+}
+
+.title-context {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
 }
 
 h1 {
@@ -29,7 +84,6 @@ h1 {
 .status-dot {
     width: 12px;
     height: 12px;
-    margin-top: 8px;
     border-radius: 50%;
     background: var(--success);
     box-shadow: 0 0 0 5px var(--success-glow);
@@ -47,7 +101,7 @@ h1 {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 8px;
-    width: min(92vw, 420px);
+    width: min(92vw, 480px);
     padding: 8px;
     transform: translateX(-50%);
     border: 1px solid var(--border-strong);
@@ -82,4 +136,27 @@ h1 {
 
 .bottom-nav a:not(.active):hover {
     background: var(--nav-hover);
+}
+
+@media (max-width: 380px) {
+    .app-shell {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .app-header {
+        gap: 8px;
+    }
+
+    .title-context {
+        gap: 8px;
+    }
+
+    .header-actions {
+        gap: 10px;
+    }
+
+    h1 {
+        font-size: clamp(2rem, 10vw, 2.4rem);
+    }
 }

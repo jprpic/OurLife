@@ -1,7 +1,10 @@
 <section class="detail-shell" aria-labelledby="todo-detail-title">
+    @if (error(); as message) {
+    <p class="todo-error" role="alert">{{ message }}</p>
+    }
     @if (todo(); as currentTodo) {
     <header class="detail-header">
-        <button class="back-button" type="button" (click)="router.navigateByUrl('/todo', { replaceUrl: true })">←
+        <button class="back-button" type="button" (click)="goBack()">←
             Back</button>
         @if (!confirmingTodoDeletion()) {
         <button class="delete-button" type="button" (click)="removeTodo()">Remove</button>
@@ -30,8 +33,9 @@
                 @if (currentTodo.completedAt) { <app-todo-control-icon name="check" /> }
             </button>
             <label class="sr-only" for="todo-detail-title">Task title</label>
-            <input id="todo-detail-title" type="text" [value]="currentTodo.title"
-                (input)="updateTitle($any($event.target).value)" />
+            <textarea id="todo-detail-title" #titleInput rows="1" [value]="currentTodo.title"
+                (input)="updateTitle($any($event.target).value)"
+                (keydown.enter)="$event.preventDefault()"></textarea>
             @if (!currentTodo.completedAt || !isTodoDone(currentTodo)) {
             <button class="favorite-toggle" type="button"
                 [attr.aria-label]="currentTodo.favorite ? 'Remove favorite from ' + currentTodo.title : 'Mark ' + currentTodo.title + ' favorite'"
@@ -42,10 +46,31 @@
             }
         </div>
 
+        <app-sync-status mode="detail" [state]="currentTodo.syncStatus" [pendingFields]="currentTodo.pendingFields"
+            [entityType]="'todo'" />
+
         <div class="field-group">
             <label for="todo-note">Note</label>
             <textarea id="todo-note" rows="4" [value]="note()" (input)="updateNote($any($event.target).value)"
                 placeholder="Optional note for this task..."></textarea>
+        </div>
+
+        <div class="field-group">
+            <div class="due-date-header">
+                <label for="todo-due-date">Due date</label>
+                @if (dueDateOverdue() || dueDateDraft() !== null) {
+                <div class="due-date-actions">
+                    @if (dueDateOverdue()) {
+                    <span class="due-date-overdue">Overdue</span>
+                    }
+                    @if (dueDateDraft() !== null) {
+                    <button class="due-date-clear" type="button" (click)="clearDueDate()">Clear</button>
+                    }
+                </div>
+                }
+            </div>
+            <input id="todo-due-date" type="date" [class.overdue]="dueDateOverdue()" [value]="dueDateDraft() ?? ''"
+                (input)="updateDueDate($any($event.target).value)" />
         </div>
 
         <section class="steps-section" aria-labelledby="todo-steps-title">
@@ -57,8 +82,7 @@
                 }
             </div>
 
-            <ul class="steps-list reorderable-list" appPointerReorder
-                (reorderDrop)="handlePointerReorder($event)">
+            <ul class="steps-list reorderable-list" appPointerReorder (reorderDrop)="handlePointerReorder($event)">
                 @for (step of steps(); track step.id; let stepIndex = $index) {
                 <li class="step-row reorderable-row" [class.editing]="editingStepId() === step.id"
                     [class.keyboard-dragging]="keyboardPickedUpStepId() === step.id" [style.order]="stepIndex"
@@ -93,6 +117,8 @@
                         <button class="step-delete-button" type="button" [attr.aria-label]="'Delete ' + step.title"
                             (click)="deleteStep(step.id)">Delete</button>
                     </div>
+                    <app-sync-status mode="detail" [state]="step.syncStatus" [pendingFields]="step.pendingFields"
+                        [entityType]="'todo_step'" />
                     }
                 </li>
                 }
@@ -117,6 +143,13 @@
         <button class="save-button" type="button" (click)="save()" [disabled]="isSaving()">
             {{ isSaving() ? 'Saving...' : 'Save changes' }}
         </button>
+    </div>
+    } @else if (loadingTodo()) {
+    <p class="empty-state" role="status">Loading task…</p>
+    } @else if (loadFailed()) {
+    <div class="todo-load-failure">
+        <p class="empty-state">Could not load this task.</p>
+        <button class="retry-load-button" type="button" (click)="retryLoad()">Retry</button>
     </div>
     } @else {
     <p class="empty-state">Todo not found.</p>
