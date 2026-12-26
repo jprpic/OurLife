@@ -21,6 +21,71 @@ function collectBrowserAssets(directory) {
     });
 }
 
+function findEmittedFile(directory, fileName) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const path = join(directory, entry.name);
+        if (entry.isDirectory()) {
+            const nested = findEmittedFile(path, fileName);
+            if (nested) return nested;
+        } else if (entry.name === fileName) {
+            return path;
+        }
+    }
+    return undefined;
+}
+
+function parseTagAttributes(tag) {
+    return Object.fromEntries(
+        [...tag.matchAll(/([a-zA-Z-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value]),
+    );
+}
+
+const requiredHeadMetas = [
+    ['viewport', 'width=device-width, initial-scale=1, viewport-fit=cover'],
+    ['theme-color', '#101713'],
+    ['mobile-web-app-capable', 'yes'],
+    ['apple-mobile-web-app-capable', 'yes'],
+    ['apple-mobile-web-app-title', 'OurLife'],
+    ['apple-mobile-web-app-status-bar-style', 'black-translucent'],
+];
+
+function verifyInstalledIosHead(outputPath, configuration) {
+    const indexPath = findEmittedFile(outputPath, 'index.html');
+    assert.ok(indexPath, `${configuration} build emitted no index.html`);
+    const html = readFileSync(indexPath, 'utf8');
+    const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? '';
+
+    const metas = [...head.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => parseTagAttributes(tag));
+    for (const [name, content] of requiredHeadMetas) {
+        assert.ok(
+            metas.some((meta) => meta.name === name && meta.content === content),
+            `${configuration} index.html is missing <meta name="${name}" content="${content}">`,
+        );
+    }
+
+    const links = [...head.matchAll(/<link\b[^>]*>/gi)].map(([tag]) => parseTagAttributes(tag));
+    assert.ok(
+        links.some((link) => link.rel === 'apple-touch-icon' && link.sizes === '180x180' && link.href?.endsWith('icons/icon-180x180.png')),
+        `${configuration} index.html is missing the 180x180 apple-touch-icon link`,
+    );
+    assert.ok(findEmittedFile(outputPath, 'icon-180x180.png'), `${configuration} build did not emit icons/icon-180x180.png`);
+
+    const manifestPath = findEmittedFile(outputPath, 'manifest.webmanifest');
+    assert.ok(manifestPath, `${configuration} build emitted no manifest.webmanifest`);
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const manifestIcons = manifest.icons ?? [];
+    assert.ok(
+        manifestIcons.some((icon) => icon.sizes === '180x180' && icon.src?.endsWith('icons/icon-180x180.png')),
+        `${configuration} manifest.webmanifest is missing the 180x180 icon`,
+    );
+    for (const icon of manifestIcons) {
+        const fileName = icon.src?.split('/').pop();
+        assert.ok(fileName && findEmittedFile(outputPath, fileName), `${configuration} manifest icon ${icon.src} was not emitted`);
+    }
+
+    console.log(`Verified ${configuration} installed-iOS head, viewport, and manifest icons.`);
+}
+
 function containsServiceRoleJwt(bundle) {
     const jwtPattern = /\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b/g;
     return [...bundle.matchAll(jwtPattern)].some(([token]) => {
@@ -60,6 +125,7 @@ function verifyBuild(configuration, expectedValues, excludedValues) {
     const containsSecretKey = /sb_secret_[A-Za-z0-9_-]+/.test(bundle);
     assert.ok(!containsSecretKey && !containsServiceRoleJwt(bundle), `${configuration} bundle contains an administrative Supabase credential`);
 
+    verifyInstalledIosHead(outputPath, configuration);
     console.log(`Verified ${configuration} Supabase configuration and browser assets.`);
 }
 

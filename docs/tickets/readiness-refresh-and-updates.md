@@ -212,6 +212,8 @@ Design: [Household renames update labels without resetting pages](./household-re
 
 ## 8. Installed iOS experience is complete
 
+Design: [Installed iOS experience is complete](./installed-ios-experience-is-complete-implementation-design.md)
+
 **Why:** The change set added iOS home-screen metadata, but the existing `env(safe-area-inset-*)` layout is inert without `viewport-fit=cover`, older iOS ignores the manifest `display: standalone`, there is no home-screen title, the status bar colour does not match the app theme, there is no launch image, and the new 180 icon is not in the manifest. For the audience this work targets - iPhone home-screen users - the installed app still looks and behaves like a browser tab.
 
 **Context:** `index.html` sets theme-color `#101713`, status-bar style `black`, and an `apple-touch-icon` of 180x180. `public/manifest.webmanifest` declares display standalone and icons 72 through 512 (no 180). CSS uses `env(safe-area-inset-bottom)` in `app.css` and `to-buy-page.css` and `env(safe-area-inset-top)` in `context-switcher.css`. `verify-build-config.mjs` builds both configurations and inspects emitted assets, so it is the natural regression guard for head tags.
@@ -220,13 +222,15 @@ Design: [Household renames update labels without resetting pages](./household-re
 
 **Open decision:** status bar treatment (Background, decision 4).
 
+**Resolved decision (2026-12-26):** `apple-mobile-web-app-status-bar-style="black-translucent"` with `viewport-fit=cover` and top `env(safe-area-inset-top)` padding, so the status bar shows the app's `#101713` page background with white status text (the app is dark-only in practice). No `apple-touch-startup-image` launch images are shipped: iOS does not derive a launch screen from the manifest, the per-device image matrix is not justified for two users, and the in-app `#101713` startup splash covers boot. See [implementation design](./installed-ios-experience-is-complete-implementation-design.md).
+
 **Blocked by:** None - can start immediately.
 
-- [ ] Standalone iOS layout respects top and bottom safe areas with `viewport-fit=cover`.
-- [ ] Head contains the capable, title, status-bar, and icon metadata consistently; the manifest includes the 180 icon; the icon is committed.
-- [ ] Launch behaviour is deliberate (image shipped or decision recorded).
-- [ ] `verify-build-config.mjs` asserts the required iOS head tags in both built configurations.
-- [ ] `npm test` (including both builds) passes.
+- [x] Standalone iOS layout respects top and bottom safe areas with `viewport-fit=cover`.
+- [x] Head contains the capable, title, status-bar, and icon metadata consistently; the manifest includes the 180 icon; the icon is committed.
+- [x] Launch behaviour is deliberate (image shipped or decision recorded).
+- [x] `verify-build-config.mjs` asserts the required iOS head tags in both built configurations.
+- [x] `npm test` (including both builds) passes.
 
 ## 9. Remove the copy-paste seams this change set introduced
 
