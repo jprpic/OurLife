@@ -40,5 +40,11 @@
     "typescript": "~5.9.2",
     "vitest": "^4.1.11",
     "zone.js": "^0.16.3"
+  },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true,
+    "esbuild@0.28.1": true,
+    "lmdb@3.5.1": true,
+    "msgpackr-extract@3.0.4": true
   }
 }
