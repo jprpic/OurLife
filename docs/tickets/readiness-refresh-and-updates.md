@@ -130,12 +130,14 @@ Design: [App updates apply on launch and resume](./app-updates-apply-on-launch-a
 
 **Blocked by:** *Show Household changes after a refresh* - both change the same refresh path and spec; land the data refresh first.
 
-- [ ] `online` after a failed startup verification re-verifies: unverified becomes verified, the error clears; if the Household is gone, the context falls back to Personal.
-- [ ] Resume re-verifies membership: removed becomes Personal; renamed shows the new name; a newly joined Household appears in memberships; verification is followed by the Household sync.
-- [ ] A network failure during re-verification keeps the saved Household usable as unverified and syncs it locally, with the existing message.
-- [ ] Simultaneous visibility, online, and manual triggers produce one verification/sync pass.
-- [ ] A hung verification or sync does not block forever; the refresh resolves and the failure is contained.
-- [ ] `household-context.service.spec.ts` "manual refresh and resuming the app" and "synchronizing all verified Household contexts" scenarios stay green or are updated deliberately, plus new tests for the above.
+Design: [Resume and connectivity re-verify the Household](./resume-and-connectivity-re-verify-the-household-implementation-design.md)
+
+- [x] `online` after a failed startup verification re-verifies: unverified becomes verified, the error clears; if the Household is gone, the context falls back to Personal.
+- [x] Resume re-verifies membership: removed becomes Personal; renamed shows the new name; a newly joined Household appears in memberships; verification is followed by the Household sync.
+- [x] A network failure during re-verification keeps the saved Household usable as unverified and syncs it locally, with the existing message.
+- [x] Simultaneous visibility, online, and manual triggers produce one verification/sync pass.
+- [x] A hung verification or sync does not block forever; the refresh resolves and the failure is contained.
+- [x] `household-context.service.spec.ts` "manual refresh and resuming the app" and "synchronizing all verified Household contexts" scenarios stay green or are updated deliberately, plus new tests for the above.
 
 ## 4. Refresh and reload are separate menu actions
 

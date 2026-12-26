@@ -5,6 +5,8 @@ import { HouseholdSyncEngine } from './household-sync-engine';
 
 export const HOUSEHOLD_CONTEXT_STORAGE_KEY = 'ourlife-active-household-id';
 export const HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY = 'ourlife-active-household-selection';
+/** Upper bound for a refresh pass so callers never wait indefinitely on a hung verification or sync. */
+export const HOUSEHOLD_REFRESH_TIMEOUT_MS = 10_000;
 export type HouseholdSelectionStatus = 'verified' | 'unverified';
 type SavedHouseholdSelection = { accountId: string; householdId: string; name: string };
 
@@ -19,6 +21,13 @@ export type ContextSelectionResult =
     | 'selected'
     | 'unavailable'
     | 'persistence-failure';
+
+type MembershipVerification =
+    | { kind: 'verified'; accountId: string; memberships: HouseholdMembership[] }
+    | { kind: 'unverified'; accountId: string; householdId: string }
+    | { kind: 'superseded' }
+    | { kind: 'signed-out' }
+    | { kind: 'failed' };
 
 /**
  * Prevents spurious context notifications when verification resolves to the same
@@ -36,6 +45,7 @@ export class HouseholdContextService {
     private readonly auth = inject(AuthService);
     private readonly destroyRef = inject(DestroyRef);
     private revision = 0;
+    private refreshInFlight: Promise<void> | null = null;
     private readonly syncEngine: HouseholdSyncEngine | null;
     readonly activeContext = signal<ActiveContext>({ kind: 'personal' }, { equal: sameActiveContext });
     readonly memberships = signal<HouseholdMembership[]>([]);
@@ -96,59 +106,112 @@ export class HouseholdContextService {
     }
 
     /**
-     * Flushes pending Household changes and pulls the latest server state for every
-     * known Household, awaiting completion. Best-effort: sync failures are contained
-     * per Household and never reject this call.
+     * Re-verifies Household membership and then synchronizes Household data for every
+     * verified Household, or for the saved Household when offline verification keeps it
+     * usable as unverified.
+     *
+     * Overlapping calls share the same pass. The returned promise is bounded so a hung
+     * verification or sync cannot block a caller forever, and failures are contained so
+     * a later trigger can retry.
      */
-    async refreshData(): Promise<void> {
-        const user = this.auth.user();
-        if (!this.auth.initialized() || !user) return;
+    refreshData(): Promise<void> {
+        if (!this.auth.initialized() || !this.auth.user()) return Promise.resolve();
+        if (this.refreshInFlight) return this.refreshInFlight;
 
-        const active = this.activeContext();
-        const memberships = this.memberships();
-        if (memberships.length > 0) {
-            const activeMembershipId = active.kind === 'household'
-                ? memberships.find((membership) => membership.id === active.id)?.id
-                : undefined;
-            await this.synchronizeMemberships(
-                user.id,
-                memberships,
-                activeMembershipId
-                    ? () => this.incrementRefreshVersionFor(activeMembershipId)
-                    : undefined,
-            );
-            return;
-        }
+        const bounded = this.boundRefresh(this.runRefreshPass());
+        this.refreshInFlight = bounded;
+        void bounded.then(() => {
+            if (this.refreshInFlight === bounded) this.refreshInFlight = null;
+        });
+        return bounded;
+    }
 
-        if (this.selectionStatus() !== 'unverified') return;
-        const saved = this.readSavedHouseholdSelection();
-        if (saved?.accountId === user.id) {
-            await this.synchronizeHousehold(user.id, saved.householdId);
-            this.incrementRefreshVersionFor(saved.householdId);
+    /**
+     * Verifies Household membership and updates the membership list and active selection.
+     *
+     * Used by the context sheet, startup, and write-flow retries. Starts a background
+     * synchronization of verified Households and never changes the refresh generation.
+     */
+    async refreshMemberships(): Promise<void> {
+        const verification = await this.verifyMemberships();
+        if (verification.kind === 'verified') {
+            this.synchronizeVerifiedHouseholds(verification.accountId, verification.memberships);
+        } else if (verification.kind === 'unverified') {
+            void this.synchronizeHousehold(verification.accountId, verification.householdId);
         }
     }
 
-    async refreshMemberships(): Promise<void> {
+    private async runRefreshPass(): Promise<void> {
+        try {
+            const verification = await this.verifyMemberships();
+            if (verification.kind === 'verified') {
+                const active = this.activeContext();
+                const activeMembershipId = active.kind === 'household' ? active.id : undefined;
+                await this.synchronizeMemberships(
+                    verification.accountId,
+                    verification.memberships,
+                    activeMembershipId
+                        ? () => this.incrementRefreshVersionFor(activeMembershipId)
+                        : undefined,
+                );
+                return;
+            }
+            if (verification.kind === 'unverified') {
+                await this.synchronizeHousehold(verification.accountId, verification.householdId);
+                this.incrementRefreshVersionFor(verification.householdId);
+            }
+        } catch {
+            // A failed or unexpected refresh is contained; a later trigger retries.
+            this.loading.set(false);
+        }
+    }
+
+    private boundRefresh(pass: Promise<void>): Promise<void> {
+        return new Promise<void>((resolve) => {
+            let settled = false;
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const finish = (timedOut: boolean): void => {
+                if (settled) return;
+                settled = true;
+                if (timer !== undefined) clearTimeout(timer);
+                if (timedOut) this.loading.set(false);
+                resolve();
+            };
+            timer = setTimeout(() => finish(true), HOUSEHOLD_REFRESH_TIMEOUT_MS);
+            pass.then(() => finish(false), () => finish(false));
+        });
+    }
+
+    private async verifyMemberships(): Promise<MembershipVerification> {
         const initialized = this.auth.initialized();
         const user = this.auth.user();
         if (!initialized || !user) {
             this.resetToPersonal();
-            return;
+            return { kind: 'signed-out' };
         }
 
         const requestRevision = ++this.revision;
         this.loading.set(true);
         this.error.set(null);
 
-        const { data, error } = await this.auth.client
-            .from('household_members')
-            .select('household_id, households(id, name)')
-            .eq('user_id', user.id);
+        let data: unknown;
+        let error: { message?: string } | null;
+        try {
+            const response = await this.auth.client
+                .from('household_members')
+                .select('household_id, households(id, name)')
+                .eq('user_id', user.id);
+            data = response.data;
+            error = response.error;
+        } catch (thrown) {
+            data = null;
+            error = { message: thrown instanceof Error ? thrown.message : 'fetch failed' };
+        }
 
-        if (requestRevision !== this.revision) return;
+        if (requestRevision !== this.revision) return { kind: 'superseded' };
         if (!this.auth.initialized() || this.auth.user()?.id !== user.id) {
             this.resetToPersonal();
-            return;
+            return { kind: 'signed-out' };
         }
 
         if (error) {
@@ -163,19 +226,22 @@ export class HouseholdContextService {
                 this.selectionStatus.set('unverified');
                 this.loading.set(false);
                 this.error.set('Could not verify Household membership. Showing saved data only.');
-                void this.synchronizeHousehold(user.id, saved.householdId);
-                return;
+                return {
+                    kind: 'unverified',
+                    accountId: user.id,
+                    householdId: saved.householdId,
+                };
             }
             this.resetToPersonal('Could not load Household memberships.');
-            return;
+            return { kind: 'failed' };
         }
 
         const memberships = this.parseMemberships(data);
         this.memberships.set(memberships);
         this.loading.set(false);
         this.error.set(null);
-        this.synchronizeVerifiedHouseholds(user.id, memberships);
         this.resolveVerifiedSelection(user.id, memberships);
+        return { kind: 'verified', accountId: user.id, memberships };
     }
 
     async selectContext(request: ContextSelectionRequest): Promise<ContextSelectionResult> {
@@ -421,10 +487,10 @@ export class HouseholdContextService {
     /**
      * Background synchronization trigger for every verified Household.
      *
-     * The active Household (captured at trigger time, before selection resolution) is
-     * processed to completion first; the remaining Households are then started
-     * independently and never awaited, so one scope can neither block nor fail another.
-     * Callers must not wait for this work: membership notification never gates on sync.
+     * The active Household is processed to completion first; the remaining Households
+     * are then started independently and never awaited, so one scope can neither block
+     * nor fail another. Callers must not wait for this work: membership notification
+     * never gates on sync.
      */
     private synchronizeVerifiedHouseholds(
         accountId: string,
