@@ -101,6 +101,13 @@
     stroke: var(--text);
 }
 
+.menu-error {
+    margin: 8px 10px 0;
+    color: var(--danger);
+    font-size: .85rem;
+    line-height: 1.45;
+}
+
 .account-copy,
 .account-status,
 .account-label,

@@ -71,13 +71,27 @@
             </div>
 
             <div class="menu-actions">
-                <button class="menu-row" type="button" [disabled]="reloading()" (click)="reloadApp()">
+                <button class="menu-row" type="button" data-menu-action="refresh" [disabled]="refreshing()"
+                    (click)="refreshData()">
+                    <svg class="menu-row-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                        <path d="M4 12a8 8 0 0 1 13.66-5.66L20 8"></path>
+                        <path d="M20 4v4h-4"></path>
+                        <path d="M20 12a8 8 0 0 1-13.66 5.66L4 16"></path>
+                        <path d="M4 20v-4h4"></path>
+                    </svg>
+                    <span>{{ refreshing() ? 'Refreshing…' : 'Refresh data' }}</span>
+                </button>
+                <button class="menu-row" type="button" data-menu-action="reload" [disabled]="reloading()"
+                    (click)="reloadApp()">
                     <svg class="menu-row-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none">
                         <path d="M20 12a8 8 0 1 1-2.34-5.66"></path>
                         <path d="M20 4v5h-5"></path>
                     </svg>
                     <span>{{ reloading() ? 'Reloading…' : 'Reload app' }}</span>
                 </button>
+                @if (refreshError(); as message) {
+                    <p class="menu-error" role="alert">{{ message }}</p>
+                }
             </div>
         </section>
     }

@@ -17,6 +17,8 @@ export class AccountMenuComponent {
     protected readonly busy = signal(false);
     protected readonly errorMessage = signal('');
     protected readonly open = signal(false);
+    protected readonly refreshing = signal(false);
+    protected readonly refreshError = signal('');
     protected readonly reloading = signal(false);
     private readonly updates = inject(AppUpdateService);
     private readonly context = inject(HouseholdContextService);
@@ -26,6 +28,22 @@ export class AccountMenuComponent {
     protected toggleMenu(): void {
         this.open.update((open) => !open);
         this.errorMessage.set('');
+        this.refreshError.set('');
+    }
+
+    protected async refreshData(): Promise<void> {
+        if (this.refreshing()) return;
+
+        this.refreshing.set(true);
+        this.refreshError.set('');
+        try {
+            await this.context.refreshData();
+            this.refreshError.set(this.context.error() ?? '');
+        } catch {
+            this.refreshError.set('Could not connect to Household data.');
+        } finally {
+            this.refreshing.set(false);
+        }
     }
 
     protected async reloadApp(): Promise<void> {
@@ -33,11 +51,6 @@ export class AccountMenuComponent {
 
         this.reloading.set(true);
         try {
-            try {
-                await this.context.refreshData();
-            } catch {
-                // A failed refresh must not block the reload; cached data stays available.
-            }
             await this.updates.reloadApp();
         } finally {
             this.reloading.set(false);

@@ -32,6 +32,7 @@ describe('AccountMenuComponent', () => {
     };
     let contextService: {
         refreshData: ReturnType<typeof vi.fn<() => Promise<void>>>;
+        error: ReturnType<typeof signal<string | null>>;
     };
 
     beforeEach(async () => {
@@ -48,6 +49,7 @@ describe('AccountMenuComponent', () => {
         };
         contextService = {
             refreshData: vi.fn(async () => undefined),
+            error: signal<string | null>(null),
         };
 
         await TestBed.configureTestingModule({
@@ -241,7 +243,7 @@ describe('AccountMenuComponent', () => {
         expect(host.querySelector('form')).toBeNull();
     });
 
-    it('opens the app menu with a Reload app action', () => {
+    it('opens the app menu with Refresh data and Reload app actions', () => {
         const fixture = TestBed.createComponent(AccountMenuComponent);
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
@@ -253,10 +255,87 @@ describe('AccountMenuComponent', () => {
         fixture.detectChanges();
 
         expect(host.querySelector('#app-menu-panel')?.getAttribute('aria-label')).toBe('Menu');
-        expect(host.querySelector('.menu-row')?.textContent).toContain('Reload app');
+        const actions = [...host.querySelectorAll('.menu-row')].map((row) => row.textContent?.trim());
+        expect(actions).toEqual(['Refresh data', 'Reload app']);
     });
 
-    it('reloads the app from the menu and ignores repeat taps while reloading', async () => {
+    it('refreshes Household data from the menu without reloading and ignores repeat taps', async () => {
+        let finishRefresh!: () => void;
+        contextService.refreshData.mockReturnValue(new Promise<void>((resolve) => {
+            finishRefresh = resolve;
+        }));
+
+        const fixture = TestBed.createComponent(AccountMenuComponent);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+
+        const refreshRow = host.querySelector<HTMLButtonElement>('[data-menu-action="refresh"]')!;
+        const reloadRow = host.querySelector<HTMLButtonElement>('[data-menu-action="reload"]')!;
+        refreshRow.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+        refreshRow.dispatchEvent(new MouseEvent('click'));
+        await Promise.resolve();
+        fixture.detectChanges();
+
+        expect(contextService.refreshData).toHaveBeenCalledOnce();
+        expect(updateService.reloadApp).not.toHaveBeenCalled();
+        expect(refreshRow.disabled).toBe(true);
+        expect(refreshRow.textContent).toContain('Refreshing…');
+        expect(reloadRow.disabled).toBe(false);
+
+        finishRefresh();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(refreshRow.disabled).toBe(false);
+        expect(refreshRow.textContent).toContain('Refresh data');
+        expect(host.querySelector('.menu-error')).toBeNull();
+    });
+
+    it('re-enables refresh and shows the connection message when refreshing fails', async () => {
+        contextService.refreshData.mockRejectedValue(new Error('offline'));
+
+        const fixture = TestBed.createComponent(AccountMenuComponent);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+
+        const refreshRow = host.querySelector<HTMLButtonElement>('[data-menu-action="refresh"]')!;
+        refreshRow.dispatchEvent(new MouseEvent('click'));
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(refreshRow.disabled).toBe(false);
+        expect(refreshRow.textContent).toContain('Refresh data');
+        expect(host.querySelector('.menu-error[role="alert"]')?.textContent)
+            .toContain('Could not connect to Household data.');
+        expect(updateService.reloadApp).not.toHaveBeenCalled();
+    });
+
+    it('shows the context connection message reported after a refresh', async () => {
+        contextService.refreshData.mockImplementation(async () => {
+            contextService.error.set('Could not verify Household membership. Showing saved data only.');
+        });
+
+        const fixture = TestBed.createComponent(AccountMenuComponent);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+
+        host.querySelector('[data-menu-action="refresh"]')?.dispatchEvent(new MouseEvent('click'));
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(host.querySelector('.menu-error[role="alert"]')?.textContent)
+            .toContain('Could not verify Household membership. Showing saved data only.');
+        expect(updateService.reloadApp).not.toHaveBeenCalled();
+    });
+
+    it('reloads the app from the menu without refreshing and ignores repeat taps', async () => {
         let finishReload!: () => void;
         updateService.reloadApp.mockReturnValue(new Promise<void>((resolve) => {
             finishReload = resolve;
@@ -268,7 +347,7 @@ describe('AccountMenuComponent', () => {
         host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
 
-        const reloadRow = host.querySelector<HTMLButtonElement>('.menu-row')!;
+        const reloadRow = host.querySelector<HTMLButtonElement>('[data-menu-action="reload"]')!;
         reloadRow.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
         reloadRow.dispatchEvent(new MouseEvent('click'));
@@ -276,6 +355,7 @@ describe('AccountMenuComponent', () => {
         fixture.detectChanges();
 
         expect(updateService.reloadApp).toHaveBeenCalledOnce();
+        expect(contextService.refreshData).not.toHaveBeenCalled();
         expect(reloadRow.disabled).toBe(true);
         expect(reloadRow.textContent).toContain('Reloading…');
 
@@ -283,36 +363,7 @@ describe('AccountMenuComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
+        expect(reloadRow.disabled).toBe(false);
         expect(reloadRow.textContent).toContain('Reload app');
-    });
-
-    it('refreshes Household data before reloading the app', async () => {
-        const fixture = TestBed.createComponent(AccountMenuComponent);
-        fixture.detectChanges();
-        const host = fixture.nativeElement as HTMLElement;
-        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
-        fixture.detectChanges();
-
-        host.querySelector('.menu-row')?.dispatchEvent(new MouseEvent('click'));
-        await fixture.whenStable();
-
-        expect(contextService.refreshData).toHaveBeenCalledOnce();
-        expect(updateService.reloadApp).toHaveBeenCalledOnce();
-        expect(contextService.refreshData.mock.invocationCallOrder[0])
-            .toBeLessThan(updateService.reloadApp.mock.invocationCallOrder[0]);
-    });
-
-    it('still reloads when refreshing Household data fails', async () => {
-        contextService.refreshData.mockRejectedValue(new Error('offline'));
-        const fixture = TestBed.createComponent(AccountMenuComponent);
-        fixture.detectChanges();
-        const host = fixture.nativeElement as HTMLElement;
-        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
-        fixture.detectChanges();
-
-        host.querySelector('.menu-row')?.dispatchEvent(new MouseEvent('click'));
-        await fixture.whenStable();
-
-        expect(updateService.reloadApp).toHaveBeenCalledOnce();
     });
 });

@@ -147,16 +147,16 @@ Design: [Resume and connectivity re-verify the Household](./resume-and-connectiv
 
 **What to build:** The menu offers two distinct actions with unambiguous labels. **Refresh data** runs the refresh orchestration with no navigation, bounded, preserving drafts, reporting failure without losing visible data. **Reload app** reloads the app shell (activating a ready update first) and does not refresh first, because the boot sequence does. Reload with unsaved drafts follows the agreed rule (confirm or discard). Neither row can stay permanently disabled: a failed refresh re-enables and tells the user. Both dev and production menus expose the same actions and both are covered by tests.
 
-**Open decision:** reload with unsaved drafts (Background, decision 3).
+**Resolved decision (2026-12-26):** **Reload app** discards unsaved drafts silently, with no confirmation, consistent with the automatic update reload policy in [ADR 0002](../adr/0002-auto-reload-ready-service-worker-updates.md). See [implementation design](./refresh-and-reload-are-separate-menu-actions-implementation-design.md).
 
 **Blocked by:** *Show Household changes after a refresh* and *Resume and connectivity re-verify the Household* - the action calls the finished refresh contract.
 
-- [ ] Refresh data runs the refresh orchestration without reloading or navigating, and cannot hang indefinitely.
-- [ ] Reload app does not call the refresh orchestration; it reloads and activates a ready update.
-- [ ] The refresh row's busy state clears on success and on failure; failure leaves visible data and shows the existing connection message.
-- [ ] Reloading with unsaved drafts follows the agreed rule.
-- [ ] Both dev and production menu templates/classes have the same actions; both have spec coverage (`account-menu.spec.ts`, and a production-menu spec or shared table-driven tests).
-- [ ] Existing account sign-in/sign-out, error, and menu-close behaviours remain green.
+- [x] Refresh data runs the refresh orchestration without reloading or navigating, and cannot hang indefinitely.
+- [x] Reload app does not call the refresh orchestration; it reloads and activates a ready update.
+- [x] The refresh row's busy state clears on success and on failure; failure leaves visible data and shows the existing connection message.
+- [x] Reloading with unsaved drafts follows the agreed rule.
+- [x] Both dev and production menu templates/classes have the same actions; both have spec coverage (`account-menu.spec.ts`, and `account-menu.production.spec.ts`).
+- [x] Existing account sign-in/sign-out, error, and menu-close behaviours remain green.
 
 ## 5. Startup readiness always resolves and never double-loads
 
