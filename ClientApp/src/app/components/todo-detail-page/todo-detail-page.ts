@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { interval } from 'rxjs';
@@ -24,6 +24,9 @@ import { TodoControlIconComponent } from '../todo-control-icon/todo-control-icon
     imports: [DatePipe, SyncStatusComponent, TodoControlIconComponent, PointerReorderDirective],
     templateUrl: './todo-detail-page.html',
     styleUrl: './todo-detail-page.css',
+    host: {
+        '(window:resize)': 'autosizeTitle()',
+    },
 })
 export class TodoDetailPageComponent {
     private readonly route = inject(ActivatedRoute);
@@ -47,6 +50,7 @@ export class TodoDetailPageComponent {
     protected readonly editingStepId = signal<string | null>(null);
     protected readonly stepEditDraft = signal('');
     private readonly stepEditInput = viewChild<ElementRef<HTMLInputElement>>('stepEditInput');
+    private readonly titleInput = viewChild<ElementRef<HTMLTextAreaElement>>('titleInput');
     protected readonly keyboardPickedUpStepId = signal<string | null>(null);
     protected readonly reorderAnnouncement = signal('');
     private keyboardReorderSnapshot: TodoStep[] | null = null;
@@ -82,6 +86,10 @@ export class TodoDetailPageComponent {
             if (version === 0) return;
             void this.refreshSyncState();
         });
+        afterRenderEffect(() => {
+            this.todo()?.title;
+            this.autosizeTitle();
+        });
         interval(1_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.now.set(Date.now()));
     }
 
@@ -108,6 +116,18 @@ export class TodoDetailPageComponent {
 
     protected updateDueDate(value: string): void {
         this.dueDateDraft.set(value || null);
+    }
+
+    /**
+     * Keeps the wrapping title textarea tall enough for its content, so long titles
+     * stay readable instead of scrolling inside a single-line field.
+     */
+    protected autosizeTitle(): void {
+        const el = this.titleInput()?.nativeElement;
+        if (!el) return;
+        el.style.height = 'auto';
+        const borderHeight = el.offsetHeight - el.clientHeight;
+        el.style.height = `${el.scrollHeight + borderHeight}px`;
     }
 
     protected clearDueDate(): void {
