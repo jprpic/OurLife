@@ -24,11 +24,35 @@
 }
 
 .app-startup-message {
+    max-width: 32rem;
     margin: 0;
     color: var(--text-muted);
     font: 700 .85rem Arial, sans-serif;
     letter-spacing: .08em;
     text-transform: uppercase;
+}
+
+.app-startup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.app-startup-actions button {
+    padding: 10px 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    color: var(--text);
+    background: transparent;
+    font: 700 .9rem Arial, sans-serif;
+    cursor: pointer;
+}
+
+.app-startup-actions .app-startup-retry {
+    border-color: transparent;
+    color: var(--text-on-action);
+    background: var(--nav-active);
 }
 
 .app-header {

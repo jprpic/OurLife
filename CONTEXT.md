@@ -10,6 +10,9 @@ The selected data scope for the user's lists: Personal or one Household. A House
 **Unverified Household context**:
 A Household shown from the last saved selection before the current account's membership is confirmed. It is displayed only for the account that saved it, remains usable from local data while confirmation is pending or fails, and is replaced by Personal when confirmation succeeds without that Household. _Avoid_: Temporary context, offline household.
 
+**Startup context**:
+On launch, the app opens with the context resolved for the signed-in account: the verified Household, Personal when verification rejects the saved Household, or the saved Household as unverified when verification cannot reach the service. Opening waits only a bounded time for that first verification; if it cannot finish, the user can retry or continue with the saved context instead of waiting indefinitely. _Avoid_: Transient Personal default, splash context.
+
 ## Household Synchronization
 
 **Unsynced item**:

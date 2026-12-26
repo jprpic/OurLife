@@ -1,5 +1,23 @@
+@if (showStartup()) {
+    @if (!context.ready() && context.startupRecovery()) {
+    <div class="app-startup app-startup-recovery" role="alert">
+        <h1>OurLife</h1>
+        <p class="app-startup-message">{{ recoveryMessage() }}</p>
+        <div class="app-startup-actions">
+            <button class="app-startup-retry" type="button" (click)="retryStartup()">Retry</button>
+            <button class="app-startup-continue" type="button" (click)="continueWithSavedData()">Continue with saved
+                data</button>
+        </div>
+    </div>
+    } @else {
+    <div class="app-startup" role="status" aria-live="polite">
+        <h1>OurLife</h1>
+        <p class="app-startup-message">Opening your lists…</p>
+    </div>
+    }
+}
 @if (context.ready()) {
-<div class="app-shell">
+<div class="app-shell" [hidden]="showStartup()">
     <header class="app-header">
         <div class="title-context">
             <h1>OurLife</h1>
@@ -25,10 +43,5 @@
             <span>To-Buy</span>
         </a>
     </nav>
-</div>
-} @else {
-<div class="app-startup" role="status" aria-live="polite">
-    <h1>OurLife</h1>
-    <p class="app-startup-message">Opening your lists…</p>
 </div>
 }

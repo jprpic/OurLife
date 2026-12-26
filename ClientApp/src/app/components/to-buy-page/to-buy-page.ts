@@ -4,6 +4,7 @@ import { PointerReorderDirective } from '../../directives/pointer-reorder.direct
 import { SwipeToDeleteDirective } from '../../directives/swipe-to-delete.directive';
 import { ShoppingCategoryId, shoppingCategories, ShoppingItem } from '../../models/shopping.model';
 import { HouseholdContextService } from '../../services/household-context.service';
+import { StartupLoadingService } from '../../services/startup-loading.service';
 import { ShoppingDataError, ToBuyService } from '../../services/to-buy.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
@@ -21,6 +22,7 @@ const removalWindowMs = 3000;
 export class ToBuyPageComponent implements OnDestroy {
     private readonly toBuyService = inject(ToBuyService);
     private readonly context = inject(HouseholdContextService);
+    private readonly startupLoading = inject(StartupLoadingService);
     private readRevision = 0;
     protected readonly shoppingCategories = shoppingCategories;
     protected readonly items = signal<ShoppingItem[]>([]);
@@ -30,7 +32,7 @@ export class ToBuyPageComponent implements OnDestroy {
     protected readonly keyboardPickedUpItemId = signal<string | null>(null);
     protected readonly announcement = signal('');
     protected readonly pendingRemoval = signal<{ id: string; title: string } | null>(null);
-    protected readonly loading = signal(false);
+    protected readonly loading = signal(true);
     protected readonly error = signal<string | null>(null);
     private readonly hiddenItemIds = signal<ReadonlySet<string>>(new Set());
     private removalTimer: ReturnType<typeof setTimeout> | null = null;
@@ -50,6 +52,7 @@ export class ToBuyPageComponent implements OnDestroy {
     );
 
     constructor() {
+        effect(() => this.startupLoading.report(this.loading()));
         effect(() => {
             this.context.activeContext();
             void this.loadItems();

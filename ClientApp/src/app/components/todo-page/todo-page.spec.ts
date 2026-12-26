@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TodoItem } from '../../models/todo.model';
 import { CompletionCelebrationService } from '../../services/completion-celebration.service';
 import { HouseholdContextService } from '../../services/household-context.service';
+import { StartupLoadingService } from '../../services/startup-loading.service';
 import { TodoService } from '../../services/todo.service';
 import { TODO_GROUP_BY_DATE_STORAGE_KEY, TodoPageComponent } from './todo-page';
 
@@ -564,6 +565,9 @@ describe('TodoPageComponent calendar navigation', () => {
 
     it('shows a loading state instead of the empty list while the first read is pending', async () => {
         let resolveTodos!: (value: { source: string; items: TodoItem[] }) => void;
+        const activeContext = signal<{ kind: 'personal' } | { kind: 'household'; id: string; name: string }>({
+            kind: 'personal',
+        });
         const service = {
             getTodos: vi.fn(() => new Promise((resolve) => {
                 resolveTodos = resolve;
@@ -583,7 +587,7 @@ describe('TodoPageComponent calendar navigation', () => {
                 {
                     provide: HouseholdContextService,
                     useValue: {
-                        activeContext: signal({ kind: 'personal' }),
+                        activeContext,
                         memberships: signal([]),
                         selectionStatus: signal('verified'),
                         refreshVersion: signal(0),
@@ -593,15 +597,27 @@ describe('TodoPageComponent calendar navigation', () => {
             ],
         }).compileComponents();
 
+        const startupLoading = TestBed.inject(StartupLoadingService);
         fixture = TestBed.createComponent(TodoPageComponent);
         fixture.detectChanges();
 
         expect(fixture.nativeElement.textContent).toContain('Loading your lists');
         expect(fixture.nativeElement.textContent).not.toContain('Your list is clear');
+        expect(startupLoading.loading()).toBe(true);
 
         resolveTodos({ source: 'personal', items: [] });
         await vi.waitFor(() => expect(fixture!.nativeElement.textContent).toContain('Your list is clear'));
         expect(fixture.nativeElement.textContent).not.toContain('Loading your lists');
+        expect(startupLoading.loading()).toBe(false);
+
+        // A later context switch shows the page's own loading state; startup no longer covers it.
+        service.getTodos.mockImplementationOnce(() => new Promise(() => undefined));
+        activeContext.set({ kind: 'household', id: 'household-1', name: 'Family' });
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain('Loading your lists');
+        expect(startupLoading.loading()).toBe(false);
     });
 });
 

@@ -28,6 +28,22 @@ export class AuthService {
         this.destroyRef.onDestroy(() => subscription.unsubscribe());
     }
 
+    /**
+     * Re-attempts session restoration when startup readiness has stalled waiting for
+     * authentication. Applies whatever session the client can resolve and marks auth as
+     * initialized; failures are swallowed so the bounded startup wait stays in control.
+     */
+    async restoreSession(): Promise<void> {
+        try {
+            const { data, error } = await this.client.auth.getSession();
+            if (error) return;
+            this.user.set(data.session?.user ?? null);
+            this.initialized.set(true);
+        } catch {
+            // The startup timeout/recovery remains available when restoration still stalls.
+        }
+    }
+
     async signInWithGoogle(returnTarget = '/todo'): Promise<void> {
         const { error } = await this.client.auth.signInWithOAuth({
             provider: 'google',

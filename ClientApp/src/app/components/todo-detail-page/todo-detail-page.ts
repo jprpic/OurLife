@@ -9,6 +9,7 @@ import { TodoItem } from '../../models/todo.model';
 import { TodoStep } from '../../models/todo-step.model';
 import { CompletionCelebrationService } from '../../services/completion-celebration.service';
 import { HouseholdContextService } from '../../services/household-context.service';
+import { StartupLoadingService } from '../../services/startup-loading.service';
 import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
@@ -36,6 +37,7 @@ export class TodoDetailPageComponent {
     private readonly todoService = inject(TodoService);
     private readonly celebration = inject(CompletionCelebrationService);
     private readonly context = inject(HouseholdContextService);
+    private readonly startupLoading = inject(StartupLoadingService);
     private routeLoadSequence = 0;
     protected readonly todo = signal<TodoItem | null>(null);
     protected readonly loadingTodo = signal(true);
@@ -62,6 +64,7 @@ export class TodoDetailPageComponent {
     private localWriteRevision = 0;
 
     constructor() {
+        effect(() => this.startupLoading.report(this.loadingTodo()));
         this.route.paramMap.subscribe(async (params) => {
             const loadSequence = ++this.routeLoadSequence;
             const id = params.get('id');

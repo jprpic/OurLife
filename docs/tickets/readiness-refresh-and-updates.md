@@ -166,15 +166,15 @@ Design: [Resume and connectivity re-verify the Household](./resume-and-connectiv
 
 **What to build:** The splash can always resolve. If authentication or the first membership verification takes too long or fails, the app shows a recoverable state (Retry, and/or entering with the locally saved context) instead of waiting forever, and the user can reach the menu/reload path. The loading experience is a single transition: decide (Background, decision 2) whether `ready` waits bounded for the first membership verification or keeps today's unverified-then-correct flow, and avoid two consecutive loading states (for example by delaying the splash slightly before painting, or letting it cover the first read). A rejected cached Household either never shows as ready or transitions without a loading flash, per the chosen design.
 
-**Open decision:** readiness timing (Background, decision 2). Resolve with the user before implementing; if the chosen rule is a domain rule, record it in `CONTEXT.md`.
+**Resolved decision (2026-12-26):** when a cached Household is restored, `ready` waits (bounded) for the first membership verification so the shell opens with the correct context from the first paint; stalled startup shows Retry and Continue with saved data. The startup splash stays visible until the first routed page read settles, so startup shows a single loading surface. See [implementation design](./startup-readiness-always-resolves-and-never-double-loads-implementation-design.md) and the startup context rule in `CONTEXT.md`.
 
 **Blocked by:** None - can start immediately.
 
-- [ ] A never-resolving auth restore or membership check leads to a visible recoverable state with a working Retry, not an endless splash.
-- [ ] Auth failure or sign-out never leaves the splash stuck.
-- [ ] Only one loading surface is visible in sequence during a slow first start (no splash-then-loading flicker, no two loading screens at once).
-- [ ] A cached Household that verification rejects does not produce a loading flash on the way to Personal (or the bounded-verification rule shows the correct context from the start).
-- [ ] `app.spec.ts` covers the timeout/failure and recovery-renders-shell paths; context specs cover the chosen timing rule.
+- [x] A never-resolving auth restore or membership check leads to a visible recoverable state with a working Retry, not an endless splash.
+- [x] Auth failure or sign-out never leaves the splash stuck.
+- [x] Only one loading surface is visible in sequence during a slow first start (no splash-then-loading flicker, no two loading screens at once).
+- [x] A cached Household that verification rejects does not produce a loading flash on the way to Personal (or the bounded-verification rule shows the correct context from the start).
+- [x] `app.spec.ts` covers the timeout/failure and recovery-renders-shell paths; context specs cover the chosen timing rule.
 
 ## 6. Household renames update labels without resetting pages
 

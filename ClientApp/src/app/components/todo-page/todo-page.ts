@@ -6,6 +6,7 @@ import { interval } from 'rxjs';
 import { TodoItem } from '../../models/todo.model';
 import { HouseholdContextService } from '../../services/household-context.service';
 import { CompletionCelebrationService } from '../../services/completion-celebration.service';
+import { StartupLoadingService } from '../../services/startup-loading.service';
 import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { isTodoDone, sortActiveTodos } from '../../utils/todo-completion.utils';
@@ -43,6 +44,7 @@ export class TodoPageComponent {
     private readonly context = inject(HouseholdContextService);
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly startupLoading = inject(StartupLoadingService);
     private readRevision = 0;
     protected readonly todos = signal<TodoItem[]>([]);
     protected readonly loading = signal(true);
@@ -57,6 +59,7 @@ export class TodoPageComponent {
         .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)));
 
     constructor() {
+        effect(() => this.startupLoading.report(this.loading()));
         effect(() => {
             this.context.activeContext();
             void this.loadTodos();

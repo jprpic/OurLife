@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { environment } from '../../../environments/environment';
@@ -6,6 +6,7 @@ import {
   HouseholdJoiningResult,
   HouseholdJoiningService,
 } from '../../services/household-joining.service';
+import { StartupLoadingService } from '../../services/startup-loading.service';
 import { LocalSignInComponent } from '../local-sign-in/local-sign-in.entry';
 
 @Component({
@@ -17,10 +18,15 @@ import { LocalSignInComponent } from '../local-sign-in/local-sign-in.entry';
 export class JoinHouseholdComponent implements OnInit {
   private readonly joining = inject(HouseholdJoiningService);
   private readonly router = inject(Router);
+  private readonly startupLoading = inject(StartupLoadingService);
 
   protected readonly localPasswordSignInEnabled = environment.localPasswordSignIn;
-  protected readonly busy = signal(false);
+  protected readonly busy = signal(true);
   protected readonly result = signal<HouseholdJoiningResult | null>(null);
+
+  constructor() {
+    effect(() => this.startupLoading.report(this.busy()));
+  }
 
   async ngOnInit(): Promise<void> {
     this.busy.set(true);

@@ -5,6 +5,7 @@ import { interval } from 'rxjs';
 
 import { TodoItem } from '../../models/todo.model';
 import { HouseholdContextService } from '../../services/household-context.service';
+import { StartupLoadingService } from '../../services/startup-loading.service';
 import { TodoService, TodoWriteError } from '../../services/todo.service';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { buildCalendarMonth, CalendarDayCell, isValidCalendarDate } from '../../utils/todo-calendar.utils';
@@ -26,6 +27,7 @@ export class CalendarPageComponent {
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly startupLoading = inject(StartupLoadingService);
     private readRevision = 0;
 
     protected readonly todos = signal<TodoItem[]>([]);
@@ -45,6 +47,7 @@ export class CalendarPageComponent {
         .find((cell) => cell.isSelected) ?? null);
 
     constructor() {
+        effect(() => this.startupLoading.report(this.loading()));
         effect(() => {
             this.context.activeContext();
             void this.loadTodos();

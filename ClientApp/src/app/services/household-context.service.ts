@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, Optional, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Optional, effect, inject, signal, untracked } from '@angular/core';
 
 import { AuthService } from './auth.service';
 import { HouseholdSyncEngine } from './household-sync-engine';
@@ -7,7 +7,10 @@ export const HOUSEHOLD_CONTEXT_STORAGE_KEY = 'ourlife-active-household-id';
 export const HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY = 'ourlife-active-household-selection';
 /** Upper bound for a refresh pass so callers never wait indefinitely on a hung verification or sync. */
 export const HOUSEHOLD_REFRESH_TIMEOUT_MS = 10_000;
+/** Upper bound for initial readiness (auth restore or first membership verification). */
+export const HOUSEHOLD_STARTUP_TIMEOUT_MS = 10_000;
 export type HouseholdSelectionStatus = 'verified' | 'unverified';
+export type HouseholdStartupRecoveryReason = 'auth' | 'membership';
 type SavedHouseholdSelection = { accountId: string; householdId: string; name: string };
 
 export type PersonalContext = { kind: 'personal' };
@@ -46,6 +49,7 @@ export class HouseholdContextService {
     private readonly destroyRef = inject(DestroyRef);
     private revision = 0;
     private refreshInFlight: Promise<void> | null = null;
+    private startupTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly syncEngine: HouseholdSyncEngine | null;
     readonly activeContext = signal<ActiveContext>({ kind: 'personal' }, { equal: sameActiveContext });
     readonly memberships = signal<HouseholdMembership[]>([]);
@@ -53,11 +57,18 @@ export class HouseholdContextService {
     readonly error = signal<string | null>(null);
     readonly selectionStatus = signal<HouseholdSelectionStatus>('verified');
     /**
-     * False until authentication has been restored and any saved Household selection
-     * has been applied. Consumers must wait for this before reading `activeContext`
-     * so they never act on the transient Personal default.
+     * False until authentication has been restored, any saved Household selection has
+     * been applied, and (when a cached Household was restored) the bounded first
+     * membership verification has settled. Consumers must wait for this before reading
+     * `activeContext` so they never act on the transient Personal default.
      */
     readonly ready = signal(false);
+    /**
+     * Set when initial readiness stalls past its bound, so the startup surface can offer
+     * Retry and Continue with saved data instead of waiting forever. Only meaningful
+     * while `ready` is false.
+     */
+    readonly startupRecovery = signal<HouseholdStartupRecoveryReason | null>(null);
     /**
      * Increments after a refresh pass finishes synchronizing the Household that is
      * active at settle time, so visible surfaces can re-read Household data and render
@@ -73,19 +84,36 @@ export class HouseholdContextService {
             const user = this.auth.user();
 
             this.revision++;
-            if (!initialized) return;
+            if (!initialized) {
+                this.armStartupTimeout('auth');
+                return;
+            }
 
             if (!user) {
                 this.resetToPersonal();
-                this.ready.set(true);
+                this.markReady();
+                return;
+            }
+
+            if (untracked(() => this.ready())) {
+                if (!this.restoreSavedHousehold(user.id)) {
+                    this.resetToPersonal();
+                }
+                void this.refreshMemberships();
                 return;
             }
 
             if (!this.restoreSavedHousehold(user.id)) {
                 this.resetToPersonal();
+                this.markReady();
+                void this.refreshMemberships();
+                return;
             }
-            this.ready.set(true);
-            void this.refreshMemberships();
+
+            // A cached Household was restored: keep the splash until the bounded first
+            // verification resolves so the shell opens with the correct context.
+            this.armStartupTimeout('membership');
+            void this.verifyRestoredHouseholdForStartup();
         });
 
         // The app has no realtime channel, so catch up whenever it returns to the
@@ -100,6 +128,7 @@ export class HouseholdContextService {
         document.addEventListener('visibilitychange', onVisibilityChange);
         window.addEventListener('online', onOnline);
         this.destroyRef.onDestroy(() => {
+            this.clearStartupTimeout();
             document.removeEventListener('visibilitychange', onVisibilityChange);
             window.removeEventListener('online', onOnline);
         });
@@ -134,6 +163,7 @@ export class HouseholdContextService {
      */
     async refreshMemberships(): Promise<void> {
         const verification = await this.verifyMemberships();
+        this.settleStartupFromVerification(verification);
         if (verification.kind === 'verified') {
             this.synchronizeVerifiedHouseholds(verification.accountId, verification.memberships);
         } else if (verification.kind === 'unverified') {
@@ -141,9 +171,107 @@ export class HouseholdContextService {
         }
     }
 
+    /**
+     * Re-attempts the stalled startup step (auth restoration or the first membership
+     * verification) within a fresh bound. Never rejects.
+     */
+    async retryStartup(): Promise<void> {
+        if (this.ready()) {
+            this.startupRecovery.set(null);
+            return;
+        }
+        this.startupRecovery.set(null);
+
+        if (!this.auth.initialized()) {
+            this.armStartupTimeout('auth');
+            await this.auth.restoreSession();
+            return;
+        }
+
+        const user = this.auth.user();
+        if (!user) {
+            this.resetToPersonal();
+            this.markReady();
+            return;
+        }
+
+        if (!this.restoreSavedHousehold(user.id)) {
+            this.resetToPersonal();
+            this.markReady();
+            void this.refreshMemberships();
+            return;
+        }
+
+        this.armStartupTimeout('membership');
+        await this.verifyRestoredHouseholdForStartup();
+    }
+
+    /**
+     * Enters the shell with the locally saved context (the restored Household when one is
+     * saved for the signed-in account, otherwise Personal) so the menu and refresh/reload
+     * path are reachable after a stalled startup.
+     */
+    continueWithSavedContext(): void {
+        if (this.ready()) {
+            this.startupRecovery.set(null);
+            return;
+        }
+
+        const user = this.auth.initialized() ? this.auth.user() : null;
+        if (user && this.restoreSavedHousehold(user.id)) {
+            // The saved Household stays usable as unverified, as in the offline rule.
+        } else {
+            this.resetToPersonal();
+        }
+        this.markReady();
+    }
+
+    private async verifyRestoredHouseholdForStartup(): Promise<void> {
+        const verification = await this.verifyMemberships();
+        this.settleStartupFromVerification(verification);
+        if (verification.kind === 'verified') {
+            this.synchronizeVerifiedHouseholds(verification.accountId, verification.memberships);
+        } else if (verification.kind === 'unverified') {
+            void this.synchronizeHousehold(verification.accountId, verification.householdId);
+        }
+    }
+
+    /**
+     * Any settled verification can unblock a pending startup, including one started by a
+     * refresh or resume trigger that superseded the startup verification.
+     */
+    private settleStartupFromVerification(verification: MembershipVerification): void {
+        if (verification.kind === 'superseded') return;
+        if (!this.auth.initialized()) return;
+        if (!this.ready()) this.markReady();
+    }
+
+    private armStartupTimeout(reason: HouseholdStartupRecoveryReason): void {
+        this.clearStartupTimeout();
+        this.startupTimer = setTimeout(() => {
+            this.startupTimer = null;
+            if (this.ready()) return;
+            this.startupRecovery.set(reason);
+            this.loading.set(false);
+        }, HOUSEHOLD_STARTUP_TIMEOUT_MS);
+    }
+
+    private clearStartupTimeout(): void {
+        if (this.startupTimer === null) return;
+        clearTimeout(this.startupTimer);
+        this.startupTimer = null;
+    }
+
+    private markReady(): void {
+        this.clearStartupTimeout();
+        this.startupRecovery.set(null);
+        this.ready.set(true);
+    }
+
     private async runRefreshPass(): Promise<void> {
         try {
             const verification = await this.verifyMemberships();
+            this.settleStartupFromVerification(verification);
             if (verification.kind === 'verified') {
                 const active = this.activeContext();
                 const activeMembershipId = active.kind === 'household' ? active.id : undefined;

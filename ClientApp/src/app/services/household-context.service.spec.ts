@@ -8,6 +8,7 @@ import {
     HOUSEHOLD_CONTEXT_STORAGE_KEY,
     HOUSEHOLD_REFRESH_TIMEOUT_MS,
     HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+    HOUSEHOLD_STARTUP_TIMEOUT_MS,
     HouseholdContextService,
 } from './household-context.service';
 import { HouseholdSyncEngine } from './household-sync-engine';
@@ -32,9 +33,11 @@ describe('HouseholdContextService', () => {
         error: { message: string } | null;
     };
     let eq: ReturnType<typeof vi.fn>;
+    let restoreSession: ReturnType<typeof vi.fn>;
     let authService: {
         initialized: typeof initialized;
         user: typeof user;
+        restoreSession: ReturnType<typeof vi.fn>;
         client: {
             from: ReturnType<typeof vi.fn>;
         };
@@ -46,9 +49,11 @@ describe('HouseholdContextService', () => {
         initialized = signal(false);
         membershipResult = { data: [], error: null };
         eq = vi.fn(async () => membershipResult);
+        restoreSession = vi.fn(async () => undefined);
         authService = {
             initialized,
             user,
+            restoreSession,
             client: {
                 from: vi.fn(() => ({
                     select: vi.fn(() => ({
@@ -775,12 +780,15 @@ describe('HouseholdContextService', () => {
             expect(service.activeContext()).toEqual({ kind: 'personal' });
         });
 
-        it('restores the saved Household before becoming ready', () => {
+        it('restores the saved Household immediately but waits for verification before becoming ready', async () => {
             localStorage.setItem(
                 HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
                 savedSelection('user-1', 'household-9', 'Cached family'),
             );
-            eq.mockImplementation(() => new Promise(() => undefined));
+            let resolveVerification!: (value: { data: unknown; error: null }) => void;
+            eq.mockImplementationOnce(() => new Promise((resolve) => {
+                resolveVerification = resolve;
+            }));
             user.set(testUser);
             initialized.set(true);
             const service = TestBed.inject(HouseholdContextService);
@@ -789,11 +797,78 @@ describe('HouseholdContextService', () => {
 
             TestBed.tick();
 
-            expect(service.ready()).toBe(true);
+            expect(service.ready()).toBe(false);
             expect(service.activeContext()).toEqual({
                 kind: 'household',
                 id: 'household-9',
                 name: 'Cached family',
+            });
+
+            resolveVerification({
+                data: [{ household_id: 'household-9', households: { id: 'household-9', name: 'Cached family' } }],
+                error: null,
+            });
+            await vi.waitFor(() => expect(service.ready()).toBe(true));
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-9',
+                name: 'Cached family',
+            });
+        });
+
+        it('opens on Personal when verification rejects the cached Household before readiness', async () => {
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-9', 'Gone'),
+            );
+            localStorage.setItem(HOUSEHOLD_CONTEXT_STORAGE_KEY, 'household-9');
+            membershipResult = { data: [], error: null };
+            user.set(testUser);
+            initialized.set(true);
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            expect(service.ready()).toBe(false);
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-9',
+                name: 'Gone',
+            });
+
+            await vi.waitFor(() => expect(service.ready()).toBe(true));
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(service.selectionStatus()).toBe('verified');
+            expect(service.error()).toBeNull();
+            expect(localStorage.getItem(HOUSEHOLD_CONTEXT_STORAGE_KEY)).toBeNull();
+            expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY)).toBeNull();
+        });
+
+        it('becomes ready with the saved Household unverified when startup verification fails offline', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Family'),
+            );
+            membershipResult = { data: null, error: { message: 'offline' } };
+            user.set(testUser);
+            initialized.set(true);
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+
+            expect(service.ready()).toBe(false);
+
+            await vi.waitFor(() => expect(service.ready()).toBe(true));
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+            expect(service.selectionStatus()).toBe('unverified');
+            expect(service.error()).toBe('Could not verify Household membership. Showing saved data only.');
+            expect(processHousehold).toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-1',
             });
         });
 
@@ -813,6 +888,7 @@ describe('HouseholdContextService', () => {
             const restored = service.activeContext();
 
             await vi.waitFor(() => expect(service.selectionStatus()).toBe('verified'));
+            await vi.waitFor(() => expect(service.ready()).toBe(true));
 
             expect(service.activeContext()).toBe(restored);
             expect(service.activeContext()).toEqual({
@@ -820,6 +896,138 @@ describe('HouseholdContextService', () => {
                 id: 'household-1',
                 name: 'Family',
             });
+        });
+    });
+
+    describe('startup readiness recovery', () => {
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it('offers recovery when authentication never resolves and retries session restoration', async () => {
+            vi.useFakeTimers();
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            expect(service.ready()).toBe(false);
+            expect(service.startupRecovery()).toBeNull();
+
+            await vi.advanceTimersByTimeAsync(HOUSEHOLD_STARTUP_TIMEOUT_MS);
+
+            expect(service.startupRecovery()).toBe('auth');
+            expect(service.ready()).toBe(false);
+
+            vi.useRealTimers();
+            restoreSession.mockImplementationOnce(async () => {
+                user.set(testUser);
+                initialized.set(true);
+            });
+            await service.retryStartup();
+            TestBed.tick();
+
+            expect(restoreSession).toHaveBeenCalledOnce();
+            expect(service.ready()).toBe(true);
+            expect(service.startupRecovery()).toBeNull();
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+        });
+
+        it('enters Personal when continuing after an authentication stall', async () => {
+            vi.useFakeTimers();
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await vi.advanceTimersByTimeAsync(HOUSEHOLD_STARTUP_TIMEOUT_MS);
+
+            service.continueWithSavedContext();
+
+            expect(service.ready()).toBe(true);
+            expect(service.startupRecovery()).toBeNull();
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(service.error()).toBeNull();
+        });
+
+        it('offers recovery when the first verification stalls and retries verification', async () => {
+            vi.useFakeTimers();
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Family'),
+            );
+            eq.mockImplementationOnce(() => new Promise(() => undefined));
+            membershipResult = {
+                data: [{ household_id: 'household-1', households: { id: 'household-1', name: 'Family' } }],
+                error: null,
+            };
+            user.set(testUser);
+            initialized.set(true);
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            expect(service.ready()).toBe(false);
+
+            await vi.advanceTimersByTimeAsync(HOUSEHOLD_STARTUP_TIMEOUT_MS);
+
+            expect(service.startupRecovery()).toBe('membership');
+            expect(service.ready()).toBe(false);
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+
+            vi.useRealTimers();
+            await service.retryStartup();
+
+            expect(service.ready()).toBe(true);
+            expect(service.startupRecovery()).toBeNull();
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+            expect(service.selectionStatus()).toBe('verified');
+        });
+
+        it('enters with the saved Household unverified when continuing after a verification stall', async () => {
+            vi.useFakeTimers();
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Family'),
+            );
+            eq.mockImplementationOnce(() => new Promise(() => undefined));
+            user.set(testUser);
+            initialized.set(true);
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await vi.advanceTimersByTimeAsync(HOUSEHOLD_STARTUP_TIMEOUT_MS);
+            expect(service.startupRecovery()).toBe('membership');
+
+            service.continueWithSavedContext();
+
+            expect(service.ready()).toBe(true);
+            expect(service.startupRecovery()).toBeNull();
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+            expect(service.selectionStatus()).toBe('unverified');
+        });
+
+        it('becomes ready on Personal when signing out during pending startup verification', async () => {
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Family'),
+            );
+            eq.mockImplementationOnce(() => new Promise(() => undefined));
+            user.set(testUser);
+            initialized.set(true);
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            expect(service.ready()).toBe(false);
+
+            user.set(null);
+            TestBed.tick();
+
+            expect(service.ready()).toBe(true);
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(service.startupRecovery()).toBeNull();
         });
     });
 
