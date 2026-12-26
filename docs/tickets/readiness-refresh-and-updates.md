@@ -97,6 +97,8 @@ The seam that separates "a refresh pulled" from "a local write settled" is open 
 
 ## 2. App updates apply on launch and resume
 
+Design: [App updates apply on launch and resume](./app-updates-apply-on-launch-and-resume-implementation-design.md)
+
 **Why:** The change set's fourth goal was consistent version behaviour after a deploy. Right now the only way a waiting service-worker update is activated is the manual "Reload app" row: nothing reacts to `SwUpdate.versionUpdates`, nothing checks for updates at startup or on resume, an unrecoverable worker state is ignored, and update registration may be delayed up to 30 s. On an installed iOS app resumed from the app switcher (no navigation), the worker never re-checks at all - the same class of "old version came back" problem the change set intended to fix.
 
 **Context:** `AppUpdateService.reloadApp()` does check, activate, reload correctly and is tested in `app-update.service.spec.ts`. `provideServiceWorker` uses `registrationStrategy: 'registerWhenStable:30000'`, implemented as `Promise.race([appRef.whenStable(), 30 s])`, and each page runs a 1 s interval clock that may keep the app unstable. Angular's `SwUpdate` exposes `versionUpdates` (version detected, version ready, installation failed, no new version) and `unrecoverable`; `checkForUpdate()` resolves true only after the new version is downloaded and ready. ngsw itself only schedules checks on navigation requests and worker start-up.
@@ -105,16 +107,18 @@ The seam that separates "a refresh pulled" from "a local write settled" is open 
 
 **Open decision:** auto-reload when a version is ready, or a persistent "Update available" affordance (Background, decision 1). Resolve with the user before implementing; if the reload risks losing drafts, prefer applying while the app is hidden/at rest or the affordance option, and record the choice.
 
+**Resolved decision (2026-12-26):** auto-reload immediately when a version is ready, with no visible affordance. Accepted draft loss because the two users deploy while the app is idle; see [ADR 0002](../adr/0002-auto-reload-ready-service-worker-updates.md).
+
 **Blocked by:** None - can start immediately.
 
-- [ ] Starting the app schedules an update check.
-- [ ] Returning to the foreground (`visibilitychange` to visible) schedules an update check.
-- [ ] A version-ready update leads to the new version being served (activate and reload, or the agreed affordance), observable through the existing `SwUpdate` mock seam.
-- [ ] An unrecoverable worker state reloads the app.
-- [ ] Checking or activating failures are contained and never break the app or start a reload loop.
-- [ ] With the service worker disabled or absent, nothing throws and no update work runs.
-- [ ] The service worker registers promptly rather than waiting for the 30 s fallback (verify the chosen strategy against the 1 s page clock).
-- [ ] `app-update.service.spec.ts` covers startup, resume, version ready, unrecoverable, failure, and disabled/absent cases.
+- [x] Starting the app schedules an update check.
+- [x] Returning to the foreground (`visibilitychange` to visible) schedules an update check.
+- [x] A version-ready update leads to the new version being served (activate and reload, or the agreed affordance), observable through the existing `SwUpdate` mock seam.
+- [x] An unrecoverable worker state reloads the app.
+- [x] Checking or activating failures are contained and never break the app or start a reload loop.
+- [x] With the service worker disabled or absent, nothing throws and no update work runs.
+- [x] The service worker registers promptly rather than waiting for the 30 s fallback (verify the chosen strategy against the 1 s page clock).
+- [x] `app-update.service.spec.ts` covers startup, resume, version ready, unrecoverable, failure, and disabled/absent cases.
 
 ## 3. Resume and connectivity re-verify the Household
 
