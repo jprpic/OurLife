@@ -75,3 +75,9 @@ Design: [Calendar-to-detail round trip](./calendar-to-detail-round-trip-implemen
 - [x] Back from a todo opened from the active list or Done archive continues to return to the todo list.
 - [x] Both return paths use history replacement.
 - [x] Extended rendered todo detail page tests cover the calendar-origin return with the carried date and the unchanged return-to-list behaviour.
+
+---
+
+## Next ticket set
+
+The calendar-view tickets above are complete. The next set is [Context readiness, refresh, and app updates](./readiness-refresh-and-updates.md), written from a review of the context-readiness, resume-refresh, and app-update change set. Work its frontier the same way, one ticket per fresh session.

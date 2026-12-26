@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { afterNextRender, afterRenderEffect, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { interval } from 'rxjs';
@@ -38,6 +38,7 @@ export class TodoDetailPageComponent {
     private readonly context = inject(HouseholdContextService);
     private routeLoadSequence = 0;
     protected readonly todo = signal<TodoItem | null>(null);
+    protected readonly loadingTodo = signal(true);
     protected readonly steps = signal<TodoStep[]>([]);
     protected readonly error = signal<string | null>(null);
     protected readonly now = signal(Date.now());
@@ -54,7 +55,11 @@ export class TodoDetailPageComponent {
     protected readonly keyboardPickedUpStepId = signal<string | null>(null);
     protected readonly reorderAnnouncement = signal('');
     private keyboardReorderSnapshot: TodoStep[] | null = null;
-    private lastContextKey: string | null = null;
+    private loadedContextKey: string | null = null;
+    private titleDraftDirty = false;
+    private noteDraftDirty = false;
+    private dueDateDraftDirty = false;
+    private localWriteRevision = 0;
 
     constructor() {
         this.route.paramMap.subscribe(async (params) => {
@@ -65,26 +70,26 @@ export class TodoDetailPageComponent {
                 return;
             }
             this.routeId = id;
+            this.loadedContextKey = this.contextKey();
             await this.loadTodo(id, loadSequence);
         });
         effect(() => {
-            const activeContext = this.context.activeContext();
-            const contextKey = activeContext.kind === 'household'
-                ? `household:${activeContext.id}`
-                : 'personal';
-            if (this.lastContextKey === null) {
-                this.lastContextKey = contextKey;
-                return;
-            }
-            if (this.lastContextKey === contextKey) return;
-            this.lastContextKey = contextKey;
+            const contextKey = this.contextKey();
+            if (this.loadedContextKey === contextKey) return;
             const id = this.routeId;
-            if (id) void this.loadTodo(id, ++this.routeLoadSequence);
+            if (!id) return;
+            this.loadedContextKey = contextKey;
+            void this.loadTodo(id, ++this.routeLoadSequence);
         });
         effect(() => {
             const version = this.todoService.syncVersion();
             if (version === 0) return;
             void this.refreshSyncState();
+        });
+        effect(() => {
+            const version = this.context.refreshVersion();
+            if (version === 0) return;
+            untracked(() => void this.reloadTodoAfterRefresh());
         });
         afterRenderEffect(() => {
             this.todo()?.title;
@@ -104,6 +109,7 @@ export class TodoDetailPageComponent {
     protected updateTitle(value: string): void {
         const current = this.todo();
         if (!current) return;
+        this.titleDraftDirty = true;
         this.todo.set({ ...current, title: value });
     }
 
@@ -111,10 +117,12 @@ export class TodoDetailPageComponent {
         this.note.set(value);
         const current = this.todo();
         if (!current) return;
+        this.noteDraftDirty = true;
         this.todo.set({ ...current, note: value.trim() ? value : null });
     }
 
     protected updateDueDate(value: string): void {
+        this.dueDateDraftDirty = true;
         this.dueDateDraft.set(value || null);
     }
 
@@ -131,10 +139,19 @@ export class TodoDetailPageComponent {
     }
 
     protected clearDueDate(): void {
+        this.dueDateDraftDirty = true;
         this.dueDateDraft.set(null);
     }
 
+    private contextKey(): string {
+        const active = this.context.activeContext();
+        return active.kind === 'household'
+            ? `household:${active.id}`
+            : 'personal';
+    }
+
     private async loadTodo(id: string, loadSequence: number): Promise<void> {
+        this.loadingTodo.set(true);
         try {
             const todoRead = await this.todoService.getTodos();
             const todos = Array.isArray(todoRead) ? todoRead : todoRead.items;
@@ -157,13 +174,107 @@ export class TodoDetailPageComponent {
             this.keyboardPickedUpStepId.set(null);
             this.reorderAnnouncement.set('');
             this.keyboardReorderSnapshot = null;
+            this.resetDraftFlags();
+            this.loadingTodo.set(false);
         } catch (error) {
             if (loadSequence !== this.routeLoadSequence) return;
             this.todo.set(null);
             this.dueDateDraft.set(null);
             this.steps.set([]);
+            this.resetDraftFlags();
             this.setError(error);
+            this.loadingTodo.set(false);
         }
+    }
+
+    /**
+     * Re-reads todo fields and steps after a refresh pass without showing a loading
+     * state. Unsaved title, note, due-date, add-step, and open step-edit drafts stay.
+     */
+    private async reloadTodoAfterRefresh(): Promise<void> {
+        const id = this.routeId;
+        if (!id) return;
+        const contextKey = this.contextKey();
+        const writeRevision = this.localWriteRevision;
+        const loadSequence = ++this.routeLoadSequence;
+        try {
+            const todoRead = await this.todoService.getTodos();
+            if (loadSequence !== this.routeLoadSequence) return;
+            if (contextKey !== this.contextKey() || this.routeId !== id) return;
+            if (writeRevision !== this.localWriteRevision) return;
+            const todos = Array.isArray(todoRead) ? todoRead : todoRead.items;
+            const freshItem = todos.find((todo) => todo.id === id) ?? null;
+            if (!freshItem) {
+                this.applyMissingTodo();
+                return;
+            }
+            const stepRead = await this.todoService.getTodoSteps(id);
+            if (loadSequence !== this.routeLoadSequence) return;
+            if (contextKey !== this.contextKey() || this.routeId !== id) return;
+            if (writeRevision !== this.localWriteRevision) return;
+            const freshSteps = Array.isArray(stepRead) ? stepRead : stepRead.items;
+            this.applyRefreshedTodo(freshItem, freshSteps);
+        } catch {
+            if (loadSequence !== this.routeLoadSequence) return;
+            if (contextKey !== this.contextKey() || this.routeId !== id) return;
+            if (writeRevision !== this.localWriteRevision) return;
+            // Keep visible fields, steps, and drafts; a pending first read must resolve its loading state.
+            if (this.loadingTodo()) void this.loadTodo(id, ++this.routeLoadSequence);
+        }
+    }
+
+    private applyMissingTodo(): void {
+        this.todo.set(null);
+        this.note.set('');
+        this.dueDateDraft.set(null);
+        this.steps.set([]);
+        this.error.set(null);
+        this.confirmingTodoDeletion.set(false);
+        this.stepDraft.set('');
+        this.editingStepId.set(null);
+        this.stepEditDraft.set('');
+        this.keyboardPickedUpStepId.set(null);
+        this.keyboardReorderSnapshot = null;
+        this.reorderAnnouncement.set('');
+        this.resetDraftFlags();
+        this.loadingTodo.set(false);
+    }
+
+    private applyRefreshedTodo(freshItem: TodoItem, freshSteps: TodoStep[]): void {
+        const existing = this.todo();
+        this.todo.set({
+            ...freshItem,
+            title: this.titleDraftDirty && existing ? existing.title : freshItem.title,
+            note: this.noteDraftDirty && existing
+                ? (this.note().trim() ? this.note() : null)
+                : freshItem.note,
+            dueDate: this.dueDateDraftDirty && existing ? this.dueDateDraft() : freshItem.dueDate,
+        });
+        if (!this.noteDraftDirty || !existing) {
+            this.note.set(freshItem.note ?? '');
+        }
+        if (!this.dueDateDraftDirty || !existing) {
+            this.dueDateDraft.set(freshItem.dueDate ?? null);
+        }
+        this.steps.set(freshSteps);
+        const editingId = this.editingStepId();
+        if (editingId && !freshSteps.some((step) => step.id === editingId)) {
+            this.editingStepId.set(null);
+            this.stepEditDraft.set('');
+        }
+        const pickedId = this.keyboardPickedUpStepId();
+        if (pickedId && !freshSteps.some((step) => step.id === pickedId)) {
+            this.keyboardPickedUpStepId.set(null);
+            this.keyboardReorderSnapshot = null;
+        }
+        this.error.set(null);
+        this.loadingTodo.set(false);
+    }
+
+    private resetDraftFlags(): void {
+        this.titleDraftDirty = false;
+        this.noteDraftDirty = false;
+        this.dueDateDraftDirty = false;
     }
 
     /**
@@ -216,6 +327,7 @@ export class TodoDetailPageComponent {
             const step = await this.todoService.addTodoStep(current.id, title);
             if (!step || this.todo()?.id !== current.id) return;
             this.steps.update((steps) => [...steps, step]);
+            this.localWriteRevision++;
             this.stepDraft.set('');
             this.error.set(null);
             input.blur();
@@ -229,6 +341,7 @@ export class TodoDetailPageComponent {
             const updatedStep = await this.todoService.toggleTodoStep(id);
             if (!updatedStep) return;
             this.steps.update((steps) => steps.map((step) => step.id === id ? updatedStep : step));
+            this.localWriteRevision++;
             this.error.set(null);
         } catch (error) {
             this.setError(error);
@@ -253,6 +366,8 @@ export class TodoDetailPageComponent {
             const todos = await this.todoService.updateTodo(saved);
             const confirmed = todos.find((item) => item.id === saved.id) ?? saved;
             this.todo.set(confirmed);
+            this.localWriteRevision++;
+            this.resetDraftFlags();
             this.error.set(null);
             await this.router.navigateByUrl('/todo', { replaceUrl: true });
         } catch (error) {
@@ -271,6 +386,7 @@ export class TodoDetailPageComponent {
         try {
             await this.todoService.updateTodo(updated);
             this.todo.set(updated);
+            this.localWriteRevision++;
             this.error.set(null);
             if (wasActive) this.celebration.play();
         } catch (error) {
@@ -286,6 +402,7 @@ export class TodoDetailPageComponent {
         try {
             await this.todoService.updateTodo(updated);
             this.todo.set(updated);
+            this.localWriteRevision++;
             this.error.set(null);
         } catch (error) {
             this.todo.set(current);
@@ -349,6 +466,7 @@ export class TodoDetailPageComponent {
             const updatedStep = await this.todoService.updateTodoStepTitle(id, title);
             if (!updatedStep) return;
             this.steps.update((steps) => steps.map((step) => step.id === id ? updatedStep : step));
+            this.localWriteRevision++;
             this.error.set(null);
             this.cancelEditingStep();
         } catch (error) {
@@ -370,6 +488,7 @@ export class TodoDetailPageComponent {
         try {
             const remainingSteps = await this.todoService.deleteTodoStep(id);
             this.steps.set(remainingSteps);
+            this.localWriteRevision++;
             this.error.set(null);
         } catch (error) {
             this.setError(error);
@@ -460,6 +579,7 @@ export class TodoDetailPageComponent {
             if (reordered.length > 0) {
                 this.steps.set(reordered);
             }
+            this.localWriteRevision++;
             this.error.set(null);
         } catch (error) {
             this.setError(error);
@@ -473,6 +593,7 @@ export class TodoDetailPageComponent {
                     // Keep the visible write-error state when the read also fails.
                 }
             }
+            this.localWriteRevision++;
         }
     }
 

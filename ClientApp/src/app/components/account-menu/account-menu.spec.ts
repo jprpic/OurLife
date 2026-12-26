@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@supabase/supabase-js';
 
 import { environment } from '../../../environments/environment';
+import { AppUpdateService } from '../../services/app-update.service';
 import { AuthService } from '../../services/auth.service';
+import { HouseholdContextService } from '../../services/household-context.service';
 import { AccountMenuComponent } from './account-menu';
 
 describe('AccountMenuComponent', () => {
@@ -25,6 +27,12 @@ describe('AccountMenuComponent', () => {
         signInWithPassword: ReturnType<typeof vi.fn<(email: string, password: string) => Promise<void>>>;
         signOut: ReturnType<typeof vi.fn<() => Promise<void>>>;
     };
+    let updateService: {
+        reloadApp: ReturnType<typeof vi.fn<() => Promise<void>>>;
+    };
+    let contextService: {
+        refreshData: ReturnType<typeof vi.fn<() => Promise<void>>>;
+    };
 
     beforeEach(async () => {
         Object.assign(environment, { localPasswordSignIn: false });
@@ -35,17 +43,27 @@ describe('AccountMenuComponent', () => {
             signInWithPassword: vi.fn(async () => undefined),
             signOut: vi.fn(async () => undefined),
         };
+        updateService = {
+            reloadApp: vi.fn(async () => undefined),
+        };
+        contextService = {
+            refreshData: vi.fn(async () => undefined),
+        };
 
         await TestBed.configureTestingModule({
             imports: [AccountMenuComponent],
-            providers: [{ provide: AuthService, useValue: authService }],
+            providers: [
+                { provide: AuthService, useValue: authService },
+                { provide: AppUpdateService, useValue: updateService },
+                { provide: HouseholdContextService, useValue: contextService },
+            ],
         }).compileComponents();
     });
 
     it('explains that Google sign-in is only for shared households', () => {
         const fixture = TestBed.createComponent(AccountMenuComponent);
         fixture.detectChanges();
-        (fixture.nativeElement as HTMLElement).querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
+        (fixture.nativeElement as HTMLElement).querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
 
         expect((fixture.nativeElement as HTMLElement).textContent).toContain('Personal lists work without an account');
@@ -54,7 +72,7 @@ describe('AccountMenuComponent', () => {
     it('starts Google sign-in from the account menu', async () => {
         const fixture = TestBed.createComponent(AccountMenuComponent);
         fixture.detectChanges();
-        (fixture.nativeElement as HTMLElement).querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
+        (fixture.nativeElement as HTMLElement).querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
         (fixture.nativeElement as HTMLElement).querySelector('.account-action')?.dispatchEvent(new MouseEvent('click'));
         await fixture.whenStable();
@@ -65,7 +83,7 @@ describe('AccountMenuComponent', () => {
     it('offers password sign-in only when local password sign-in is enabled', () => {
         const fixture = TestBed.createComponent(AccountMenuComponent);
         fixture.detectChanges();
-        (fixture.nativeElement as HTMLElement).querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
+        (fixture.nativeElement as HTMLElement).querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
 
         expect((fixture.nativeElement as HTMLElement).querySelector('input[type="password"]')).toBeNull();
@@ -74,7 +92,7 @@ describe('AccountMenuComponent', () => {
         Object.assign(environment, { localPasswordSignIn: true });
         const localFixture = TestBed.createComponent(AccountMenuComponent);
         localFixture.detectChanges();
-        (localFixture.nativeElement as HTMLElement).querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
+        (localFixture.nativeElement as HTMLElement).querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
         localFixture.detectChanges();
 
         const localMenu = localFixture.nativeElement as HTMLElement;
@@ -94,7 +112,7 @@ describe('AccountMenuComponent', () => {
         const fixture = TestBed.createComponent(AccountMenuComponent);
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
-        host.querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
+        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
         const email = host.querySelector<HTMLInputElement>('input[type="email"]')!;
         const password = host.querySelector<HTMLInputElement>('input[type="password"]')!;
@@ -127,7 +145,7 @@ describe('AccountMenuComponent', () => {
         const fixture = TestBed.createComponent(AccountMenuComponent);
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
-        host.querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
+        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
         const email = host.querySelector<HTMLInputElement>('input[type="email"]')!;
         const password = host.querySelector<HTMLInputElement>('input[type="password"]')!;
@@ -153,7 +171,7 @@ describe('AccountMenuComponent', () => {
         const fixture = TestBed.createComponent(AccountMenuComponent);
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
-        host.querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
+        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
         const email = host.querySelector<HTMLInputElement>('input[type="email"]')!;
         const password = host.querySelector<HTMLInputElement>('input[type="password"]')!;
@@ -175,7 +193,7 @@ describe('AccountMenuComponent', () => {
         authService.signOut.mockRejectedValue(new Error('Could not sign out'));
         const fixture = TestBed.createComponent(AccountMenuComponent);
         fixture.detectChanges();
-        (fixture.nativeElement as HTMLElement).querySelector('.profile-trigger')?.dispatchEvent(new MouseEvent('click'));
+        (fixture.nativeElement as HTMLElement).querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
 
         expect((fixture.nativeElement as HTMLElement).textContent).toContain('test@example.com');
@@ -200,14 +218,14 @@ describe('AccountMenuComponent', () => {
         const fixture = TestBed.createComponent(AccountMenuComponent);
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
-        const trigger = host.querySelector('.profile-trigger')!;
+        const trigger = host.querySelector('.menu-trigger')!;
         trigger.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
         host.querySelector('.account-action')?.dispatchEvent(new MouseEvent('click'));
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(host.querySelector('#account-panel')).toBeNull();
+        expect(host.querySelector('#app-menu-panel')).toBeNull();
         trigger.dispatchEvent(new MouseEvent('click'));
         fixture.detectChanges();
         const email = host.querySelector<HTMLInputElement>('input[type="email"]')!;
@@ -221,5 +239,80 @@ describe('AccountMenuComponent', () => {
         expect(authService.signInWithPassword).toHaveBeenCalledWith('invitee@ourlife.test', 'LocalInvitee123!');
         expect(host.textContent).toContain('invitee@ourlife.test');
         expect(host.querySelector('form')).toBeNull();
+    });
+
+    it('opens the app menu with a Reload app action', () => {
+        const fixture = TestBed.createComponent(AccountMenuComponent);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const trigger = host.querySelector('.menu-trigger')!;
+
+        expect(trigger.getAttribute('aria-label')).toBe('Menu');
+
+        trigger.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+
+        expect(host.querySelector('#app-menu-panel')?.getAttribute('aria-label')).toBe('Menu');
+        expect(host.querySelector('.menu-row')?.textContent).toContain('Reload app');
+    });
+
+    it('reloads the app from the menu and ignores repeat taps while reloading', async () => {
+        let finishReload!: () => void;
+        updateService.reloadApp.mockReturnValue(new Promise<void>((resolve) => {
+            finishReload = resolve;
+        }));
+
+        const fixture = TestBed.createComponent(AccountMenuComponent);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+
+        const reloadRow = host.querySelector<HTMLButtonElement>('.menu-row')!;
+        reloadRow.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+        reloadRow.dispatchEvent(new MouseEvent('click'));
+        await Promise.resolve();
+        fixture.detectChanges();
+
+        expect(updateService.reloadApp).toHaveBeenCalledOnce();
+        expect(reloadRow.disabled).toBe(true);
+        expect(reloadRow.textContent).toContain('Reloading…');
+
+        finishReload();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(reloadRow.textContent).toContain('Reload app');
+    });
+
+    it('refreshes Household data before reloading the app', async () => {
+        const fixture = TestBed.createComponent(AccountMenuComponent);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+
+        host.querySelector('.menu-row')?.dispatchEvent(new MouseEvent('click'));
+        await fixture.whenStable();
+
+        expect(contextService.refreshData).toHaveBeenCalledOnce();
+        expect(updateService.reloadApp).toHaveBeenCalledOnce();
+        expect(contextService.refreshData.mock.invocationCallOrder[0])
+            .toBeLessThan(updateService.reloadApp.mock.invocationCallOrder[0]);
+    });
+
+    it('still reloads when refreshing Household data fails', async () => {
+        contextService.refreshData.mockRejectedValue(new Error('offline'));
+        const fixture = TestBed.createComponent(AccountMenuComponent);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        host.querySelector('.menu-trigger')?.dispatchEvent(new MouseEvent('click'));
+        fixture.detectChanges();
+
+        host.querySelector('.menu-row')?.dispatchEvent(new MouseEvent('click'));
+        await fixture.whenStable();
+
+        expect(updateService.reloadApp).toHaveBeenCalledOnce();
     });
 });

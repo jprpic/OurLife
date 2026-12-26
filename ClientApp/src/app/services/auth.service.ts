@@ -33,7 +33,7 @@ export class AuthService {
             provider: 'google',
             options: {
                 redirectTo: buildAppUrl(returnTarget),
-                // Always show Google's account chooser instead of silently
+               // Always show Google's account chooser instead of silently
                 // reusing the single account already signed into the browser.
                 queryParams: {
                     prompt: 'select_account',

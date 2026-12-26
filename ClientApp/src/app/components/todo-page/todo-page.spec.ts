@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,6 +52,7 @@ describe('TodoPageComponent live completion window', () => {
                         activeContext: signal({ kind: 'personal' }),
                         memberships: signal([]),
                         selectionStatus: signal('verified'),
+                        refreshVersion: signal(0),
                         reconcileRemovedMembership: vi.fn(),
                     },
                 },
@@ -124,6 +125,7 @@ describe('TodoPageComponent completion celebration', () => {
                         activeContext: signal({ kind: 'personal' }),
                         memberships: signal([]),
                         selectionStatus: signal('verified'),
+                        refreshVersion: signal(0),
                         reconcileRemovedMembership: vi.fn(),
                     },
                 },
@@ -246,6 +248,7 @@ describe('TodoPageComponent due-date grouping', () => {
                         activeContext,
                         memberships: signal([]),
                         selectionStatus: signal('verified'),
+                        refreshVersion: signal(0),
                         reconcileRemovedMembership: vi.fn(),
                     },
                 },
@@ -541,6 +544,7 @@ describe('TodoPageComponent calendar navigation', () => {
                         activeContext: signal({ kind: 'personal' }),
                         memberships: signal([]),
                         selectionStatus: signal('verified'),
+                        refreshVersion: signal(0),
                         reconcileRemovedMembership: vi.fn(),
                     },
                 },
@@ -556,5 +560,267 @@ describe('TodoPageComponent calendar navigation', () => {
 
         expect(navigateByUrl).toHaveBeenCalledWith('/calendar');
         expect(navigateByUrl.mock.calls[0]).toHaveLength(1);
+    });
+
+    it('shows a loading state instead of the empty list while the first read is pending', async () => {
+        let resolveTodos!: (value: { source: string; items: TodoItem[] }) => void;
+        const service = {
+            getTodos: vi.fn(() => new Promise((resolve) => {
+                resolveTodos = resolve;
+            })),
+            addTodo: vi.fn(),
+            toggleTodo: vi.fn(),
+            toggleTodoFavorite: vi.fn(),
+            syncVersion: signal(0),
+        };
+
+        await TestBed.configureTestingModule({
+            imports: [TodoPageComponent],
+            providers: [
+                { provide: TodoService, useValue: service },
+                { provide: CompletionCelebrationService, useValue: { play: vi.fn() } },
+                { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'personal' }),
+                        memberships: signal([]),
+                        selectionStatus: signal('verified'),
+                        refreshVersion: signal(0),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(TodoPageComponent);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain('Loading your lists');
+        expect(fixture.nativeElement.textContent).not.toContain('Your list is clear');
+
+        resolveTodos({ source: 'personal', items: [] });
+        await vi.waitFor(() => expect(fixture!.nativeElement.textContent).toContain('Your list is clear'));
+        expect(fixture.nativeElement.textContent).not.toContain('Loading your lists');
+    });
+});
+
+describe('TodoPageComponent refresh', () => {
+    let fixture: ComponentFixture<TodoPageComponent> | null = null;
+    let refreshVersion: WritableSignal<number>;
+
+    afterEach(() => {
+        fixture?.destroy();
+        fixture = null;
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+        TestBed.resetTestingModule();
+    });
+
+    function makeTodo(id: string, title: string, overrides: Partial<TodoItem> = {}): TodoItem {
+        return {
+            id,
+            title,
+            createdAt: '2026-12-01T10:00:00.000Z',
+            completedAt: null,
+            dueDate: null,
+            favorite: false,
+            ...overrides,
+        };
+    }
+
+    function deferred<T>() {
+        let resolve!: (value: T) => void;
+        let reject!: (reason?: unknown) => void;
+        const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+            resolve = resolvePromise;
+            reject = rejectPromise;
+        });
+        return { promise, resolve, reject };
+    }
+
+    async function setup(options: {
+        items?: TodoItem[];
+        getTodos?: ReturnType<typeof vi.fn>;
+        addTodo?: ReturnType<typeof vi.fn>;
+    } = {}) {
+        refreshVersion = signal(0);
+        const navigateByUrl = vi.fn().mockResolvedValue(true);
+        const service = {
+            getTodos: options.getTodos ?? vi.fn().mockResolvedValue({
+                source: 'local',
+                items: options.items ?? [],
+            }),
+            addTodo: options.addTodo ?? vi.fn(),
+            toggleTodo: vi.fn(),
+            toggleTodoFavorite: vi.fn(),
+            syncVersion: signal(0),
+        };
+
+        await TestBed.configureTestingModule({
+            imports: [TodoPageComponent],
+            providers: [
+                { provide: TodoService, useValue: service },
+                { provide: CompletionCelebrationService, useValue: { play: vi.fn() } },
+                { provide: Router, useValue: { navigateByUrl } },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        memberships: signal([{ id: 'household-1', name: 'Family' }]),
+                        selectionStatus: signal('verified'),
+                        refreshVersion,
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(TodoPageComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return { service, navigateByUrl };
+    }
+
+    function activeTitles(): string[] {
+        return Array.from(
+            fixture!.nativeElement.querySelectorAll('.todo-row .todo-title') as NodeListOf<HTMLElement>,
+        ).map((element) => element.textContent?.trim() ?? '');
+    }
+
+    function archiveTitles(): string[] {
+        return Array.from(
+            fixture!.nativeElement.querySelectorAll('.archive-row .archive-summary > span') as NodeListOf<HTMLElement>,
+        ).map((element) => element.textContent?.trim() ?? '');
+    }
+
+    function addDraftInput(): HTMLInputElement {
+        return fixture!.nativeElement.querySelector('[aria-label="New task"]') as HTMLInputElement;
+    }
+
+    async function applyRefresh(service: { getTodos: ReturnType<typeof vi.fn> }, items: TodoItem[]): Promise<void> {
+        service.getTodos.mockResolvedValue({ source: 'local', items });
+        refreshVersion.update((version) => version + 1);
+        TestBed.tick();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+    }
+
+    it('renders new, renamed, completed, and deleted Household todos in place after a refresh', async () => {
+        const keep = makeTodo('keep', 'Keep me', { createdAt: '2026-12-04T10:00:00.000Z' });
+        const rename = makeTodo('rename', 'Rename me', { createdAt: '2026-12-03T10:00:00.000Z' });
+        const complete = makeTodo('complete', 'Complete me', { createdAt: '2026-12-02T10:00:00.000Z' });
+        const remove = makeTodo('remove', 'Delete me', { createdAt: '2026-12-01T10:00:00.000Z' });
+        const { service, navigateByUrl } = await setup({ items: [keep, rename, complete, remove] });
+
+        expect(activeTitles()).toEqual(['Keep me', 'Rename me', 'Complete me', 'Delete me']);
+        expect(archiveTitles()).toEqual([]);
+        const draftInput = addDraftInput();
+        draftInput.value = 'Draft while refreshing';
+        draftInput.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture!.detectChanges();
+
+        const refreshRead = deferred<{ source: string; items: TodoItem[] }>();
+        service.getTodos.mockReturnValueOnce(refreshRead.promise);
+        refreshVersion.set(1);
+        TestBed.tick();
+        fixture!.detectChanges();
+
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading your lists');
+        expect(activeTitles()).toEqual(['Keep me', 'Rename me', 'Complete me', 'Delete me']);
+
+        refreshRead.resolve({
+            source: 'local',
+            items: [
+                keep,
+                { ...rename, title: 'Renamed task' },
+                { ...complete, completedAt: '2026-11-01T00:00:00.000Z' },
+                makeTodo('new', 'New task', { createdAt: '2026-12-05T10:00:00.000Z' }),
+            ],
+        });
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(navigateByUrl).not.toHaveBeenCalled();
+        expect(fixture!.nativeElement.querySelector('.todo-loading')).toBeNull();
+        expect(addDraftInput().value).toBe('Draft while refreshing');
+        expect(fixture!.nativeElement.querySelector('.todo-error')).toBeNull();
+        expect(activeTitles()).toEqual(['New task', 'Keep me', 'Renamed task']);
+        expect(archiveTitles()).toEqual(['Complete me']);
+        expect(fixture!.nativeElement.textContent).not.toContain('Delete me');
+    });
+
+    it('leaves the list order, grouping, and add-bar draft untouched when a refresh brings no changes', async () => {
+        const first = makeTodo('first', 'First', { createdAt: '2026-12-04T10:00:00.000Z', favorite: true });
+        const second = makeTodo('second', 'Second', { createdAt: '2026-12-03T10:00:00.000Z' });
+        const { service } = await setup({ items: [second, first] });
+        expect(activeTitles()).toEqual(['First', 'Second']);
+
+        const toggle = fixture!.nativeElement.querySelector('.group-toggle') as HTMLButtonElement;
+        toggle.click();
+        fixture!.detectChanges();
+        const draftInput = addDraftInput();
+        draftInput.value = 'Half-typed task';
+        draftInput.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture!.detectChanges();
+        expect(fixture!.nativeElement.querySelector('.section-label')?.textContent?.trim()).toBe('By due date');
+
+        await applyRefresh(service, [second, first]);
+
+        expect(service.getTodos).toHaveBeenCalledTimes(2);
+        expect(fixture!.nativeElement.querySelector('.todo-loading')).toBeNull();
+        expect(fixture!.nativeElement.querySelector('.todo-error')).toBeNull();
+        expect(activeTitles()).toEqual(['First', 'Second']);
+        expect(fixture!.nativeElement.querySelector('.group-toggle')?.getAttribute('aria-pressed')).toBe('true');
+        expect(fixture!.nativeElement.querySelector('.section-label')?.textContent?.trim()).toBe('By due date');
+        expect(addDraftInput().value).toBe('Half-typed task');
+    });
+
+    it('keeps the visible list and draft when a refresh fails', async () => {
+        const { service } = await setup({ items: [makeTodo('keep', 'Keep me')] });
+        const draftInput = addDraftInput();
+        draftInput.value = 'Unsaved task';
+        draftInput.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture!.detectChanges();
+
+        service.getTodos.mockRejectedValue(new Error('offline'));
+        refreshVersion.update((version) => version + 1);
+        TestBed.tick();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(fixture!.nativeElement.querySelector('.todo-error')).toBeNull();
+        expect(fixture!.nativeElement.querySelector('.todo-loading')).toBeNull();
+        expect(activeTitles()).toEqual(['Keep me']);
+        expect(addDraftInput().value).toBe('Unsaved task');
+    });
+
+    it('keeps a todo added while the first read is pending after the older read resolves', async () => {
+        const pendingRead = deferred<{ source: string; items: TodoItem[] }>();
+        const getTodos = vi.fn(() => pendingRead.promise);
+        const added = makeTodo('added', 'Added quickly');
+        const service = { getTodos, addTodo: vi.fn().mockResolvedValue([added]) };
+        await setup({ getTodos: service.getTodos, addTodo: service.addTodo });
+
+        expect(fixture!.nativeElement.textContent).toContain('Loading your lists');
+        const input = addDraftInput();
+        input.value = 'Added quickly';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture!.detectChanges();
+        const form = fixture!.nativeElement.querySelector('.quick-add') as HTMLFormElement;
+        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+        await vi.waitFor(() => expect(activeTitles()).toEqual(['Added quickly']));
+        expect(service.getTodos).toHaveBeenCalledTimes(1);
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading your lists');
+
+        pendingRead.resolve({ source: 'local', items: [makeTodo('stale', 'Stale task')] });
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(activeTitles()).toEqual(['Added quickly']);
+        expect(fixture!.nativeElement.textContent).not.toContain('Stale task');
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading your lists');
     });
 });

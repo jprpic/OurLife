@@ -8,10 +8,14 @@
         <button type="submit" aria-label="Add task">+</button>
     </form>
 
+    @if (loading()) {
+    <p class="todo-loading" role="status">Loading your lists…</p>
+    } @else {
     <app-todo-list [todos]="activeTodos()" [now]="now()" [grouped]="groupByDate()"
         (groupingToggled)="setGroupByDate($event)" (todoToggled)="toggleTodo($event)"
         (todoFavoriteToggled)="toggleTodoFavorite($event)" (todoSelected)="openTodo($event)"
         (calendarOpened)="openCalendar()"></app-todo-list>
     <app-todo-archive [todos]="archivedTodos()" [visibleCount]="archivePageSize()" (todoSelected)="openTodo($event)"
         (loadMore)="loadMore()"></app-todo-archive>
+    }
 </section>

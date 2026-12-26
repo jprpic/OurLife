@@ -1,10 +1,10 @@
-<div class="profile-menu">
+<div class="menu">
     <button
         #trigger
         type="button"
-        class="profile-trigger"
-        aria-label="Account"
-        aria-controls="account-panel"
+        class="menu-trigger"
+        aria-label="Menu"
+        aria-controls="app-menu-panel"
         [attr.aria-expanded]="open()"
         (click)="toggleMenu()"
     >
@@ -15,27 +15,39 @@
     </button>
 
     @if (open()) {
-        <section id="account-panel" class="account-panel" aria-label="Account">
-            @if (!auth.initialized()) {
-                <p class="account-status" role="status">Checking sign-in status…</p>
-            } @else if (auth.user(); as user) {
-                <p class="account-label">Signed in as</p>
-                <p class="account-email">{{ user.email || 'Google account connected' }}</p>
-                <button class="account-action" type="button" [disabled]="busy()" (click)="signOut()">
-                    {{ busy() ? 'Signing out…' : 'Sign out' }}
-                </button>
-            } @else {
-                <p class="account-copy">
-                    Sign in with Google only when creating or joining a shared household. Personal lists work without an account.
-                </p>
-                <button class="account-action" type="button" [disabled]="busy()" (click)="signInWithGoogle()">
-                    {{ busy() ? 'Redirecting…' : 'Continue with Google' }}
-                </button>
-            }
+        <section id="app-menu-panel" class="menu-panel" aria-label="Menu">
+            <div class="account-section">
+                @if (!auth.initialized()) {
+                    <p class="account-status" role="status">Checking sign-in status…</p>
+                } @else if (auth.user(); as user) {
+                    <p class="account-label">Signed in as</p>
+                    <p class="account-email">{{ user.email || 'Google account connected' }}</p>
+                    <button class="account-action" type="button" [disabled]="busy()" (click)="signOut()">
+                        {{ busy() ? 'Signing out…' : 'Sign out' }}
+                    </button>
+                } @else {
+                    <p class="account-copy">
+                        Sign in with Google only when creating or joining a shared household. Personal lists work without an account.
+                    </p>
+                    <button class="account-action" type="button" [disabled]="busy()" (click)="signInWithGoogle()">
+                        {{ busy() ? 'Redirecting…' : 'Continue with Google' }}
+                    </button>
+                }
 
-            @if (errorMessage(); as message) {
-                <p class="account-error" role="alert">{{ message }}</p>
-            }
+                @if (errorMessage(); as message) {
+                    <p class="account-error" role="alert">{{ message }}</p>
+                }
+            </div>
+
+            <div class="menu-actions">
+                <button class="menu-row" type="button" [disabled]="reloading()" (click)="reloadApp()">
+                    <svg class="menu-row-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                        <path d="M20 12a8 8 0 1 1-2.34-5.66"></path>
+                        <path d="M20 4v5h-5"></path>
+                    </svg>
+                    <span>{{ reloading() ? 'Reloading…' : 'Reload app' }}</span>
+                </button>
+            </div>
         </section>
     }
 </div>

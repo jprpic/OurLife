@@ -52,6 +52,7 @@ describe('CalendarPageComponent', () => {
         freezeClock(now);
         const activeContext = signal<ActiveContext>({ kind: 'personal' });
         const syncVersion = signal(0);
+        const refreshVersion = signal(0);
         const service = {
             getTodos: options.failLoad !== undefined
                 ? vi.fn().mockRejectedValue(options.failLoad)
@@ -77,6 +78,7 @@ describe('CalendarPageComponent', () => {
                         activeContext,
                         memberships: signal([]),
                         selectionStatus: signal('verified'),
+                        refreshVersion,
                         reconcileRemovedMembership: vi.fn(),
                     },
                 },
@@ -88,7 +90,7 @@ describe('CalendarPageComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        return { service, router, activeContext, syncVersion };
+        return { service, router, activeContext, syncVersion, refreshVersion };
     }
 
     function titleText(): string {
@@ -561,5 +563,135 @@ describe('CalendarPageComponent', () => {
 
         expect(fixture!.nativeElement.querySelector('.todo-error')?.textContent?.trim())
             .toBe('This Household membership is no longer available.');
+    });
+
+    it('renders new, renamed, completed, and deleted Household todos in the grid and agenda after a refresh', async () => {
+        const keep = makeTodo('keep', '2026-12-20', { title: 'Keep me', createdAt: '2026-12-04T10:00:00.000Z' });
+        const rename = makeTodo('rename', '2026-12-20', { title: 'Rename me', createdAt: '2026-12-03T10:00:00.000Z' });
+        const complete = makeTodo('complete', '2026-12-20', { title: 'Complete me', createdAt: '2026-12-02T10:00:00.000Z' });
+        const remove = makeTodo('remove', '2026-12-20', { title: 'Delete me', createdAt: '2026-12-01T10:00:00.000Z' });
+        const { service, refreshVersion } = await setup({
+            date: '2026-12-20',
+            todos: [keep, rename, complete, remove],
+        });
+        expect(agendaTitles()).toEqual(['Keep me', 'Rename me', 'Complete me', 'Delete me']);
+        expect(dayButton('Sunday, 20 December 2026').getAttribute('aria-label'))
+            .toBe('Sunday, 20 December 2026, 4 todos due');
+
+        let resolveRefresh!: (value: { source: string; items: TodoItem[] }) => void;
+        service.getTodos.mockReturnValueOnce(new Promise((resolve) => {
+            resolveRefresh = resolve;
+        }));
+        refreshVersion.update((version) => version + 1);
+        TestBed.tick();
+        fixture!.detectChanges();
+
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading calendar');
+        expect(agendaTitles()).toEqual(['Keep me', 'Rename me', 'Complete me', 'Delete me']);
+
+        resolveRefresh({
+            source: 'local',
+            items: [
+                keep,
+                { ...rename, title: 'Renamed task' },
+                { ...complete, completedAt: '2026-11-01T00:00:00.000Z' },
+                makeTodo('new', '2026-12-20', { title: 'New task', createdAt: '2026-12-05T10:00:00.000Z' }),
+            ],
+        });
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(fixture!.nativeElement.querySelector('.todo-error')).toBeNull();
+        expect(fixture!.nativeElement.querySelector('.empty-state')).toBeNull();
+        expect(agendaTitles()).toEqual(['New task', 'Keep me', 'Renamed task']);
+        expect(dayButton('Sunday, 20 December 2026').classList.contains('is-selected')).toBe(true);
+        expect(dayButton('Sunday, 20 December 2026').getAttribute('aria-label'))
+            .toBe('Sunday, 20 December 2026, 3 todos due');
+        expect(titleText()).toBe('December 2026');
+        expect(fixture!.nativeElement.textContent).not.toContain('Delete me');
+        expect(fixture!.nativeElement.textContent).not.toContain('Complete me');
+    });
+
+    it('leaves the grid, order, and selected day untouched when a refresh brings no changes', async () => {
+        const first = makeTodo('first', '2026-12-20', { title: 'First', createdAt: '2026-12-04T10:00:00.000Z' });
+        const second = makeTodo('second', '2026-12-20', { title: 'Second', createdAt: '2026-12-03T10:00:00.000Z' });
+        const { service, refreshVersion } = await setup({ date: '2026-12-20', todos: [first, second] });
+        expect(agendaTitles()).toEqual(['First', 'Second']);
+
+        dayButton('Saturday, 19 December 2026').click();
+        fixture!.detectChanges();
+        expect(dayButton('Saturday, 19 December 2026').classList.contains('is-selected')).toBe(true);
+
+        service.getTodos.mockResolvedValue({ source: 'local', items: [second, first] });
+        refreshVersion.update((version) => version + 1);
+        TestBed.tick();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(fixture!.nativeElement.querySelector('.todo-error')).toBeNull();
+        expect(dayButton('Saturday, 19 December 2026').classList.contains('is-selected')).toBe(true);
+        expect(fixture!.nativeElement.querySelector('.calendar-agenda-empty')?.textContent?.trim())
+            .toBe('Nothing due this day.');
+        expect(dayButton('Sunday, 20 December 2026').querySelectorAll('.day-dot')).toHaveLength(2);
+    });
+
+    it('keeps the visible grid and selected day when a refresh fails', async () => {
+        const { service, refreshVersion } = await setup({
+            date: '2026-12-20',
+            todos: [makeTodo('keep', '2026-12-20', { title: 'Keep me' })],
+        });
+        expect(agendaTitles()).toEqual(['Keep me']);
+
+        service.getTodos.mockRejectedValue(new Error('offline'));
+        refreshVersion.update((version) => version + 1);
+        TestBed.tick();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(fixture!.nativeElement.querySelector('.todo-error')).toBeNull();
+        expect(agendaTitles()).toEqual(['Keep me']);
+        expect(dayButton('Sunday, 20 December 2026').classList.contains('is-selected')).toBe(true);
+    });
+
+    it('shows a loading state instead of the empty state while the first read is pending', async () => {
+        let resolveTodos!: (value: { source: string; items: TodoItem[] }) => void;
+        const service = {
+            getTodos: vi.fn(() => new Promise((resolve) => {
+                resolveTodos = resolve;
+            })),
+            syncVersion: signal(0),
+        };
+
+        await TestBed.configureTestingModule({
+            imports: [CalendarPageComponent],
+            providers: [
+                { provide: TodoService, useValue: service },
+                { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+                {
+                    provide: ActivatedRoute,
+                    useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+                },
+                {
+                    provide: HouseholdContextService,
+                    useValue: {
+                        activeContext: signal({ kind: 'personal' }),
+                        memberships: signal([]),
+                        selectionStatus: signal('verified'),
+                        refreshVersion: signal(0),
+                        reconcileRemovedMembership: vi.fn(),
+                    },
+                },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(CalendarPageComponent);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain('Loading calendar');
+        expect(fixture.nativeElement.textContent).not.toContain('No due dates yet');
+
+        resolveTodos({ source: 'personal', items: [] });
+        await vi.waitFor(() => expect(fixture!.nativeElement.textContent).toContain('No due dates yet'));
+        expect(fixture.nativeElement.textContent).not.toContain('Loading calendar');
     });
 });

@@ -12,6 +12,25 @@
     padding: 28px 20px calc(108px + env(safe-area-inset-bottom));
 }
 
+.app-startup {
+    display: flex;
+    min-height: 100dvh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    text-align: center;
+}
+
+.app-startup-message {
+    margin: 0;
+    color: var(--text-muted);
+    font: 700 .85rem Arial, sans-serif;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
 .app-header {
     display: flex;
     align-items: center;

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TodoItem } from '../../models/todo.model';
 import { TodoStep } from '../../models/todo-step.model';
 import { CompletionCelebrationService } from '../../services/completion-celebration.service';
+import { HouseholdContextService } from '../../services/household-context.service';
 import { TodoService } from '../../services/todo.service';
 import { TodoDetailPageComponent } from './todo-detail-page';
 
@@ -1194,6 +1195,335 @@ describe('TodoDetailPageComponent back navigation', () => {
 
         expect(service.updateTodo).toHaveBeenCalledTimes(1);
         expect(router.navigateByUrl).toHaveBeenCalledWith('/todo', { replaceUrl: true });
+    });
+});
+
+describe('TodoDetailPageComponent load state', () => {
+    let fixture: ComponentFixture<TodoDetailPageComponent> | null = null;
+
+    afterEach(() => {
+        fixture?.destroy();
+        fixture = null;
+        TestBed.resetTestingModule();
+    });
+
+    async function setup(getTodos: ReturnType<typeof vi.fn>): Promise<void> {
+        const routeParams = new BehaviorSubject(convertToParamMap({ id: 'todo-1' }));
+        await TestBed.configureTestingModule({
+            imports: [TodoDetailPageComponent],
+            providers: [
+                { provide: ActivatedRoute, useValue: { paramMap: routeParams, snapshot: { queryParamMap: convertToParamMap({}) } } },
+                { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+                {
+                    provide: TodoService,
+                    useValue: {
+                        getTodos,
+                        getTodoSteps: vi.fn().mockResolvedValue({ source: 'personal', items: [] }),
+                        addTodoStep: vi.fn(),
+                        toggleTodoStep: vi.fn(),
+                        updateTodoStepTitle: vi.fn(),
+                        deleteTodoStep: vi.fn(),
+                        reorderTodoSteps: vi.fn(),
+                        updateTodo: vi.fn(),
+                        deleteTodo: vi.fn(),
+                        syncVersion: signal(0),
+                    },
+                },
+                { provide: CompletionCelebrationService, useValue: { play: vi.fn() } },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(TodoDetailPageComponent);
+        fixture.detectChanges();
+    }
+
+    it('shows a loading state instead of Todo not found while the todo read is pending', async () => {
+        let resolveTodos!: (value: { source: string; items: TodoItem[] }) => void;
+        const getTodos = vi.fn(() => new Promise((resolve) => {
+            resolveTodos = resolve;
+        }));
+
+        await setup(getTodos);
+
+        expect(fixture!.nativeElement.textContent).toContain('Loading task');
+        expect(fixture!.nativeElement.textContent).not.toContain('Todo not found');
+
+        resolveTodos({
+            source: 'personal',
+            items: [{
+                id: 'todo-1',
+                title: 'Meal prep',
+                note: null,
+                createdAt: '2026-01-01T00:00:00.000Z',
+                completedAt: null,
+                dueDate: null,
+                favorite: false,
+            }],
+        });
+        await vi.waitFor(() => expect(fixture!.nativeElement.querySelector('#todo-detail-title')).not.toBeNull());
+        fixture!.detectChanges();
+
+        expect((fixture!.nativeElement.querySelector('#todo-detail-title') as HTMLTextAreaElement).value).toBe('Meal prep');
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading task');
+        expect(fixture!.nativeElement.textContent).not.toContain('Todo not found');
+    });
+
+    it('shows Todo not found only after the todo read resolves without the todo', async () => {
+        await setup(vi.fn().mockResolvedValue({ source: 'personal', items: [] }));
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(fixture!.nativeElement.textContent).toContain('Todo not found');
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading task');
+    });
+});
+
+describe('TodoDetailPageComponent refresh', () => {
+    let fixture: ComponentFixture<TodoDetailPageComponent> | null = null;
+    let refreshVersion: WritableSignal<number>;
+
+    const todo: TodoItem = {
+        id: 'todo-1',
+        title: 'Meal prep',
+        note: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        completedAt: null,
+        dueDate: null,
+        favorite: false,
+    };
+
+    const firstStep: TodoStep = {
+        id: 'step-1',
+        todoId: todo.id,
+        title: 'Prepare ingredients',
+        completed: false,
+        position: 0,
+    };
+
+    const secondStep: TodoStep = {
+        id: 'step-2',
+        todoId: todo.id,
+        title: 'Chop vegetables',
+        completed: false,
+        position: 1,
+    };
+
+    const thirdStep: TodoStep = {
+        id: 'step-3',
+        todoId: todo.id,
+        title: 'Serve',
+        completed: false,
+        position: 2,
+    };
+
+    afterEach(() => {
+        fixture?.destroy();
+        fixture = null;
+        vi.useRealTimers();
+        TestBed.resetTestingModule();
+    });
+
+    async function setup(options: {
+        item?: TodoItem;
+        steps?: TodoStep[];
+    } = {}) {
+        refreshVersion = signal(0);
+        const item = options.item ?? todo;
+        const routeParams = new BehaviorSubject(convertToParamMap({ id: item.id }));
+        const router = { navigateByUrl: vi.fn().mockResolvedValue(true) };
+        const service = {
+            getTodos: vi.fn().mockResolvedValue({ source: 'local', items: [item] }),
+            getTodoSteps: vi.fn().mockResolvedValue({ source: 'local', items: options.steps ?? [firstStep, secondStep] }),
+            addTodoStep: vi.fn(),
+            toggleTodoStep: vi.fn(),
+            updateTodoStepTitle: vi.fn(),
+            deleteTodoStep: vi.fn(),
+            reorderTodoSteps: vi.fn(),
+            updateTodo: vi.fn().mockResolvedValue([item]),
+            deleteTodo: vi.fn().mockResolvedValue([]),
+            syncVersion: signal(0),
+        };
+
+        await TestBed.configureTestingModule({
+            imports: [TodoDetailPageComponent],
+            providers: [
+                {
+                    provide: ActivatedRoute,
+                    useValue: { paramMap: routeParams, snapshot: { queryParamMap: convertToParamMap({}) } },
+                },
+                { provide: Router, useValue: router },
+                { provide: TodoService, useValue: service },
+                { provide: CompletionCelebrationService, useValue: { play: vi.fn() } },
+                {
+                    provide: HouseholdContextService,
+                    useValue: { activeContext: signal({ kind: 'personal' }), refreshVersion },
+                },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(TodoDetailPageComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await vi.waitFor(() => expect(fixture!.nativeElement.querySelector('#todo-detail-title')).not.toBeNull());
+        fixture.detectChanges();
+        return { service, router };
+    }
+
+    function titleInput(): HTMLTextAreaElement {
+        return fixture!.nativeElement.querySelector('#todo-detail-title') as HTMLTextAreaElement;
+    }
+
+    function noteInput(): HTMLTextAreaElement {
+        return fixture!.nativeElement.querySelector('#todo-note') as HTMLTextAreaElement;
+    }
+
+    function dueDateInput(): HTMLInputElement {
+        return fixture!.nativeElement.querySelector('#todo-due-date') as HTMLInputElement;
+    }
+
+    function stepRow(stepId: string): HTMLElement | null {
+        return fixture!.nativeElement.querySelector(`.step-row[data-step-id="${stepId}"]`) as HTMLElement | null;
+    }
+
+    function stepTitles(): string[] {
+        return Array.from(
+            fixture!.nativeElement.querySelectorAll('.step-title') as NodeListOf<HTMLElement>,
+        ).map((element) => element.textContent?.trim() ?? '');
+    }
+
+    function setInput(element: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+        element.value = value;
+        element.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture!.detectChanges();
+    }
+
+    async function applyRefresh(
+        service: { getTodos: ReturnType<typeof vi.fn>; getTodoSteps: ReturnType<typeof vi.fn> },
+        items: TodoItem[],
+        steps: TodoStep[],
+    ): Promise<void> {
+        service.getTodos.mockResolvedValue({ source: 'local', items });
+        service.getTodoSteps.mockResolvedValue({ source: 'local', items: steps });
+        refreshVersion.update((version) => version + 1);
+        TestBed.tick();
+        await fixture!.whenStable();
+        await vi.waitFor(() =>
+            expect(fixture!.nativeElement.querySelectorAll('.step-row')).toHaveLength(steps.length));
+        fixture!.detectChanges();
+    }
+
+    it('renders refreshed todo fields and steps in place without a loading state', async () => {
+        const { service, router } = await setup({ steps: [firstStep, secondStep, thirdStep] });
+        expect(titleInput().value).toBe('Meal prep');
+        expect(stepTitles()).toEqual(['Prepare ingredients', 'Chop vegetables', 'Serve']);
+
+        let resolveTodos!: (value: { source: string; items: TodoItem[] }) => void;
+        service.getTodos.mockReturnValueOnce(new Promise((resolve) => {
+            resolveTodos = resolve;
+        }));
+        const freshTodo: TodoItem = {
+            ...todo,
+            title: 'Renamed meal',
+            note: 'Fresh note',
+            dueDate: '2027-01-15',
+            completedAt: '2026-01-02T00:00:00.000Z',
+            favorite: true,
+        };
+        const freshSteps: TodoStep[] = [
+            { ...thirdStep, title: 'Serve hot', completed: true, position: 0 },
+            { ...firstStep, title: 'Prepared ingredients', position: 1 },
+            { id: 'step-4', todoId: todo.id, title: 'New step', completed: false, position: 2 },
+        ];
+        service.getTodoSteps.mockResolvedValue({ source: 'local', items: freshSteps });
+        refreshVersion.update((version) => version + 1);
+        TestBed.tick();
+        fixture!.detectChanges();
+
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading task');
+        expect(stepTitles()).toEqual(['Prepare ingredients', 'Chop vegetables', 'Serve']);
+
+        resolveTodos({ source: 'local', items: [freshTodo] });
+        await fixture!.whenStable();
+        await vi.waitFor(() =>
+            expect(fixture!.nativeElement.querySelectorAll('.step-row')).toHaveLength(3));
+        fixture!.detectChanges();
+
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+        expect(fixture!.nativeElement.querySelector('.todo-error')).toBeNull();
+        expect(titleInput().value).toBe('Renamed meal');
+        expect(noteInput().value).toBe('Fresh note');
+        expect(dueDateInput().value).toBe('2027-01-15');
+        expect(fixture!.nativeElement.querySelector('.checkbox-row .todo-toggle')?.getAttribute('aria-pressed'))
+            .toBe('true');
+        expect(stepTitles()).toEqual(['Serve hot', 'Prepared ingredients', 'New step']);
+        expect(stepRow('step-2')).toBeNull();
+        expect(stepRow('step-3')?.querySelector('.step-toggle')?.getAttribute('aria-pressed')).toBe('true');
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading task');
+        expect(fixture!.nativeElement.textContent).not.toContain('Todo not found');
+    });
+
+    it('preserves title, note, due-date, add-step, and step-edit drafts during a refresh', async () => {
+        const { service } = await setup({
+            item: { ...todo, dueDate: '2026-12-31' },
+            steps: [firstStep, secondStep],
+        });
+        setInput(titleInput(), 'Meal prep draft');
+        setInput(noteInput(), 'Draft note');
+        setInput(dueDateInput(), '2027-02-02');
+        (stepRow('step-1')?.querySelector('.step-title') as HTMLButtonElement).click();
+        fixture!.detectChanges();
+        const stepEditInput = fixture!.nativeElement.querySelector('.step-edit-input') as HTMLInputElement;
+        expect(stepEditInput.value).toBe('Prepare ingredients');
+        setInput(stepEditInput, 'Step draft');
+        const addStepInput = fixture!.nativeElement.querySelector('#todo-step-title') as HTMLInputElement;
+        setInput(addStepInput, 'Later step');
+
+        await applyRefresh(
+            service,
+            [{ ...todo, title: 'Server title', note: 'Server note', dueDate: '2027-01-01' }],
+            [
+                { ...firstStep, title: 'Server step rename' },
+                { ...secondStep, title: 'Chop finely', completed: true },
+                { id: 'step-4', todoId: todo.id, title: 'Remote added', completed: false, position: 2 },
+            ],
+        );
+
+        expect(titleInput().value).toBe('Meal prep draft');
+        expect(noteInput().value).toBe('Draft note');
+        expect(dueDateInput().value).toBe('2027-02-02');
+        expect((fixture!.nativeElement.querySelector('.step-edit-input') as HTMLInputElement).value).toBe('Step draft');
+        expect((fixture!.nativeElement.querySelector('#todo-step-title') as HTMLInputElement).value).toBe('Later step');
+        expect(stepRow('step-2')?.textContent).toContain('Chop finely');
+        expect(stepRow('step-2')?.querySelector('.step-toggle')?.getAttribute('aria-pressed')).toBe('true');
+        expect(stepRow('step-4')?.textContent).toContain('Remote added');
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading task');
+    });
+
+    it('shows Todo not found when a refresh removes the viewed todo', async () => {
+        const { service } = await setup();
+
+        await applyRefresh(service, [], []);
+
+        expect(fixture!.nativeElement.textContent).toContain('Todo not found');
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading task');
+        expect(fixture!.nativeElement.querySelector('#todo-detail-title')).toBeNull();
+    });
+
+    it('keeps the visible fields, steps, and drafts when a refresh fails', async () => {
+        const { service } = await setup({ steps: [firstStep] });
+        setInput(titleInput(), 'Draft title');
+
+        service.getTodos.mockRejectedValue(new Error('offline'));
+        refreshVersion.update((version) => version + 1);
+        TestBed.tick();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(fixture!.nativeElement.querySelector('.todo-error')).toBeNull();
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading task');
+        expect(fixture!.nativeElement.textContent).not.toContain('Todo not found');
+        expect(titleInput().value).toBe('Draft title');
+        expect(stepTitles()).toEqual(['Prepare ingredients']);
     });
 });
 

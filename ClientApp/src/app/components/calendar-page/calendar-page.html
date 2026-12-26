@@ -18,7 +18,11 @@
         </button>
     </nav>
 
-    @if (calendar().hasAnyDatedTodo) {
+    @if (loading()) {
+    <div class="empty-state" role="status">
+        <p>Loading calendar…</p>
+    </div>
+    } @else if (calendar().hasAnyDatedTodo) {
     <section class="calendar-grid-region" role="region" aria-labelledby="calendar-month-title">
         <div class="calendar-weekdays">
             @for (weekday of calendar().weekdayHeaders; track weekday) {

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { interval } from 'rxjs';
@@ -43,7 +43,9 @@ export class TodoPageComponent {
     private readonly context = inject(HouseholdContextService);
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
+    private readRevision = 0;
     protected readonly todos = signal<TodoItem[]>([]);
+    protected readonly loading = signal(true);
     protected readonly draft = signal('');
     protected readonly now = signal(Date.now());
     protected readonly error = signal<string | null>(null);
@@ -64,6 +66,11 @@ export class TodoPageComponent {
             if (version === 0) return;
             void this.refreshSyncState();
         });
+        effect(() => {
+            const version = this.context.refreshVersion();
+            if (version === 0) return;
+            untracked(() => void this.reloadTodosAfterRefresh());
+        });
         interval(1_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.now.set(Date.now()));
     }
 
@@ -74,6 +81,8 @@ export class TodoPageComponent {
         if (!title) return;
         try {
             this.todos.set(await this.todoService.addTodo(title));
+            this.readRevision++;
+            this.loading.set(false);
             this.error.set(null);
             this.draft.set('');
         } catch (error) {
@@ -86,6 +95,7 @@ export class TodoPageComponent {
         const wasActive = !!target && !target.completedAt;
         try {
             this.todos.set(await this.todoService.toggleTodo(id));
+            this.readRevision++;
             this.error.set(null);
             if (wasActive) this.celebration.play();
         } catch (error) {
@@ -96,6 +106,7 @@ export class TodoPageComponent {
     protected async toggleTodoFavorite(id: string): Promise<void> {
         try {
             this.todos.set(await this.todoService.toggleTodoFavorite(id));
+            this.readRevision++;
             this.error.set(null);
         } catch (error) {
             this.setError(error);
@@ -117,15 +128,48 @@ export class TodoPageComponent {
 
     protected loadMore(): void { this.archivePageSize.update((size) => size + 10); }
 
+    private contextKey(): string {
+        const active = this.context.activeContext();
+        return active.kind === 'household' ? `household:${active.id}` : 'personal';
+    }
+
     private async loadTodos(): Promise<void> {
+        const contextKey = this.contextKey();
+        const revision = ++this.readRevision;
+        this.loading.set(true);
         try {
             const result = await this.todoService.getTodos();
+            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
             const todos = Array.isArray(result) ? result : result.items;
             this.todos.set(todos);
             this.error.set(null);
+            this.loading.set(false);
         } catch (error) {
+            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
             this.todos.set([]);
             this.setError(error);
+            this.loading.set(false);
+        }
+    }
+
+    /**
+     * Re-reads Household data after a refresh pass without showing a loading state or
+     * clearing visible content. Drafts, grouping, and archive paging stay untouched.
+     */
+    private async reloadTodosAfterRefresh(): Promise<void> {
+        const contextKey = this.contextKey();
+        const revision = ++this.readRevision;
+        try {
+            const result = await this.todoService.getTodos();
+            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
+            const todos = Array.isArray(result) ? result : result.items;
+            this.todos.set(todos);
+            this.error.set(null);
+            this.loading.set(false);
+        } catch {
+            if (revision !== this.readRevision || contextKey !== this.contextKey()) return;
+            // Keep the visible todos; a first read still pending must resolve its loading state.
+            if (this.loading()) void this.loadTodos();
         }
     }
 

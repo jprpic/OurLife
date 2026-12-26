@@ -1,7 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ContextSwitcherComponent } from './components/context-switcher/context-switcher';
 import { AccountMenuComponent } from './components/account-menu/account-menu.entry';
+import { HouseholdContextService } from './services/household-context.service';
 
 @Component({
   selector: 'app-root',
@@ -10,4 +11,5 @@ import { AccountMenuComponent } from './components/account-menu/account-menu.ent
   styleUrl: './app.css'
 })
 export class App {
+  protected readonly context = inject(HouseholdContextService);
 }

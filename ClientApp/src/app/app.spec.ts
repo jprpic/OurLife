@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { App } from './app';
 import { routes } from './app.routes';
@@ -10,7 +10,10 @@ import { AuthService } from './services/auth.service';
 import { HouseholdContextService } from './services/household-context.service';
 
 describe('App', () => {
+  let ready: ReturnType<typeof signal<boolean>>;
+
   beforeEach(async () => {
+    ready = signal(true);
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -29,6 +32,7 @@ describe('App', () => {
                   memberships: () => [],
                   loading: () => false,
                   error: () => null,
+                  ready,
                   refreshMemberships: () => Promise.resolve(),
                   selectContext: () => Promise.resolve('selected'),
               },
@@ -41,6 +45,33 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
+  });
+
+  it('shows a startup state instead of the shell until the context is ready', () => {
+    ready.set(false);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.app-startup')?.textContent).toContain('Opening your lists');
+    expect(compiled.querySelector('.app-shell')).toBeNull();
+    expect(compiled.querySelector('router-outlet')).toBeNull();
+    expect(compiled.querySelector('app-context-switcher')).toBeNull();
+  });
+
+  it('renders the shell once the context becomes ready', () => {
+    ready.set(false);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.app-shell')).toBeNull();
+
+    ready.set(true);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.app-startup')).toBeNull();
+    expect(compiled.querySelector('.app-shell')).not.toBeNull();
+    expect(compiled.querySelector('router-outlet')).not.toBeNull();
   });
 
   it('should render the app shell', async () => {

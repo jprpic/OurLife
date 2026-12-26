@@ -1,4 +1,4 @@
-import { Injectable, Optional, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Optional, effect, inject, signal } from '@angular/core';
 
 import { AuthService } from './auth.service';
 import { HouseholdSyncEngine } from './household-sync-engine';
@@ -20,16 +20,41 @@ export type ContextSelectionResult =
     | 'unavailable'
     | 'persistence-failure';
 
+/**
+ * Prevents spurious context notifications when verification resolves to the same
+ * Household (same id and name) that was already restored from local storage.
+ */
+function sameActiveContext(current: ActiveContext, next: ActiveContext): boolean {
+    if (current.kind === 'personal') return next.kind === 'personal';
+    return next.kind === 'household'
+        && current.id === next.id
+        && current.name === next.name;
+}
+
 @Injectable({ providedIn: 'root' })
 export class HouseholdContextService {
     private readonly auth = inject(AuthService);
+    private readonly destroyRef = inject(DestroyRef);
     private revision = 0;
     private readonly syncEngine: HouseholdSyncEngine | null;
-    readonly activeContext = signal<ActiveContext>({ kind: 'personal' });
+    readonly activeContext = signal<ActiveContext>({ kind: 'personal' }, { equal: sameActiveContext });
     readonly memberships = signal<HouseholdMembership[]>([]);
     readonly loading = signal(false);
     readonly error = signal<string | null>(null);
     readonly selectionStatus = signal<HouseholdSelectionStatus>('verified');
+    /**
+     * False until authentication has been restored and any saved Household selection
+     * has been applied. Consumers must wait for this before reading `activeContext`
+     * so they never act on the transient Personal default.
+     */
+    readonly ready = signal(false);
+    /**
+     * Increments after a refresh pass finishes synchronizing the Household that is
+     * active at settle time, so visible surfaces can re-read Household data and render
+     * remote changes in place. Local writes settle through the sync engine's
+     * `syncVersion` and never change this generation.
+     */
+    readonly refreshVersion = signal(0);
 
     constructor(@Optional() syncEngine: HouseholdSyncEngine | null = null) {
         this.syncEngine = syncEngine;
@@ -42,14 +67,65 @@ export class HouseholdContextService {
 
             if (!user) {
                 this.resetToPersonal();
+                this.ready.set(true);
                 return;
             }
 
             if (!this.restoreSavedHousehold(user.id)) {
                 this.resetToPersonal();
             }
+            this.ready.set(true);
             void this.refreshMemberships();
         });
+
+        // The app has no realtime channel, so catch up whenever it returns to the
+        // foreground or regains connectivity.
+        const onVisibilityChange = (): void => {
+            if (document.visibilityState !== 'visible') return;
+            void this.refreshData();
+        };
+        const onOnline = (): void => {
+            void this.refreshData();
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('online', onOnline);
+        this.destroyRef.onDestroy(() => {
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('online', onOnline);
+        });
+    }
+
+    /**
+     * Flushes pending Household changes and pulls the latest server state for every
+     * known Household, awaiting completion. Best-effort: sync failures are contained
+     * per Household and never reject this call.
+     */
+    async refreshData(): Promise<void> {
+        const user = this.auth.user();
+        if (!this.auth.initialized() || !user) return;
+
+        const active = this.activeContext();
+        const memberships = this.memberships();
+        if (memberships.length > 0) {
+            const activeMembershipId = active.kind === 'household'
+                ? memberships.find((membership) => membership.id === active.id)?.id
+                : undefined;
+            await this.synchronizeMemberships(
+                user.id,
+                memberships,
+                activeMembershipId
+                    ? () => this.incrementRefreshVersionFor(activeMembershipId)
+                    : undefined,
+            );
+            return;
+        }
+
+        if (this.selectionStatus() !== 'unverified') return;
+        const saved = this.readSavedHouseholdSelection();
+        if (saved?.accountId === user.id) {
+            await this.synchronizeHousehold(user.id, saved.householdId);
+            this.incrementRefreshVersionFor(saved.householdId);
+        }
     }
 
     async refreshMemberships(): Promise<void> {
@@ -354,6 +430,14 @@ export class HouseholdContextService {
         accountId: string,
         memberships: HouseholdMembership[],
     ): void {
+        void this.synchronizeMemberships(accountId, memberships);
+    }
+
+    private async synchronizeMemberships(
+        accountId: string,
+        memberships: HouseholdMembership[],
+        onActiveSettled?: () => void,
+    ): Promise<void> {
         const active = this.activeContext();
         const activeMembership = active.kind === 'household'
             ? memberships.find((membership) => membership.id === active.id)
@@ -362,14 +446,13 @@ export class HouseholdContextService {
             ? memberships.filter((membership) => membership.id !== activeMembership.id)
             : memberships;
 
-        void (async () => {
-            if (activeMembership) {
-                await this.synchronizeHousehold(accountId, activeMembership.id);
-            }
-            for (const membership of inactiveMemberships) {
-                void this.synchronizeHousehold(accountId, membership.id);
-            }
-        })();
+        if (activeMembership) {
+            await this.synchronizeHousehold(accountId, activeMembership.id);
+            onActiveSettled?.();
+        }
+        await Promise.all(inactiveMemberships.map((membership) =>
+            this.synchronizeHousehold(accountId, membership.id),
+        ));
     }
 
     private async synchronizeHousehold(accountId: string, householdId: string): Promise<void> {
@@ -379,6 +462,12 @@ export class HouseholdContextService {
         } catch {
             // A later mutation or refresh remains responsible for retrying pending work.
         }
+    }
+
+    private incrementRefreshVersionFor(householdId: string): void {
+        const active = this.activeContext();
+        if (active.kind !== 'household' || active.id !== householdId) return;
+        this.refreshVersion.update((version) => version + 1);
     }
 
     private isNetworkError(error: unknown): boolean {

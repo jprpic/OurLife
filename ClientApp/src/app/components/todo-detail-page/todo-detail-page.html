@@ -144,6 +144,8 @@
             {{ isSaving() ? 'Saving...' : 'Save changes' }}
         </button>
     </div>
+    } @else if (loadingTodo()) {
+    <p class="empty-state" role="status">Loading task…</p>
     } @else {
     <p class="empty-state">Todo not found.</p>
     }

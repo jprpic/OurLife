@@ -1,3 +1,4 @@
+@if (context.ready()) {
 <div class="app-shell">
     <header class="app-header">
         <div class="title-context">
@@ -25,3 +26,9 @@
         </a>
     </nav>
 </div>
+} @else {
+<div class="app-startup" role="status" aria-live="polite">
+    <h1>OurLife</h1>
+    <p class="app-startup-message">Opening your lists…</p>
+</div>
+}

@@ -1,6 +1,8 @@
 import { Component, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 
+import { AppUpdateService } from '../../services/app-update.service';
 import { AuthService } from '../../services/auth.service';
+import { HouseholdContextService } from '../../services/household-context.service';
 
 @Component({
     selector: 'app-account-menu',
@@ -13,12 +15,31 @@ export class AccountMenuComponent {
     protected readonly busy = signal(false);
     protected readonly errorMessage = signal('');
     protected readonly open = signal(false);
+    protected readonly reloading = signal(false);
+    private readonly updates = inject(AppUpdateService);
+    private readonly context = inject(HouseholdContextService);
     private readonly host = inject(ElementRef<HTMLElement>);
     private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
 
     protected toggleMenu(): void {
         this.open.update((open) => !open);
         this.errorMessage.set('');
+    }
+
+    protected async reloadApp(): Promise<void> {
+        if (this.reloading()) return;
+
+        this.reloading.set(true);
+        try {
+            try {
+                await this.context.refreshData();
+            } catch {
+                // A failed refresh must not block the reload; cached data stays available.
+            }
+            await this.updates.reloadApp();
+        } finally {
+            this.reloading.set(false);
+        }
     }
 
     protected async signInWithGoogle(): Promise<void> {

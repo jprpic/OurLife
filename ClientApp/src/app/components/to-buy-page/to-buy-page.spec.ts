@@ -11,6 +11,7 @@ import { ToBuyPageComponent } from './to-buy-page';
 describe('ToBuyPageComponent', () => {
     let fixture: ComponentFixture<ToBuyPageComponent>;
     let syncVersion: WritableSignal<number>;
+    let refreshVersion: WritableSignal<number>;
     let activeContext: WritableSignal<{ kind: 'personal' } | { kind: 'household'; id: string; name: string }>;
     let currentItems: ShoppingItem[];
     let service: {
@@ -32,6 +33,7 @@ describe('ToBuyPageComponent', () => {
 
     beforeEach(async () => {
         syncVersion = signal(0);
+        refreshVersion = signal(0);
         activeContext = signal<{ kind: 'personal' } | { kind: 'household'; id: string; name: string }>({
             kind: 'personal',
         });
@@ -83,7 +85,7 @@ describe('ToBuyPageComponent', () => {
                 { provide: ToBuyService, useValue: service },
                 {
                     provide: HouseholdContextService,
-                    useValue: { activeContext },
+                    useValue: { activeContext, refreshVersion },
                 },
             ],
         }).compileComponents();
@@ -288,6 +290,14 @@ describe('ToBuyPageComponent', () => {
     async function applySyncState(nextItems: ShoppingItem[]): Promise<void> {
         service.getItems.mockResolvedValue({ source: 'local', items: nextItems });
         syncVersion.update((version) => version + 1);
+        TestBed.tick();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    async function applyRefresh(nextItems: ShoppingItem[]): Promise<void> {
+        service.getItems.mockResolvedValue({ source: 'local', items: nextItems });
+        refreshVersion.update((version) => version + 1);
         TestBed.tick();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -569,6 +579,120 @@ describe('ToBuyPageComponent', () => {
         expect(row('g-1')).not.toBeNull();
         expect(fixture.nativeElement.querySelector('.undo-bar')).toBeNull();
         expect(service.deleteItem).not.toHaveBeenCalled();
+    });
+
+    it('renders new, renamed, checked, and deleted Household items after a refresh', async () => {
+        activeContext.set({ kind: 'household', id: 'household-1', name: 'Family' });
+        TestBed.tick();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(rowIds()).toEqual(['g-1', 'g-2']);
+
+        let resolveRefresh!: (value: { source: string; items: ShoppingItem[] }) => void;
+        service.getItems.mockReturnValueOnce(new Promise((resolve) => {
+            resolveRefresh = resolve;
+        }));
+        refreshVersion.update((version) => version + 1);
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.shopping-loading')).toBeNull();
+        expect(rowIds()).toEqual(['g-1', 'g-2']);
+
+        resolveRefresh({
+            source: 'local',
+            items: [
+                { id: 'g-new', title: 'New item', categoryId: 'groceries', checked: false, createdAt: '2026-01-04' },
+                { id: 'g-1', title: 'Green apples', categoryId: 'groceries', checked: true, createdAt: '2026-01-03' },
+                { id: 'g-2', title: 'Bread', categoryId: 'groceries', checked: false, createdAt: '2026-01-02' },
+                { id: 'hw-1', title: 'Screws', categoryId: 'hardware', checked: false, createdAt: '2025-12-31' },
+            ],
+        });
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.shopping-error')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.shopping-loading')).toBeNull();
+        expect(rowIds()).toEqual(['g-new', 'g-1', 'g-2']);
+        expect(row('g-new')?.textContent).toContain('New item');
+        expect(row('g-1')?.textContent).toContain('Green apples');
+        expect(row('g-1')?.textContent).not.toContain('Apples');
+        expect((row('g-1')?.querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(true);
+        expect(row('h-1')).toBeNull();
+        const drawerLabels = Array.from(
+            fixture.nativeElement.querySelectorAll('.drawer-label') as NodeListOf<HTMLElement>,
+        ).map((label) => label.textContent ?? '');
+        expect(drawerLabels.some((label) => label.includes('Hygiene'))).toBe(false);
+    });
+
+    it('leaves the visible list, order, drawers, and draft untouched when a refresh brings no changes', async () => {
+        const input = fixture.nativeElement.querySelector('[aria-label="New shopping item"]') as HTMLInputElement;
+        input.value = 'Later item';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+        const hardwareHeader = Array.from(
+            fixture.nativeElement.querySelectorAll('.drawer-header') as NodeListOf<HTMLButtonElement>,
+        ).find((header) => header.textContent?.includes('Hardware'))!;
+        hardwareHeader.click();
+        fixture.detectChanges();
+        expect(row('hw-1')).not.toBeNull();
+
+        await applyRefresh(currentItems.map((item) => ({ ...item })));
+
+        expect(service.getItems).toHaveBeenCalledTimes(2);
+        expect(fixture.nativeElement.querySelector('.shopping-error')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.shopping-loading')).toBeNull();
+        expect(rowIds()).toEqual(['g-1', 'g-2', 'hw-1']);
+        expect(input.value).toBe('Later item');
+        expect(row('hw-1')).not.toBeNull();
+    });
+
+    it('preserves the add-bar draft, open drawers, and the removal window with undo through a refresh', async () => {
+        const input = fixture.nativeElement.querySelector('[aria-label="New shopping item"]') as HTMLInputElement;
+        input.value = 'Later item';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+        const hardwareHeader = Array.from(
+            fixture.nativeElement.querySelectorAll('.drawer-header') as NodeListOf<HTMLButtonElement>,
+        ).find((header) => header.textContent?.includes('Hardware'))!;
+        hardwareHeader.click();
+        fixture.detectChanges();
+        await openRemovalWindow('g-1');
+        expect(row('g-1')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.undo-bar')?.textContent).toContain('Apples removed');
+
+        await applyRefresh(currentItems.map((item) => ({ ...item })));
+
+        expect(fixture.nativeElement.querySelector('.shopping-loading')).toBeNull();
+        expect(input.value).toBe('Later item');
+        expect(row('hw-1')).not.toBeNull();
+        expect(row('g-1')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.undo-bar')?.textContent).toContain('Apples removed');
+
+        (fixture.nativeElement.querySelector('.undo-button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        expect(row('g-1')?.textContent).toContain('Apples');
+        expect(fixture.nativeElement.querySelector('.undo-bar')).toBeNull();
+        expect(service.deleteItem).not.toHaveBeenCalled();
+    });
+
+    it('keeps the visible items and draft when a refresh fails', async () => {
+        const input = fixture.nativeElement.querySelector('[aria-label="New shopping item"]') as HTMLInputElement;
+        input.value = 'Unsaved item';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+
+        service.getItems.mockRejectedValue(new Error('offline'));
+        refreshVersion.update((version) => version + 1);
+        TestBed.tick();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.shopping-error')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.shopping-loading')).toBeNull();
+        expect(rowIds()).toEqual(['g-1', 'g-2']);
+        expect(input.value).toBe('Unsaved item');
     });
 });
 
