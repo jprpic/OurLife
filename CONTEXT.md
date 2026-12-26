@@ -7,6 +7,9 @@ OurLife organizes everyday tasks and shopping into user-managed lists.
 **Active context**:
 The selected data scope for the user's lists: Personal or one Household. A Household is selectable only while the current account has a valid membership. Switching contexts changes the active scope; it never copies or merges records.
 
+**Household rename**:
+Changing a Household's name updates its displayed name everywhere but is not a context switch: the same Household stays active and open lists are not reloaded. _Avoid_: Context change on rename.
+
 **Unverified Household context**:
 A Household shown from the last saved selection before the current account's membership is confirmed. It is displayed only for the account that saved it, remains usable from local data while confirmation is pending or fails, and is replaced by Personal when confirmation succeeds without that Household. _Avoid_: Temporary context, offline household.
 

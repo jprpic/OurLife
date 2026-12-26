@@ -178,6 +178,8 @@ Design: [Resume and connectivity re-verify the Household](./resume-and-connectiv
 
 ## 6. Household renames update labels without resetting pages
 
+Design: [Household renames update labels without resetting pages](./household-renames-update-labels-without-resetting-pages-implementation-design.md)
+
 **Why:** `sameActiveContext` treats a Household with the same id but a new name as a different context, so a rename re-emits `activeContext` and the To-Do list and calendar reload with a loading flash, while the detail page keys only on id and does not reload. Name is display data; identity is the Household id. Renames also arrive through refresh (ticket 3), so this becomes visible without reopening the context sheet.
 
 **Context:** `activeContext` is a signal with custom equality comparing kind, id, and name. `reconcileRenamedHousehold(householdId, name)` updates both `memberships()` and `activeContext`; `refreshMemberships`'s verified selection also re-sets the context with the verified name. The context switcher's `activeLabel()` reads the name from `activeContext()`, while its Household list reads names from `memberships()`. If equality becomes id-only, the label must read its name somewhere that still updates on rename.
@@ -186,11 +188,11 @@ Design: [Resume and connectivity re-verify the Household](./resume-and-connectiv
 
 **Blocked by:** None - can start immediately.
 
-- [ ] A verified rename updates the switcher label and the membership list.
-- [ ] A rename does not re-emit `activeContext`, does not reload the To-Do list, calendar, or detail, and shows no loading state.
-- [ ] Switching to a different Household, or between Personal and a Household, still reloads pages as today.
-- [ ] A rename arriving through a refresh (ticket 3) updates the label.
-- [ ] Specs cover rename and a true context switch in `household-context.service.spec.ts`, `context-switcher.spec.ts`, and at least one page spec.
+- [x] A verified rename updates the switcher label and the membership list.
+- [x] A rename does not re-emit `activeContext`, does not reload the To-Do list, calendar, or detail, and shows no loading state.
+- [x] Switching to a different Household, or between Personal and a Household, still reloads pages as today.
+- [x] A rename arriving through a refresh (ticket 3) updates the label.
+- [x] Specs cover rename and a true context switch in `household-context.service.spec.ts`, `context-switcher.spec.ts`, and at least one page spec.
 
 ## 7. Todo detail reports load failures accurately
 

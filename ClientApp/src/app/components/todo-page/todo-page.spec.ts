@@ -661,6 +661,11 @@ describe('TodoPageComponent refresh', () => {
         addTodo?: ReturnType<typeof vi.fn>;
     } = {}) {
         refreshVersion = signal(0);
+        const activeContext = signal<{ kind: 'personal' } | { kind: 'household'; id: string; name: string }>({
+            kind: 'household',
+            id: 'household-1',
+            name: 'Family',
+        });
         const navigateByUrl = vi.fn().mockResolvedValue(true);
         const service = {
             getTodos: options.getTodos ?? vi.fn().mockResolvedValue({
@@ -682,7 +687,7 @@ describe('TodoPageComponent refresh', () => {
                 {
                     provide: HouseholdContextService,
                     useValue: {
-                        activeContext: signal({ kind: 'household', id: 'household-1', name: 'Family' }),
+                        activeContext,
                         memberships: signal([{ id: 'household-1', name: 'Family' }]),
                         selectionStatus: signal('verified'),
                         refreshVersion,
@@ -696,7 +701,7 @@ describe('TodoPageComponent refresh', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
-        return { service, navigateByUrl };
+        return { service, navigateByUrl, activeContext };
     }
 
     function activeTitles(): string[] {
@@ -838,5 +843,43 @@ describe('TodoPageComponent refresh', () => {
         expect(activeTitles()).toEqual(['Added quickly']);
         expect(fixture!.nativeElement.textContent).not.toContain('Stale task');
         expect(fixture!.nativeElement.textContent).not.toContain('Loading your lists');
+    });
+
+    it('does not reload or show loading when the active Household is renamed', async () => {
+        const { service, activeContext } = await setup({
+            items: [makeTodo('keep', 'Keep me')],
+        });
+        expect(activeTitles()).toEqual(['Keep me']);
+        expect(service.getTodos).toHaveBeenCalledTimes(1);
+
+        activeContext.set({ kind: 'household', id: 'household-1', name: 'Renamed family' });
+        TestBed.tick();
+        fixture!.detectChanges();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(service.getTodos).toHaveBeenCalledTimes(1);
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading your lists');
+        expect(activeTitles()).toEqual(['Keep me']);
+    });
+
+    it('reloads and shows loading when switching to a different Household', async () => {
+        const { service, activeContext } = await setup({
+            items: [makeTodo('keep', 'Keep me')],
+        });
+        const nextRead = deferred<{ source: string; items: TodoItem[] }>();
+        service.getTodos.mockReturnValueOnce(nextRead.promise);
+
+        activeContext.set({ kind: 'household', id: 'household-2', name: 'Other' });
+        TestBed.tick();
+        fixture!.detectChanges();
+
+        expect(service.getTodos).toHaveBeenCalledTimes(2);
+        expect(fixture!.nativeElement.textContent).toContain('Loading your lists');
+
+        nextRead.resolve({ source: 'local', items: [makeTodo('other', 'Other task')] });
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+        expect(activeTitles()).toEqual(['Other task']);
     });
 });

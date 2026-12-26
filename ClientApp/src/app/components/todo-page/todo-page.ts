@@ -46,6 +46,7 @@ export class TodoPageComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly startupLoading = inject(StartupLoadingService);
     private readRevision = 0;
+    private loadedContextKey: string | null = null;
     protected readonly todos = signal<TodoItem[]>([]);
     protected readonly loading = signal(true);
     protected readonly draft = signal('');
@@ -61,8 +62,10 @@ export class TodoPageComponent {
     constructor() {
         effect(() => this.startupLoading.report(this.loading()));
         effect(() => {
-            this.context.activeContext();
-            void this.loadTodos();
+            const contextKey = this.contextKey();
+            if (this.loadedContextKey === contextKey) return;
+            this.loadedContextKey = contextKey;
+            untracked(() => void this.loadTodos());
         });
         effect(() => {
             const version = this.todoService.syncVersion();

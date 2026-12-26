@@ -24,6 +24,7 @@ export class ToBuyPageComponent implements OnDestroy {
     private readonly context = inject(HouseholdContextService);
     private readonly startupLoading = inject(StartupLoadingService);
     private readRevision = 0;
+    private loadedContextKey: string | null = null;
     protected readonly shoppingCategories = shoppingCategories;
     protected readonly items = signal<ShoppingItem[]>([]);
     protected readonly draft = signal('');
@@ -54,8 +55,10 @@ export class ToBuyPageComponent implements OnDestroy {
     constructor() {
         effect(() => this.startupLoading.report(this.loading()));
         effect(() => {
-            this.context.activeContext();
-            void this.loadItems();
+            const contextKey = this.contextKey();
+            if (this.loadedContextKey === contextKey) return;
+            this.loadedContextKey = contextKey;
+            untracked(() => void this.loadItems());
         });
         effect(() => {
             const version = this.toBuyService.syncVersion();

@@ -185,28 +185,71 @@ describe('HouseholdContextService', () => {
     });
 
     it('reconciles renames and removed memberships without choosing stale context', () => {
+        localStorage.setItem(
+            HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+            savedSelection('user-1', 'household-1', 'Family'),
+        );
+        user.set(testUser);
         const service = TestBed.inject(HouseholdContextService);
         service.memberships.set([
             { id: 'household-1', name: 'Family' },
             { id: 'household-2', name: 'Office' },
         ]);
         service.activeContext.set({ kind: 'household', id: 'household-1', name: 'Family' });
+        const originalActive = service.activeContext();
 
         service.reconcileRenamedHousehold('household-1', 'Renamed');
         expect(service.memberships()).toEqual([
             { id: 'household-1', name: 'Renamed' },
             { id: 'household-2', name: 'Office' },
         ]);
-        expect(service.activeContext()).toEqual({
-            kind: 'household',
-            id: 'household-1',
-            name: 'Renamed',
-        });
+        expect(service.activeContext()).toBe(originalActive);
+        expect(service.activeContextLabel()).toBe('Renamed');
+        expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY))
+            .toBe(savedSelection('user-1', 'household-1', 'Renamed'));
+
+        service.reconcileRenamedHousehold('household-2', 'Office renamed');
+        expect(service.memberships()).toEqual([
+            { id: 'household-1', name: 'Renamed' },
+            { id: 'household-2', name: 'Office renamed' },
+        ]);
+        expect(service.activeContext()).toBe(originalActive);
+        expect(service.activeContextLabel()).toBe('Renamed');
 
         service.reconcileRemovedMembership('household-1');
-        expect(service.memberships()).toEqual([{ id: 'household-2', name: 'Office' }]);
+        expect(service.memberships()).toEqual([{ id: 'household-2', name: 'Office renamed' }]);
         expect(service.activeContext()).toEqual({ kind: 'personal' });
+        expect(service.activeContextLabel()).toBe('Personal');
         expect(localStorage.getItem(HOUSEHOLD_CONTEXT_STORAGE_KEY)).toBeNull();
+    });
+
+    it('emits a new active context when switching to a different Household', async () => {
+        membershipResult = {
+            data: [
+                { household_id: 'household-1', households: { id: 'household-1', name: 'Family' } },
+                { household_id: 'household-2', households: { id: 'household-2', name: 'Office' } },
+            ],
+            error: null,
+        };
+        user.set(testUser);
+        initialized.set(true);
+        const service = TestBed.inject(HouseholdContextService);
+        await service.refreshMemberships();
+
+        await expect(service.selectContext({ kind: 'household', id: 'household-1' }))
+            .resolves.toBe('selected');
+        const first = service.activeContext();
+        expect(service.activeContextLabel()).toBe('Family');
+
+        await expect(service.selectContext({ kind: 'household', id: 'household-2' }))
+            .resolves.toBe('selected');
+        expect(service.activeContext()).not.toBe(first);
+        expect(service.activeContext()).toEqual({
+            kind: 'household',
+            id: 'household-2',
+            name: 'Office',
+        });
+        expect(service.activeContextLabel()).toBe('Office');
     });
 
     it('falls back immediately to Personal on account change', async () => {
@@ -310,14 +353,12 @@ describe('HouseholdContextService', () => {
             const service = TestBed.inject(HouseholdContextService);
             TestBed.tick();
             expect(service.selectionStatus()).toBe('unverified');
+            const restored = service.activeContext();
 
             await service.refreshMemberships();
 
-            expect(service.activeContext()).toEqual({
-                kind: 'household',
-                id: 'household-1',
-                name: 'Family',
-            });
+            expect(service.activeContext()).toBe(restored);
+            expect(service.activeContextLabel()).toBe('Family');
             expect(service.selectionStatus()).toBe('verified');
             expect(service.memberships()).toEqual([{ id: 'household-1', name: 'Family' }]);
             expect(service.error()).toBeNull();
@@ -1415,19 +1456,46 @@ describe('HouseholdContextService', () => {
             await vi.waitFor(() => expect(service.selectionStatus()).toBe('verified'));
             await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledTimes(1));
             processHousehold.mockClear();
+            const originalActive = service.activeContext();
 
             membershipResult = verifiedMemberships({ id: 'household-1', name: 'New name' });
             setDocumentVisibility('visible');
             document.dispatchEvent(new Event('visibilitychange'));
 
-            await vi.waitFor(() => expect(service.activeContext()).toEqual({
-                kind: 'household',
-                id: 'household-1',
-                name: 'New name',
-            }));
+            await vi.waitFor(() => expect(service.activeContextLabel()).toBe('New name'));
+            expect(service.activeContext()).toBe(originalActive);
             expect(service.memberships()).toEqual([{ id: 'household-1', name: 'New name' }]);
             expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY))
                 .toBe(savedSelection('user-1', 'household-1', 'New name'));
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-1',
+            }));
+        });
+
+        it('keeps a renamed label when a later refresh falls back to unverified offline', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Old name'),
+            );
+            membershipResult = verifiedMemberships({ id: 'household-1', name: 'New name' });
+            user.set(testUser);
+            initialized.set(true);
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await vi.waitFor(() => expect(service.selectionStatus()).toBe('verified'));
+            await vi.waitFor(() => expect(service.activeContextLabel()).toBe('New name'));
+            await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledTimes(1));
+            processHousehold.mockClear();
+
+            membershipResult = { data: null, error: { message: 'offline' } };
+            await service.refreshData();
+
+            expect(service.selectionStatus()).toBe('unverified');
+            expect(service.memberships()).toEqual([]);
+            expect(service.activeContextLabel()).toBe('New name');
             await vi.waitFor(() => expect(processHousehold).toHaveBeenCalledWith({
                 accountId: 'user-1',
                 householdId: 'household-1',

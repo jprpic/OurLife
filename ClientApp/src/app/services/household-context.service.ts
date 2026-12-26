@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, Optional, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, Optional, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AuthService } from './auth.service';
 import { HouseholdSyncEngine } from './household-sync-engine';
@@ -33,14 +33,12 @@ type MembershipVerification =
     | { kind: 'failed' };
 
 /**
- * Prevents spurious context notifications when verification resolves to the same
- * Household (same id and name) that was already restored from local storage.
+ * Context identity is kind and Household id. A Household rename changes display data
+ * only, so it must not re-emit the active context and restart pages.
  */
 function sameActiveContext(current: ActiveContext, next: ActiveContext): boolean {
     if (current.kind === 'personal') return next.kind === 'personal';
-    return next.kind === 'household'
-        && current.id === next.id
-        && current.name === next.name;
+    return next.kind === 'household' && current.id === next.id;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -51,8 +49,20 @@ export class HouseholdContextService {
     private refreshInFlight: Promise<void> | null = null;
     private startupTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly syncEngine: HouseholdSyncEngine | null;
+    private readonly activeHouseholdNameSource = signal<string | null>(null);
     readonly activeContext = signal<ActiveContext>({ kind: 'personal' }, { equal: sameActiveContext });
     readonly memberships = signal<HouseholdMembership[]>([]);
+    /**
+     * Display label for the active context: "Personal" or the latest known name of the
+     * active Household. It stays fresh across renames and verification even though the
+     * identity-only `activeContext` signal does not re-emit on a rename.
+     */
+    readonly activeContextLabel = computed(() => {
+        const active = this.activeContext();
+        if (active.kind === 'personal') return 'Personal';
+        const membership = this.memberships().find((item) => item.id === active.id);
+        return membership?.name ?? this.activeHouseholdNameSource() ?? active.name;
+    });
     readonly loading = signal(false);
     readonly error = signal<string | null>(null);
     readonly selectionStatus = signal<HouseholdSelectionStatus>('verified');
@@ -346,11 +356,7 @@ export class HouseholdContextService {
             const saved = this.readSavedHouseholdSelection();
             if (this.isNetworkError(error) && saved?.accountId === user.id) {
                 this.memberships.set([]);
-                this.activeContext.set({
-                    kind: 'household',
-                    id: saved.householdId,
-                    name: saved.name,
-                });
+                this.setActiveHousehold(saved.householdId, saved.name);
                 this.selectionStatus.set('unverified');
                 this.loading.set(false);
                 this.error.set('Could not verify Household membership. Showing saved data only.');
@@ -375,7 +381,7 @@ export class HouseholdContextService {
     async selectContext(request: ContextSelectionRequest): Promise<ContextSelectionResult> {
         if (request.kind === 'personal') {
             if (!this.clearSavedHouseholdSelection()) return 'persistence-failure';
-            this.activeContext.set({ kind: 'personal' });
+            this.setActivePersonal();
             this.selectionStatus.set('verified');
             return 'selected';
         }
@@ -395,11 +401,7 @@ export class HouseholdContextService {
             return 'persistence-failure';
         }
 
-        this.activeContext.set({
-            kind: 'household',
-            id: membership.id,
-            name: membership.name,
-        });
+        this.setActiveHousehold(membership.id, membership.name);
         this.selectionStatus.set('verified');
         this.scheduleSync(accountId, membership.id);
         return 'selected';
@@ -422,11 +424,7 @@ export class HouseholdContextService {
         if (!this.memberships().some((item) => item.id === membership.id)) {
             this.memberships.set([...this.memberships(), membership]);
         }
-        this.activeContext.set({
-            kind: 'household',
-            id: membership.id,
-            name: membership.name,
-        });
+        this.setActiveHousehold(membership.id, membership.name);
         this.selectionStatus.set('verified');
         this.scheduleSync(accountId, membership.id);
         return 'activated';
@@ -438,7 +436,7 @@ export class HouseholdContextService {
         ));
         const active = this.activeContext();
         if (active.kind === 'household' && active.id === householdId) {
-            this.activeContext.set({ kind: 'household', id: householdId, name });
+            this.setActiveHousehold(householdId, name);
             const user = this.auth.user();
             if (user) this.writeSavedHouseholdSelection(user.id, { id: householdId, name });
         }
@@ -450,7 +448,7 @@ export class HouseholdContextService {
         if (active.kind === 'household' && active.id === householdId) {
             // Personal is authoritative in memory even if stale storage cannot be cleared.
             this.clearSavedHouseholdSelection();
-            this.activeContext.set({ kind: 'personal' });
+            this.setActivePersonal();
             this.selectionStatus.set('verified');
         }
     }
@@ -467,11 +465,7 @@ export class HouseholdContextService {
             // The account-scoped selection record still restores the context.
         }
 
-        this.activeContext.set({
-            kind: 'household',
-            id: saved.householdId,
-            name: saved.name,
-        });
+        this.setActiveHousehold(saved.householdId, saved.name);
         this.memberships.set([]);
         this.selectionStatus.set('unverified');
         this.error.set(null);
@@ -500,11 +494,7 @@ export class HouseholdContextService {
 
         this.writeSavedHouseholdId(matchingMembership.id);
         this.writeSavedHouseholdSelection(accountId, matchingMembership);
-        this.activeContext.set({
-            kind: 'household',
-            id: matchingMembership.id,
-            name: matchingMembership.name,
-        });
+        this.setActiveHousehold(matchingMembership.id, matchingMembership.name);
         this.selectionStatus.set('verified');
     }
 
@@ -512,11 +502,21 @@ export class HouseholdContextService {
         error: string | null = null,
         options: { retainMemberships?: boolean } = {},
     ): void {
-        this.activeContext.set({ kind: 'personal' });
+        this.setActivePersonal();
         if (!options.retainMemberships) this.memberships.set([]);
         this.loading.set(false);
         this.selectionStatus.set('verified');
         this.error.set(error);
+    }
+
+    private setActiveHousehold(id: string, name: string): void {
+        this.activeHouseholdNameSource.set(name);
+        this.activeContext.set({ kind: 'household', id, name });
+    }
+
+    private setActivePersonal(): void {
+        this.activeHouseholdNameSource.set(null);
+        this.activeContext.set({ kind: 'personal' });
     }
 
     private clearSavedHouseholdSelection(): boolean {

@@ -46,6 +46,7 @@ describe('App', () => {
               useValue: {
                   activeContext: () => ({ kind: 'personal' }),
                   memberships: () => [],
+                  activeContextLabel: () => 'Personal',
                   loading: () => false,
                   error: () => null,
                   ready,

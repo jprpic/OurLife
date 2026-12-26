@@ -66,8 +66,7 @@ export class ContextSwitcherComponent implements OnInit {
     }
 
     protected activeLabel(): string {
-        const active = this.context.activeContext();
-        return active.kind === 'personal' ? 'Personal' : active.name;
+        return this.context.activeContextLabel();
     }
 
     protected isActiveHousehold(id: string): boolean {

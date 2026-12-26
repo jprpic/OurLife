@@ -45,12 +45,13 @@ describe('CalendarPageComponent', () => {
         date?: string | null;
         now?: number;
         failLoad?: unknown;
+        context?: ActiveContext;
     }
 
     async function setup(options: SetupOptions = {}) {
         const now = options.now ?? localNoon;
         freezeClock(now);
-        const activeContext = signal<ActiveContext>({ kind: 'personal' });
+        const activeContext = signal<ActiveContext>(options.context ?? { kind: 'personal' });
         const syncVersion = signal(0);
         const refreshVersion = signal(0);
         const service = {
@@ -434,6 +435,53 @@ describe('CalendarPageComponent', () => {
         expect(titleText()).toBe('December 2026');
         expect(dayButton('Sunday, 20 December 2026').classList.contains('is-selected')).toBe(true);
         expect(agendaTitles()).toEqual(['Household task']);
+    });
+
+    it('does not reload or show loading when the active Household is renamed', async () => {
+        const { service, activeContext } = await setup({
+            context: { kind: 'household', id: 'household-1', name: 'Family' },
+            date: '2026-12-20',
+            todos: [makeTodo('keep', '2026-12-20', { title: 'Keep me' })],
+        });
+        expect(agendaTitles()).toEqual(['Keep me']);
+        expect(service.getTodos).toHaveBeenCalledTimes(1);
+
+        activeContext.set({ kind: 'household', id: 'household-1', name: 'Renamed' });
+        TestBed.tick();
+        fixture!.detectChanges();
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+
+        expect(service.getTodos).toHaveBeenCalledTimes(1);
+        expect(fixture!.nativeElement.textContent).not.toContain('Loading calendar');
+        expect(agendaTitles()).toEqual(['Keep me']);
+    });
+
+    it('reloads and shows loading when switching to a different Household', async () => {
+        const { service, activeContext } = await setup({
+            context: { kind: 'household', id: 'household-1', name: 'Family' },
+            date: '2026-12-20',
+            todos: [makeTodo('keep', '2026-12-20', { title: 'Keep me' })],
+        });
+        let resolveTodos!: (value: { source: string; items: TodoItem[] }) => void;
+        service.getTodos.mockReturnValueOnce(new Promise((resolve) => {
+            resolveTodos = resolve;
+        }));
+
+        activeContext.set({ kind: 'household', id: 'household-2', name: 'Other' });
+        TestBed.tick();
+        fixture!.detectChanges();
+
+        expect(service.getTodos).toHaveBeenCalledTimes(2);
+        expect(fixture!.nativeElement.textContent).toContain('Loading calendar');
+
+        resolveTodos({
+            source: 'local',
+            items: [makeTodo('other', '2026-12-20', { title: 'Other task' })],
+        });
+        await fixture!.whenStable();
+        fixture!.detectChanges();
+        expect(agendaTitles()).toEqual(['Other task']);
     });
 
     it('refreshes sync markers on sync version changes without reordering or changing selection', async () => {

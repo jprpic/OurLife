@@ -7,12 +7,14 @@ import {
     HouseholdContextService,
     HouseholdMembership,
 } from '../../services/household-context.service';
+import { AuthService } from '../../services/auth.service';
 import { ContextSwitcherComponent } from './context-switcher';
 
 describe('ContextSwitcherComponent', () => {
     let contextService: {
         activeContext: ReturnType<typeof signal>;
         memberships: ReturnType<typeof signal>;
+        activeContextLabel: ReturnType<typeof signal<string>>;
         loading: ReturnType<typeof signal<boolean>>;
         error: ReturnType<typeof signal<string | null>>;
         refreshMemberships: ReturnType<typeof vi.fn>;
@@ -23,6 +25,7 @@ describe('ContextSwitcherComponent', () => {
         contextService = {
             activeContext: signal<ActiveContext>({ kind: 'personal' }),
             memberships: signal<HouseholdMembership[]>([]),
+            activeContextLabel: signal('Personal'),
             loading: signal(false),
             error: signal(null),
             refreshMemberships: vi.fn(async () => undefined),
@@ -89,5 +92,54 @@ describe('ContextSwitcherComponent', () => {
             kind: 'household',
             id: 'household-1',
         });
+    });
+});
+
+describe('ContextSwitcherComponent household renames', () => {
+    it('updates the trigger label and household list when the active Household is renamed', async () => {
+        await TestBed.configureTestingModule({
+            imports: [ContextSwitcherComponent],
+            providers: [
+                {
+                    provide: AuthService,
+                    useValue: {
+                        initialized: signal(true),
+                        user: signal(null),
+                        restoreSession: vi.fn(async () => undefined),
+                        client: { from: vi.fn() },
+                    },
+                },
+            ],
+        }).compileComponents();
+
+        const contextService = TestBed.inject(HouseholdContextService);
+        TestBed.tick();
+        vi.spyOn(contextService, 'refreshMemberships').mockResolvedValue(undefined);
+        contextService.memberships.set([
+            { id: 'household-1', name: 'Family' },
+            { id: 'household-2', name: 'Office' },
+        ]);
+        contextService.activeContext.set({
+            kind: 'household',
+            id: 'household-1',
+            name: 'Family',
+        });
+
+        const fixture = TestBed.createComponent(ContextSwitcherComponent);
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+        const trigger = element.querySelector<HTMLButtonElement>('.context-trigger');
+        expect(trigger?.textContent).toContain('Family');
+
+        contextService.reconcileRenamedHousehold('household-1', 'Renamed');
+        fixture.detectChanges();
+
+        expect(trigger?.textContent).toContain('Renamed');
+        trigger?.click();
+        fixture.detectChanges();
+        const options = Array.from(element.querySelectorAll('.household-option'));
+        const renamed = options.find((option) => option.textContent?.includes('Renamed'));
+        expect(renamed?.textContent).toContain('Renamed');
+        expect(element.querySelector('.household-option')?.textContent).not.toContain('Family');
     });
 });
