@@ -27,6 +27,7 @@ const pendingFieldLabels: Record<SyncEntityType, Record<string, string>> = {
     todo: {
         title: 'Title',
         note: 'Description',
+        dueDate: 'Due date',
         completedAt: 'Completion',
         favorite: 'Favorite',
     },

@@ -120,7 +120,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('does not show progress when the todo has no steps', async () => {
-        service.getTodoSteps.mockResolvedValue([]);
+        service.getTodoSteps.mockResolvedValue({ source: 'personal', items: [] });
         fixture.destroy();
         fixture = TestBed.createComponent(TodoDetailPageComponent);
         fixture.detectChanges();
@@ -164,7 +164,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('asks before removing a todo when it has no steps', async () => {
-        service.getTodoSteps.mockResolvedValue([]);
+        service.getTodoSteps.mockResolvedValue({ source: 'personal', items: [] });
         fixture.destroy();
         fixture = TestBed.createComponent(TodoDetailPageComponent);
         fixture.detectChanges();
@@ -271,19 +271,21 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('does not let an older route load replace the current todo and steps', async () => {
-        let finishFirstLoad!: (todos: TodoItem[]) => void;
+        let finishFirstLoad!: (result: { source: 'personal'; items: TodoItem[] }) => void;
         service.getTodos.mockImplementationOnce(() => new Promise((resolve) => {
             finishFirstLoad = resolve;
         }));
-        service.getTodos.mockResolvedValue([todo, secondTodo]);
-        service.getTodoSteps.mockImplementation(async (todoId: string) => todoId === todo.id ? [firstStep] : []);
+        service.getTodos.mockResolvedValue({ source: 'personal', items: [todo, secondTodo] });
+        service.getTodoSteps.mockImplementation(async (todoId: string) => todoId === todo.id
+            ? { source: 'personal', items: [firstStep] }
+            : { source: 'personal', items: [] });
 
         routeParams.next(convertToParamMap({ id: todo.id }));
         await vi.waitFor(() => expect(service.getTodos).toHaveBeenCalledTimes(2));
         routeParams.next(convertToParamMap({ id: secondTodo.id }));
         await vi.waitFor(() => expect((fixture.nativeElement.querySelector('#todo-detail-title') as HTMLInputElement).value).toBe(secondTodo.title));
 
-        finishFirstLoad([todo, secondTodo]);
+        finishFirstLoad({ source: 'personal', items: [todo, secondTodo] });
         await new Promise((resolve) => setTimeout(resolve, 0));
         fixture.detectChanges();
 
@@ -293,20 +295,20 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('does not apply an older step load after navigating to another todo', async () => {
-        let finishFirstStepLoad!: (steps: TodoStep[]) => void;
-        service.getTodos.mockResolvedValue([todo, secondTodo]);
+        let finishFirstStepLoad!: (result: { source: 'personal'; items: TodoStep[] }) => void;
+        service.getTodos.mockResolvedValue({ source: 'personal', items: [todo, secondTodo] });
         service.getTodoSteps
             .mockImplementationOnce(() => new Promise((resolve) => {
                 finishFirstStepLoad = resolve;
             }))
-            .mockResolvedValue([]);
+            .mockResolvedValue({ source: 'personal', items: [] });
 
         routeParams.next(convertToParamMap({ id: todo.id }));
         await vi.waitFor(() => expect(service.getTodoSteps).toHaveBeenCalledTimes(2));
         routeParams.next(convertToParamMap({ id: secondTodo.id }));
         await vi.waitFor(() => expect((fixture.nativeElement.querySelector('#todo-detail-title') as HTMLInputElement).value).toBe(secondTodo.title));
 
-        finishFirstStepLoad([firstStep]);
+        finishFirstStepLoad({ source: 'personal', items: [firstStep] });
         await new Promise((resolve) => setTimeout(resolve, 0));
         fixture.detectChanges();
 
@@ -388,7 +390,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('reorders steps vertically and horizontally', async () => {
-        service.getTodoSteps.mockResolvedValue([firstStep, secondStep]);
+        service.getTodoSteps.mockResolvedValue({ source: 'personal', items: [firstStep, secondStep] });
         fixture.destroy();
         fixture = TestBed.createComponent(TodoDetailPageComponent);
         fixture.detectChanges();
@@ -418,7 +420,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('shows the insertion line and reorders before the target step', async () => {
-        service.getTodoSteps.mockResolvedValue([firstStep, secondStep]);
+        service.getTodoSteps.mockResolvedValue({ source: 'personal', items: [firstStep, secondStep] });
         service.reorderTodoSteps.mockResolvedValue([
             { ...secondStep, position: 0 },
             { ...firstStep, position: 1 },
@@ -458,7 +460,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('does not shift an earlier step after the target when dropping before it', async () => {
-        service.getTodoSteps.mockResolvedValue([firstStep, secondStep]);
+        service.getTodoSteps.mockResolvedValue({ source: 'personal', items: [firstStep, secondStep] });
         service.reorderTodoSteps.mockResolvedValue([
             { ...firstStep, position: 0 },
             { ...secondStep, position: 1 },
@@ -500,7 +502,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('shows and drops after the target step', async () => {
-        service.getTodoSteps.mockResolvedValue([firstStep, secondStep]);
+        service.getTodoSteps.mockResolvedValue({ source: 'personal', items: [firstStep, secondStep] });
         service.reorderTodoSteps.mockResolvedValue([
             { ...secondStep, position: 0 },
             { ...firstStep, position: 1 },
@@ -542,7 +544,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('reorders steps with the keyboard', async () => {
-        service.getTodoSteps.mockResolvedValue([firstStep, secondStep]);
+        service.getTodoSteps.mockResolvedValue({ source: 'personal', items: [firstStep, secondStep] });
         fixture.destroy();
         fixture = TestBed.createComponent(TodoDetailPageComponent);
         fixture.detectChanges();
@@ -586,7 +588,7 @@ describe('TodoDetailPageComponent step checklist', () => {
     });
 
     it('cancels keyboard reordering and restores the original step order', async () => {
-        service.getTodoSteps.mockResolvedValue([firstStep, secondStep]);
+        service.getTodoSteps.mockResolvedValue({ source: 'personal', items: [firstStep, secondStep] });
         fixture.destroy();
         fixture = TestBed.createComponent(TodoDetailPageComponent);
         fixture.detectChanges();

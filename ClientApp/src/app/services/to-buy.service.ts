@@ -1,23 +1,20 @@
-import { Injectable, Optional, computed } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { createStore, get, set } from 'idb-keyval';
 
 import { ShoppingCategoryId, ShoppingItem } from '../models/shopping.model';
+import { householdSyncVersion, resolveScopedAccess, ScopedAccess, ScopedDataError, ScopedReadResult } from '../utils/scoped-data.utils';
 import { capitalizeTodoTitle } from '../utils/todo-title.utils';
 import { AuthService } from './auth.service';
 import { HouseholdContextService } from './household-context.service';
-import { HouseholdSyncEngine, SyncEntity, SyncScope } from './household-sync-engine';
+import { HouseholdSyncEngine, SyncEntity } from './household-sync-engine';
 
 const toBuyStore = createStore('our-life-to-buy-db', 'to-buy-store');
 const toBuyKey = 'shopping-items';
-
-export type ShoppingDataErrorReason = 'needs-connection' | 'unavailable-membership';
 
 export interface ShoppingItemChanges {
     title?: string;
     categoryId?: ShoppingCategoryId;
 }
-
-export type ShoppingReadResult = { source: 'personal' | 'local'; items: ShoppingItem[] };
 
 const shoppingCategoryIds: ShoppingCategoryId[] = [
     'groceries', 'hygiene', 'health', 'hardware', 'household', 'car', 'online',
@@ -27,12 +24,7 @@ function isShoppingCategoryId(value: unknown): value is ShoppingCategoryId {
     return typeof value === 'string' && shoppingCategoryIds.some((categoryId) => categoryId === value);
 }
 
-export class ShoppingDataError extends Error {
-    constructor(readonly reason: ShoppingDataErrorReason, readonly originalCause?: unknown) {
-        super(reason);
-        this.name = 'ShoppingDataError';
-    }
-}
+type HouseholdAccess = Extract<ScopedAccess, { kind: 'household' }>;
 
 @Injectable({ providedIn: 'root' })
 export class ToBuyService {
@@ -44,16 +36,12 @@ export class ToBuyService {
     ) { }
 
     /** Household sync attempts settled so far; always 0 for Personal context. */
-    readonly syncVersion = computed(() => {
-        const active = this.context?.activeContext();
-        if (active?.kind !== 'household') return 0;
-        return this.syncEngine?.syncVersion() ?? 0;
-    });
+    readonly syncVersion = householdSyncVersion(() => this.context, () => this.syncEngine);
 
-    async getItems(): Promise<ShoppingReadResult> {
-        const household = this.activeHousehold();
-        if (household) {
-            const entities = await this.syncEngineOrThrow().read(this.syncScope(household.id), 'shopping_item');
+    async getItems(): Promise<ScopedReadResult<ShoppingItem>> {
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            const entities = await access.engine.read(access.scope, 'shopping_item');
             return {
                 source: 'local',
                 items: entities
@@ -79,9 +67,9 @@ export class ToBuyService {
             return this.readItems();
         }
 
-        const household = this.activeHousehold();
-        if (household) {
-            await this.syncEngineOrThrow().create(this.syncScope(household.id), 'shopping_item', {
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            await access.engine.create(access.scope, 'shopping_item', {
                 title: capitalizeTodoTitle(trimmed),
                 categoryId,
                 position: 0,
@@ -103,17 +91,15 @@ export class ToBuyService {
     }
 
     async updateItem(id: string, changes: ShoppingItemChanges): Promise<ShoppingItem[]> {
-        const household = this.activeHousehold();
-        if (household) {
-            const entity = await this.findSyncEntity(household.id, id);
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            const entity = await this.findSyncEntity(access, id);
             if (!entity) return (await this.getItems()).items;
-            const updates = await this.changedItemFields(household.id, entity, changes);
+            const updates = await this.changedItemFields(access, entity, changes);
             if (updates.length === 0) return (await this.getItems()).items;
 
-            const engine = this.syncEngineOrThrow();
-            const syncScope = this.syncScope(household.id);
             await Promise.all(updates.map(([field, value]) =>
-                engine.patch(syncScope, 'shopping_item', id, field, value),
+                access.engine.patch(access.scope, 'shopping_item', id, field, value),
             ));
             return (await this.getItems()).items;
         }
@@ -139,9 +125,9 @@ export class ToBuyService {
     }
 
     async deleteItem(id: string): Promise<ShoppingItem[]> {
-        const household = this.activeHousehold();
-        if (household) {
-            await this.syncEngineOrThrow().delete(this.syncScope(household.id), 'shopping_item', id);
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            await access.engine.delete(access.scope, 'shopping_item', id);
             return (await this.getItems()).items;
         }
 
@@ -150,8 +136,8 @@ export class ToBuyService {
     }
 
     async reorderItems(categoryId: ShoppingCategoryId, orderedItemIds: string[]): Promise<ShoppingItem[]> {
-        const household = this.activeHousehold();
-        if (household) {
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
             const items = (await this.getItems()).items;
             const categoryItems = items.filter((item) => item.categoryId === categoryId);
             const orderedIds = new Set(orderedItemIds);
@@ -163,10 +149,8 @@ export class ToBuyService {
                 throw new Error('Reordered items must contain every item in the selected category exactly once.');
             }
 
-            const engine = this.syncEngineOrThrow();
-            const syncScope = this.syncScope(household.id);
             await Promise.all(orderedItemIds.map((id, position) =>
-                engine.patch(syncScope, 'shopping_item', id, 'position', position),
+                access.engine.patch(access.scope, 'shopping_item', id, 'position', position),
             ));
             return (await this.getItems()).items;
         }
@@ -193,13 +177,13 @@ export class ToBuyService {
     }
 
     async toggleChecked(id: string): Promise<ShoppingItem[]> {
-        const household = this.activeHousehold();
-        if (household) {
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
             const items = (await this.getItems()).items;
             const item = items.find((candidate) => candidate.id === id);
             if (!item) return items;
-            await this.syncEngineOrThrow().patch(
-                this.syncScope(household.id),
+            await access.engine.patch(
+                access.scope,
                 'shopping_item',
                 id,
                 'checked',
@@ -214,11 +198,11 @@ export class ToBuyService {
     }
 
     async clearChecked(): Promise<ShoppingItem[]> {
-        const household = this.activeHousehold();
-        if (household) {
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
             const items = (await this.getItems()).items.filter((item) => item.checked);
-            await Promise.all(items.map((item) => this.syncEngineOrThrow().delete(
-                this.syncScope(household.id),
+            await Promise.all(items.map((item) => access.engine.delete(
+                access.scope,
                 'shopping_item',
                 item.id,
             )));
@@ -239,41 +223,20 @@ export class ToBuyService {
         return items;
     }
 
-    private activeHousehold(): { kind: 'household'; id: string; name: string } | null {
-        if (!this.context) return null;
-        const active = this.context.activeContext();
-        if (active.kind !== 'household') return null;
-        const selectionStatus = this.context.selectionStatus?.();
-        if (selectionStatus !== 'unverified'
-            && !this.context.memberships().some((membership) => membership.id === active.id)) {
-            this.context.reconcileRemovedMembership(active.id);
-            throw new ShoppingDataError('unavailable-membership');
-        }
-        return active;
-    }
-
-    private syncEngineOrThrow(): HouseholdSyncEngine {
-        if (!this.syncEngine) throw new ShoppingDataError('needs-connection');
-        return this.syncEngine;
-    }
-
     private async readItems(): Promise<ShoppingItem[]> {
         return (await this.getItems()).items;
     }
 
-    private syncScope(householdId: string): SyncScope {
-        const accountId = this.auth?.user()?.id;
-        if (!accountId) throw new ShoppingDataError('needs-connection');
-        return { accountId, householdId };
-    }
-
-    private async findSyncEntity(householdId: string, localId: string): Promise<SyncEntity | null> {
-        const entities = await this.syncEngineOrThrow().read(this.syncScope(householdId), 'shopping_item');
+    private async findSyncEntity(
+        access: HouseholdAccess,
+        localId: string,
+    ): Promise<SyncEntity | null> {
+        const entities = await access.engine.read(access.scope, 'shopping_item');
         return entities.find((entity) => entity.localId === localId) ?? null;
     }
 
     private async changedItemFields(
-        householdId: string,
+        access: HouseholdAccess,
         entity: SyncEntity,
         changes: ShoppingItemChanges,
     ): Promise<Array<[string, unknown]>> {
@@ -285,16 +248,16 @@ export class ToBuyService {
         }
         if (changes.categoryId !== undefined && changes.categoryId !== fields['categoryId']) {
             updates.push(['categoryId', changes.categoryId]);
-            updates.push(['position', await this.nextCategoryPosition(householdId, changes.categoryId)]);
+            updates.push(['position', await this.nextCategoryPosition(access, changes.categoryId)]);
         }
         return updates;
     }
 
     private async nextCategoryPosition(
-        householdId: string,
+        access: HouseholdAccess,
         categoryId: ShoppingCategoryId,
     ): Promise<number> {
-        const entities = await this.syncEngineOrThrow().read(this.syncScope(householdId), 'shopping_item');
+        const entities = await access.engine.read(access.scope, 'shopping_item');
         const positions = entities
             .filter((entity) => entity.fields['categoryId'] === categoryId)
             .map((entity) => Number(entity.fields['position'] ?? 0));
@@ -305,7 +268,7 @@ export class ToBuyService {
         const fields = entity.fields;
         const categoryId = fields['categoryId'];
         if (!isShoppingCategoryId(categoryId)) {
-            throw new ShoppingDataError('needs-connection');
+            throw new ScopedDataError('needs-connection');
         }
         return {
             id: entity.localId,

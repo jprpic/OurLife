@@ -101,9 +101,9 @@ Design: [One scope seam for Personal and Household data](./one-scope-seam-for-pe
 
 **Blocked by:** None - can start immediately
 
-- [ ] Both services resolve Personal/Household access through one shared module; duplicate error classes and private scope helpers are removed.
-- [ ] `todo-page`, `calendar-page`, and `to-buy-page` use one shared collection controller for context loads, refresh reloads, sync-status merges, loading/error state, and startup-loading reports; `to-buy-page` keeps its removal-window hooks.
-- [ ] `todo-detail-page` keeps its existing draft-preserving refresh and multi-await reads, using the shared error type and message.
-- [ ] Pending due-date changes are labelled `Due date` in the detail sync status.
-- [ ] No `Array.isArray(...) ? ... : ...items` coercion remains in the four pages; specs that mocked raw array reads are updated to the typed result.
-- [ ] Existing service and page specs stay green; new focused specs cover the shared module and collection controller.
+- [x] Both services resolve Personal/Household access through one shared module; duplicate error classes and private scope helpers are removed.
+- [x] `todo-page`, `calendar-page`, and `to-buy-page` use one shared collection controller for context loads, refresh reloads, sync-status merges, loading/error state, and startup-loading reports; `to-buy-page` keeps its removal-window hooks.
+- [x] `todo-detail-page` keeps its existing draft-preserving refresh and multi-await reads, using the shared error type and message.
+- [x] Pending due-date changes are labelled `Due date` in the detail sync status.
+- [x] No `Array.isArray(...) ? ... : ...items` coercion remains in the four pages; specs that mocked raw array reads are updated to the typed result.
+- [x] Existing service and page specs stay green; new focused specs cover the shared module and collection controller.

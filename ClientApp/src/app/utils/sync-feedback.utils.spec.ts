@@ -77,6 +77,10 @@ describe('describeSyncState', () => {
         expect(describePendingFields('shopping_item', ['categoryId', 'position', 'checked', 'note']))
             .toEqual(['Category', 'Order', 'Checked']);
     });
+
+    it('labels pending due-date changes for todo items', () => {
+        expect(describePendingFields('todo', ['dueDate'])).toEqual(['Due date']);
+    });
 });
 
 describe('isConfirmedOffline', () => {

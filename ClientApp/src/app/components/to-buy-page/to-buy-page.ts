@@ -1,15 +1,14 @@
-import { Component, computed, effect, inject, OnDestroy, signal, untracked } from '@angular/core';
+import { Component, computed, inject, OnDestroy, signal } from '@angular/core';
 
 import { PointerReorderDirective } from '../../directives/pointer-reorder.directive';
 import { SwipeToDeleteDirective } from '../../directives/swipe-to-delete.directive';
 import { ShoppingCategoryId, shoppingCategories, ShoppingItem } from '../../models/shopping.model';
 import { HouseholdContextService } from '../../services/household-context.service';
 import { StartupLoadingService } from '../../services/startup-loading.service';
-import { ShoppingDataError, ToBuyService } from '../../services/to-buy.service';
-import { activeContextKey } from '../../utils/active-context-key.utils';
-import { LoadState } from '../../utils/load-state.utils';
+import { ToBuyService } from '../../services/to-buy.service';
+import { describeScopedDataError } from '../../utils/scoped-data.utils';
+import { ScopedCollection } from '../../utils/scoped-collection.utils';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
-import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { SyncStatusComponent } from '../sync-status/sync-status';
 
 const removalWindowMs = 3000;
@@ -25,18 +24,27 @@ export class ToBuyPageComponent implements OnDestroy {
     private readonly toBuyService = inject(ToBuyService);
     private readonly context = inject(HouseholdContextService);
     private readonly startupLoading = inject(StartupLoadingService);
-    private readonly loads = new LoadState(() => this.contextKey());
-    private loadedContextKey: string | null = null;
+    private readonly collection = new ScopedCollection<ShoppingItem>({
+        context: this.context,
+        startupLoading: this.startupLoading,
+        read: () => this.toBuyService.getItems(),
+        syncVersion: () => this.toBuyService.syncVersion(),
+        onContextEnter: () => {
+            this.discardRemovalWindow();
+            this.items.set([]);
+        },
+        onRefreshApplied: () => this.discardResolvedRemoval(),
+    });
     protected readonly shoppingCategories = shoppingCategories;
-    protected readonly items = signal<ShoppingItem[]>([]);
+    protected readonly items = this.collection.items;
     protected readonly draft = signal('');
     protected readonly categoryDraft = signal<ShoppingCategoryId>('groceries');
     protected readonly openDrawers = signal<Record<string, boolean>>({ groceries: true });
     protected readonly keyboardPickedUpItemId = signal<string | null>(null);
     protected readonly announcement = signal('');
     protected readonly pendingRemoval = signal<{ id: string; title: string } | null>(null);
-    protected readonly loading = this.loads.loading;
-    protected readonly error = signal<string | null>(null);
+    protected readonly loading = this.collection.loading;
+    protected readonly error = this.collection.error;
     private readonly hiddenItemIds = signal<ReadonlySet<string>>(new Set());
     private removalTimer: ReturnType<typeof setTimeout> | null = null;
     private keyboardReorderSnapshot: ShoppingItem[] | null = null;
@@ -53,26 +61,6 @@ export class ToBuyPageComponent implements OnDestroy {
             this.visibleItems().some((item) => item.categoryId === category.id),
         ),
     );
-
-    constructor() {
-        effect(() => this.startupLoading.report(this.loading()));
-        effect(() => {
-            const contextKey = this.contextKey();
-            if (this.loadedContextKey === contextKey) return;
-            this.loadedContextKey = contextKey;
-            untracked(() => void this.loadItems());
-        });
-        effect(() => {
-            const version = this.toBuyService.syncVersion();
-            if (version === 0) return;
-            void this.refreshSyncState();
-        });
-        effect(() => {
-            const version = this.context.refreshVersion();
-            if (version === 0) return;
-            untracked(() => void this.reloadItemsAfterRefresh());
-        });
-    }
 
     ngOnDestroy(): void {
         const removal = this.pendingRemoval();
@@ -101,13 +89,13 @@ export class ToBuyPageComponent implements OnDestroy {
         try {
             const items = await this.toBuyService.addItem(value, this.categoryDraft());
             this.items.set(items);
-            this.loads.invalidate();
+            this.collection.invalidate();
             this.loading.set(false);
             this.draft.set('');
             this.openDrawers.update((current) => ({ ...current, [this.categoryDraft()]: true }));
             this.error.set(null);
         } catch (error) {
-            this.setError(error);
+            this.error.set(describeScopedDataError(error));
         }
     }
 
@@ -125,10 +113,10 @@ export class ToBuyPageComponent implements OnDestroy {
     protected async toggleItem(id: string): Promise<void> {
         try {
             this.items.set(await this.toBuyService.toggleChecked(id));
-            this.loads.invalidate();
+            this.collection.invalidate();
             this.error.set(null);
         } catch (error) {
-            this.setError(error);
+            this.error.set(describeScopedDataError(error));
         }
     }
 
@@ -165,11 +153,11 @@ export class ToBuyPageComponent implements OnDestroy {
         this.pendingRemoval.set(null);
         try {
             this.items.set(await this.toBuyService.deleteItem(removal.id));
-            this.loads.invalidate();
+            this.collection.invalidate();
             this.error.set(null);
             return true;
         } catch (error) {
-            this.setError(error);
+            this.error.set(describeScopedDataError(error));
             return false;
         }
     }
@@ -190,10 +178,10 @@ export class ToBuyPageComponent implements OnDestroy {
         await this.commitRemovalIfOpen();
         try {
             this.items.set(await this.toBuyService.clearChecked());
-            this.loads.invalidate();
+            this.collection.invalidate();
             this.error.set(null);
         } catch (error) {
-            this.setError(error);
+            this.error.set(describeScopedDataError(error));
         }
     }
 
@@ -306,7 +294,7 @@ export class ToBuyPageComponent implements OnDestroy {
         try {
             const reordered = await this.toBuyService.reorderItems(categoryId, orderedItemIds);
             this.items.set(reordered);
-            this.loads.invalidate();
+            this.collection.invalidate();
             this.error.set(null);
         } catch (error) {
             if (this.keyboardReorderSnapshot) {
@@ -315,25 +303,10 @@ export class ToBuyPageComponent implements OnDestroy {
                 this.items.set(removed
                     ? this.keyboardReorderSnapshot.filter((item) => item.id !== pendingId)
                     : this.keyboardReorderSnapshot);
-                this.loads.invalidate();
+                this.collection.invalidate();
             }
-            this.setError(error);
+            this.error.set(describeScopedDataError(error));
             throw error;
-        }
-    }
-
-    /**
-     * Refreshes only the sync status fields after a settled sync attempt, so drawers,
-     * checked previews, and item order stay untouched.
-     */
-    private async refreshSyncState(): Promise<void> {
-        try {
-            const result = await this.toBuyService.getItems();
-            const fresh = Array.isArray(result) ? result : result.items;
-            this.items.update((items) => mergeSyncState(items, fresh));
-            this.discardResolvedRemoval();
-        } catch {
-            // Keep the visible items; the next settled sync attempt refreshes the status again.
         }
     }
 
@@ -348,60 +321,5 @@ export class ToBuyPageComponent implements OnDestroy {
             return next;
         });
         this.pendingRemoval.set(null);
-    }
-
-    private contextKey(): string {
-        return activeContextKey(this.context.activeContext());
-    }
-
-    private loadItems(): void {
-        this.discardRemovalWindow();
-        this.items.set([]);
-        this.loads.load(
-            () => this.toBuyService.getItems(),
-            {
-                apply: (result) => {
-                    const items = Array.isArray(result) ? result : result.items;
-                    this.items.set(items);
-                    this.error.set(null);
-                },
-                fail: (error) => {
-                    this.items.set([]);
-                    this.setError(error);
-                },
-            },
-        );
-    }
-
-    /**
-     * Re-reads Household items after a refresh pass without showing a loading state or
-     * clearing visible content. Drafts, drawers, and an open removal window are kept.
-     */
-    private reloadItemsAfterRefresh(): void {
-        this.loads.loadSilently(
-            () => this.toBuyService.getItems(),
-            {
-                apply: (result) => {
-                    const items = Array.isArray(result) ? result : result.items;
-                    this.items.set(items);
-                    this.error.set(null);
-                    this.discardResolvedRemoval();
-                },
-                fail: () => {
-                    // Keep the visible items; a pending first read must resolve its loading state.
-                    if (this.loading()) this.loadItems();
-                },
-            },
-        );
-    }
-
-    private setError(error: unknown): void {
-        if (error instanceof ShoppingDataError) {
-            this.error.set(error.reason === 'unavailable-membership'
-                ? 'This Household membership is no longer available.'
-                : 'Could not connect to Household data.');
-            return;
-        }
-        this.error.set('Could not connect to Household data.');
     }
 }

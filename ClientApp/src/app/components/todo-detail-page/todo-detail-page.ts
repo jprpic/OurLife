@@ -10,10 +10,11 @@ import { TodoStep } from '../../models/todo-step.model';
 import { CompletionCelebrationService } from '../../services/completion-celebration.service';
 import { HouseholdContextService } from '../../services/household-context.service';
 import { StartupLoadingService } from '../../services/startup-loading.service';
-import { TodoService, TodoWriteError } from '../../services/todo.service';
+import { TodoService } from '../../services/todo.service';
 import { activeContextKey } from '../../utils/active-context-key.utils';
 import { LoadState } from '../../utils/load-state.utils';
 import { ReorderDrop, reorderItemByOffset, reorderItemRelativeTo } from '../../utils/reorder.utils';
+import { describeScopedDataError } from '../../utils/scoped-data.utils';
 import { mergeSyncState } from '../../utils/sync-feedback.utils';
 import { isValidCalendarDate } from '../../utils/todo-calendar.utils';
 import { isTodoDone, toggleTodoCompletion } from '../../utils/todo-completion.utils';
@@ -162,13 +163,11 @@ export class TodoDetailPageComponent {
         this.error.set(null);
         try {
             const todoRead = await this.todoService.getTodos();
-            const todos = Array.isArray(todoRead) ? todoRead : todoRead.items;
+            const todos = todoRead.items;
             if (!attempt.isCurrent()) return;
             const item = todos.find((todo) => todo.id === id) ?? null;
             const stepRead = item ? await this.todoService.getTodoSteps(item.id) : null;
-            const steps = stepRead
-                ? (Array.isArray(stepRead) ? stepRead : stepRead.items)
-                : [];
+            const steps = stepRead ? stepRead.items : [];
             if (!attempt.complete()) return;
             this.todo.set(item);
             this.note.set(item?.note ?? '');
@@ -208,7 +207,7 @@ export class TodoDetailPageComponent {
         try {
             const todoRead = await this.todoService.getTodos();
             if (!attempt.isCurrent()) return;
-            const todos = Array.isArray(todoRead) ? todoRead : todoRead.items;
+            const todos = todoRead.items;
             const freshItem = todos.find((todo) => todo.id === id) ?? null;
             if (!freshItem) {
                 if (!attempt.complete()) return;
@@ -217,7 +216,7 @@ export class TodoDetailPageComponent {
             }
             const stepRead = await this.todoService.getTodoSteps(id);
             if (!attempt.complete()) return;
-            const freshSteps = Array.isArray(stepRead) ? stepRead : stepRead.items;
+            const freshSteps = stepRead.items;
             this.applyRefreshedTodo(freshItem, freshSteps);
         } catch {
             if (!attempt.fail()) return;
@@ -294,14 +293,14 @@ export class TodoDetailPageComponent {
                 this.todoService.getTodoSteps(id),
             ]);
             if (this.todo()?.id !== id) return;
-            const todos = Array.isArray(todoRead) ? todoRead : todoRead.items;
+            const todos = todoRead.items;
             const freshTodo = todos.find((todo) => todo.id === id);
             if (freshTodo) {
                 this.todo.update((todoState) => todoState && todoState.id === id
                     ? { ...todoState, syncStatus: freshTodo.syncStatus, pendingFields: freshTodo.pendingFields }
                     : todoState);
             }
-            const freshSteps = Array.isArray(stepRead) ? stepRead : stepRead.items;
+            const freshSteps = stepRead.items;
             this.steps.update((steps) => mergeSyncState(steps, freshSteps));
         } catch {
             // Keep the visible items; the next settled sync attempt refreshes the status again.
@@ -309,13 +308,7 @@ export class TodoDetailPageComponent {
     }
 
     private setError(error: unknown): void {
-        if (error instanceof TodoWriteError) {
-            this.error.set(error.reason === 'unavailable-membership'
-                ? 'This Household membership is no longer available.'
-                : 'Could not connect to Household data.');
-            return;
-        }
-        this.error.set('Could not connect to Household data.');
+        this.error.set(describeScopedDataError(error));
     }
 
     protected updateStepDraft(value: string): void {
@@ -597,7 +590,7 @@ export class TodoDetailPageComponent {
             else {
                 try {
                     const stepRead = await this.todoService.getTodoSteps(current.id);
-                    this.steps.set(Array.isArray(stepRead) ? stepRead : stepRead.items);
+                    this.steps.set(stepRead.items);
                 } catch {
                     // Keep the visible write-error state when the read also fails.
                 }

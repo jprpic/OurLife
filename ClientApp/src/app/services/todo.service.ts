@@ -1,13 +1,14 @@
-import { Inject, Injectable, InjectionToken, Optional, computed } from '@angular/core';
+import { Inject, Injectable, InjectionToken, Optional } from '@angular/core';
 import { createStore, del, get, getMany, keys, set, setMany, UseStore } from 'idb-keyval';
 
 import { TodoItem } from '../models/todo.model';
 import { TodoStep } from '../models/todo-step.model';
+import { householdSyncVersion, resolveScopedAccess, ScopedAccess, ScopedReadResult } from '../utils/scoped-data.utils';
 import { toggleTodoCompletion } from '../utils/todo-completion.utils';
 import { capitalizeTodoTitle } from '../utils/todo-title.utils';
 import { AuthService } from './auth.service';
 import { HouseholdContextService } from './household-context.service';
-import { HouseholdSyncEngine, SyncEntity, SyncScope } from './household-sync-engine';
+import { HouseholdSyncEngine, SyncEntity } from './household-sync-engine';
 
 export const TODO_STORE = new InjectionToken<UseStore>('TODO_STORE', {
     providedIn: 'root',
@@ -16,18 +17,7 @@ export const TODO_STORE = new InjectionToken<UseStore>('TODO_STORE', {
 const todosKey = 'todos';
 const todoStepKeyPrefix = 'todo-step:';
 
-export type TodoWriteErrorReason = 'needs-connection' | 'unavailable-membership';
-
-export type TodoReadResult = { source: 'personal' | 'local'; items: TodoItem[] };
-
-export type TodoStepReadResult = { source: 'personal' | 'local'; items: TodoStep[] };
-
-export class TodoWriteError extends Error {
-    constructor(readonly reason: TodoWriteErrorReason, readonly originalCause?: unknown) {
-        super(reason);
-        this.name = 'TodoWriteError';
-    }
-}
+type HouseholdAccess = Extract<ScopedAccess, { kind: 'household' }>;
 
 @Injectable({ providedIn: 'root' })
 export class TodoService {
@@ -39,16 +29,12 @@ export class TodoService {
     ) { }
 
     /** Household sync attempts settled so far; always 0 for Personal context. */
-    readonly syncVersion = computed(() => {
-        const active = this.context?.activeContext();
-        if (active?.kind !== 'household') return 0;
-        return this.syncEngine?.syncVersion() ?? 0;
-    });
+    readonly syncVersion = householdSyncVersion(() => this.context, () => this.syncEngine);
 
-    async getTodos(): Promise<TodoReadResult> {
-        const household = this.activeHousehold();
-        if (household) {
-            const entities = await this.syncEngineOrThrow().read(this.syncScope(household.id), 'todo');
+    async getTodos(): Promise<ScopedReadResult<TodoItem>> {
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            const entities = await access.engine.read(access.scope, 'todo');
             return {
                 source: 'local',
                 items: entities.map((entity) => this.mapSyncTodo(entity))
@@ -65,14 +51,10 @@ export class TodoService {
         };
     }
 
-    async getTodoSteps(todoId: string): Promise<TodoStepReadResult> {
-        const household = this.activeHousehold();
-        if (household) {
-            const entities = await this.syncEngineOrThrow().read(
-                this.syncScope(household.id),
-                'todo_step',
-                todoId,
-            );
+    async getTodoSteps(todoId: string): Promise<ScopedReadResult<TodoStep>> {
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            const entities = await access.engine.read(access.scope, 'todo_step', todoId);
             return {
                 source: 'local',
                 items: entities.map((entity) => this.mapSyncTodoStep(entity))
@@ -88,13 +70,13 @@ export class TodoService {
 
     async addTodoStep(todoId: string, title: string): Promise<TodoStep | null> {
         if (!title.trim()) return null;
-        const household = this.activeHousehold();
-        if (household) {
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
             if (!(await this.getTodos()).items.some((todo) => todo.id === todoId)) return null;
             const steps = (await this.getTodoSteps(todoId)).items;
             const position = steps.reduce((highest, step) => Math.max(highest, step.position + 1), 0);
-            const entity = await this.syncEngineOrThrow().create(
-                this.syncScope(household.id),
+            const entity = await access.engine.create(
+                access.scope,
                 'todo_step',
                 { title: capitalizeTodoTitle(title), completed: false, position },
                 todoId,
@@ -120,19 +102,19 @@ export class TodoService {
 
     async updateTodoStepTitle(id: string, title: string): Promise<TodoStep | null> {
         if (!title.trim()) return null;
-        const household = this.activeHousehold();
-        if (household) {
-            const entity = await this.findSyncEntity(household.id, 'todo_step', id);
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            const entity = await this.findSyncEntity(access, 'todo_step', id);
             if (!entity) return null;
-            const updated = await this.syncEngineOrThrow().patch(
-                this.syncScope(household.id),
+            const updated = await access.engine.patch(
+                access.scope,
                 'todo_step',
                 id,
                 'title',
                 capitalizeTodoTitle(title),
             );
             if (!updated) return null;
-            return this.mapSyncTodoStep(await this.findSyncEntity(household.id, 'todo_step', id) ?? updated);
+            return this.mapSyncTodoStep(await this.findSyncEntity(access, 'todo_step', id) ?? updated);
         }
 
         const steps = await this.getAllTodoSteps();
@@ -145,19 +127,19 @@ export class TodoService {
     }
 
     async toggleTodoStep(id: string): Promise<TodoStep | null> {
-        const household = this.activeHousehold();
-        if (household) {
-            const step = await this.findSyncEntity(household.id, 'todo_step', id);
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            const step = await this.findSyncEntity(access, 'todo_step', id);
             if (!step) return null;
-            const updated = await this.syncEngineOrThrow().patch(
-                this.syncScope(household.id),
+            const updated = await access.engine.patch(
+                access.scope,
                 'todo_step',
                 id,
                 'completed',
                 step.fields['completed'] !== true,
             );
             if (!updated) return null;
-            return this.mapSyncTodoStep(await this.findSyncEntity(household.id, 'todo_step', id) ?? updated);
+            return this.mapSyncTodoStep(await this.findSyncEntity(access, 'todo_step', id) ?? updated);
         }
         const steps = await this.getAllTodoSteps();
         const step = steps.find((current) => current.id === id);
@@ -169,8 +151,8 @@ export class TodoService {
     }
 
     async reorderTodoSteps(todoId: string, orderedStepIds: string[]): Promise<TodoStep[]> {
-        const household = this.activeHousehold();
-        if (household) {
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
             const todoSteps = (await this.getTodoSteps(todoId)).items;
             const currentIds = new Set(todoSteps.map((step) => step.id));
             if (orderedStepIds.length !== todoSteps.length
@@ -178,8 +160,8 @@ export class TodoService {
                 || orderedStepIds.some((id) => !currentIds.has(id))) {
                 return todoSteps;
             }
-            await Promise.all(orderedStepIds.map((id, position) => this.syncEngineOrThrow().patch(
-                this.syncScope(household.id),
+            await Promise.all(orderedStepIds.map((id, position) => access.engine.patch(
+                access.scope,
                 'todo_step',
                 id,
                 'position',
@@ -203,17 +185,17 @@ export class TodoService {
     }
 
     async deleteTodoStep(id: string): Promise<TodoStep[]> {
-        const household = this.activeHousehold();
-        if (household) {
-            const step = await this.findSyncEntity(household.id, 'todo_step', id);
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            const step = await this.findSyncEntity(access, 'todo_step', id);
             if (!step) return [];
             const todoId = this.mapSyncTodoStep(step).todoId;
-            await this.syncEngineOrThrow().delete(this.syncScope(household.id), 'todo_step', id);
+            await access.engine.delete(access.scope, 'todo_step', id);
             const remaining = (await this.getTodoSteps(todoId)).items;
             await Promise.all(remaining.map((item, position) => item.position === position
                 ? Promise.resolve()
-                : this.syncEngineOrThrow().patch(
-                    this.syncScope(household.id),
+                : access.engine.patch(
+                    access.scope,
                     'todo_step',
                     item.id,
                     'position',
@@ -236,9 +218,9 @@ export class TodoService {
 
     async addTodo(title: string): Promise<TodoItem[]> {
         if (!title.trim()) return this.readTodoItems();
-        const household = this.activeHousehold();
-        if (household) {
-            await this.syncEngineOrThrow().create(this.syncScope(household.id), 'todo', {
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            await access.engine.create(access.scope, 'todo', {
                 title: capitalizeTodoTitle(title),
                 note: null,
                 createdAt: new Date().toISOString(),
@@ -263,14 +245,12 @@ export class TodoService {
 
     async updateTodo(todo: TodoItem): Promise<TodoItem[]> {
         if (!todo.title.trim()) return this.readTodoItems();
-        const household = this.activeHousehold();
-        if (household) {
-            const current = await this.findSyncEntity(household.id, 'todo', todo.id);
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            const current = await this.findSyncEntity(access, 'todo', todo.id);
             if (!current) return (await this.getTodos()).items;
-            const engine = this.syncEngineOrThrow();
-            const syncScope = this.syncScope(household.id);
             await Promise.all(this.changedTodoFields(current, todo)
-                .map(([field, value]) => engine.patch(syncScope, 'todo', todo.id, field, value)));
+                .map(([field, value]) => access.engine.patch(access.scope, 'todo', todo.id, field, value)));
             return (await this.getTodos()).items;
         }
         const todos = await this.readTodoItems();
@@ -284,9 +264,9 @@ export class TodoService {
     }
 
     async deleteTodo(id: string): Promise<TodoItem[]> {
-        const household = this.activeHousehold();
-        if (household) {
-            await this.syncEngineOrThrow().delete(this.syncScope(household.id), 'todo', id);
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            await access.engine.delete(access.scope, 'todo', id);
             return (await this.getTodos()).items;
         }
         const todos = await this.readTodoItems();
@@ -298,15 +278,13 @@ export class TodoService {
     }
 
     async toggleTodo(id: string): Promise<TodoItem[]> {
-        const household = this.activeHousehold();
-        if (household) {
-            const current = await this.findSyncEntity(household.id, 'todo', id);
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            const current = await this.findSyncEntity(access, 'todo', id);
             if (!current) return (await this.getTodos()).items;
             const todo = this.mapSyncTodo(current);
             const updated = toggleTodoCompletion(todo, !todo.completedAt);
-            const engine = this.syncEngineOrThrow();
-            const syncScope = this.syncScope(household.id);
-            await engine.patch(syncScope, 'todo', id, 'completedAt', updated.completedAt);
+            await access.engine.patch(access.scope, 'todo', id, 'completedAt', updated.completedAt);
             return (await this.getTodos()).items;
         }
         const todos = await this.readTodoItems();
@@ -317,13 +295,13 @@ export class TodoService {
     }
 
     async toggleTodoFavorite(id: string): Promise<TodoItem[]> {
-        const household = this.activeHousehold();
-        if (household) {
-            const current = await this.findSyncEntity(household.id, 'todo', id);
+        const access = resolveScopedAccess(this.context, this.auth, this.syncEngine);
+        if (access.kind === 'household') {
+            const current = await this.findSyncEntity(access, 'todo', id);
             if (!current) return (await this.getTodos()).items;
             const todo = this.mapSyncTodo(current);
-            await this.syncEngineOrThrow().patch(
-                this.syncScope(household.id),
+            await access.engine.patch(
+                access.scope,
                 'todo',
                 id,
                 'favorite',
@@ -343,40 +321,16 @@ export class TodoService {
         return todos;
     }
 
-    private activeHousehold(): { kind: 'household'; id: string; name: string } | null {
-        if (!this.context) return null;
-        const active = this.context.activeContext();
-        if (active.kind !== 'household') return null;
-        const selectionStatus = this.context.selectionStatus?.();
-        if (selectionStatus !== 'unverified'
-            && !this.context.memberships().some((membership) => membership.id === active.id)) {
-            this.context.reconcileRemovedMembership(active.id);
-            throw new TodoWriteError('unavailable-membership');
-        }
-        return active;
-    }
-
-    private syncEngineOrThrow(): HouseholdSyncEngine {
-        if (!this.syncEngine) throw new TodoWriteError('needs-connection');
-        return this.syncEngine;
-    }
-
     private async readTodoItems(): Promise<TodoItem[]> {
         return (await this.getTodos()).items;
     }
 
-    private syncScope(householdId: string): SyncScope {
-        const accountId = this.auth?.user()?.id;
-        if (!accountId) throw new TodoWriteError('needs-connection');
-        return { accountId, householdId };
-    }
-
     private async findSyncEntity(
-        householdId: string,
+        access: HouseholdAccess,
         entityType: 'todo' | 'todo_step',
         localId: string,
     ): Promise<SyncEntity | null> {
-        const entities = await this.syncEngineOrThrow().read(this.syncScope(householdId), entityType);
+        const entities = await access.engine.read(access.scope, entityType);
         return entities.find((entity) => entity.localId === localId) ?? null;
     }
 

@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TodoItem } from '../../models/todo.model';
 import { routes } from '../../app.routes';
 import { ActiveContext, HouseholdContextService } from '../../services/household-context.service';
-import { TodoService, TodoWriteError } from '../../services/todo.service';
+import { TodoService } from '../../services/todo.service';
+import { ScopedDataError } from '../../utils/scoped-data.utils';
 import { CalendarPageComponent } from './calendar-page';
 
 describe('CalendarPageComponent', () => {
@@ -607,7 +608,7 @@ describe('CalendarPageComponent', () => {
     });
 
     it('shows the unavailable membership error when the context rejects the load', async () => {
-        await setup({ failLoad: new TodoWriteError('unavailable-membership') });
+        await setup({ failLoad: new ScopedDataError('unavailable-membership') });
 
         expect(fixture!.nativeElement.querySelector('.todo-error')?.textContent?.trim())
             .toBe('This Household membership is no longer available.');
