@@ -135,6 +135,17 @@ function snapshotRequiredKey(scope: SyncScope, entityType: SyncEntityType): stri
     return JSON.stringify([scope.accountId, scope.householdId, entityType, 'snapshot-required']);
 }
 
+interface DatabaseCacheEntry {
+    openingPromise: Promise<IDBDatabase>;
+    connection: IDBDatabase | null;
+}
+
+function isInvalidStateError(error: unknown): boolean {
+    return typeof error === 'object'
+        && error !== null
+        && (error as { name?: unknown }).name === 'InvalidStateError';
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -155,7 +166,7 @@ function asRevision(value: unknown): number {
 
 @Injectable({ providedIn: 'root' })
 export class HouseholdSyncRepository {
-    private databasePromise: Promise<IDBDatabase> | null = null;
+    private databaseCache: DatabaseCacheEntry | null = null;
 
     constructor(@Inject(HOUSEHOLD_SYNC_DATABASE_NAME) private readonly databaseName: string) { }
 
@@ -841,52 +852,67 @@ export class HouseholdSyncRepository {
         });
     }
 
-    private async readOne<T>(storeName: string, key: string): Promise<T | undefined> {
-        const database = await this.openDatabase();
-        return new Promise<T | undefined>((resolve, reject) => {
-            const transaction = database.transaction(storeName, 'readonly');
+    private readOne<T>(storeName: string, key: string): Promise<T | undefined> {
+        return this.transaction<T | undefined>(storeName, 'readonly', (transaction, complete) => {
             const request = transaction.objectStore(storeName).get(key);
-            let result: T | undefined;
-            request.onsuccess = () => { result = request.result as T | undefined; };
-            transaction.oncomplete = () => resolve(result);
-            transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB read transaction failed.'));
+            request.onsuccess = () => complete(request.result as T | undefined);
         });
     }
 
-    private async readAll<T>(storeName: string): Promise<T[]> {
-        const database = await this.openDatabase();
-        return new Promise<T[]>((resolve, reject) => {
-            const transaction = database.transaction(storeName, 'readonly');
+    private readAll<T>(storeName: string): Promise<T[]> {
+        return this.transaction<T[]>(storeName, 'readonly', (transaction, complete) => {
             const request = transaction.objectStore(storeName).getAll();
-            let result: T[] = [];
-            request.onsuccess = () => { result = request.result as T[]; };
-            transaction.oncomplete = () => resolve(result);
-            transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB read transaction failed.'));
+            request.onsuccess = () => complete(request.result as T[]);
         });
     }
 
-    private async write<T>(
+    private write<T>(
         storeNames: string[],
         action: (transaction: IDBTransaction, complete: (result: T) => void) => void,
     ): Promise<T> {
-        const database = await this.openDatabase();
+        return this.transaction(storeNames, 'readwrite', action);
+    }
+
+    private async transaction<T>(
+        storeNames: string | string[],
+        mode: IDBTransactionMode,
+        action: (transaction: IDBTransaction, complete: (result: T) => void) => void,
+    ): Promise<T> {
+        let connection = await this.openDatabase();
+        const createTransaction = () => connection.transaction(storeNames, mode);
+        let transaction: IDBTransaction;
+        try {
+            transaction = createTransaction();
+        } catch (error) {
+            if (!isInvalidStateError(error)) throw error;
+            this.forgetConnection(connection);
+            connection = await this.openDatabase();
+            transaction = createTransaction();
+        }
+        const failureMessage = mode === 'readonly'
+            ? 'IndexedDB read transaction failed.'
+            : 'IndexedDB write transaction failed.';
         return new Promise<T>((resolve, reject) => {
-            const transaction = database.transaction(storeNames, 'readwrite');
             let result: T;
             transaction.oncomplete = () => resolve(result);
-            transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB write transaction failed.'));
+            transaction.onabort = () => reject(transaction.error ?? new Error(failureMessage));
             try {
                 action(transaction, (value) => { result = value; });
             } catch (error) {
-                transaction.abort();
+                try {
+                    transaction.abort();
+                } catch {
+                    // The transaction has already finished; the thrown error still propagates.
+                }
                 reject(error);
             }
         });
     }
 
     private openDatabase(): Promise<IDBDatabase> {
-        if (this.databasePromise) return this.databasePromise;
-        this.databasePromise = new Promise<IDBDatabase>((resolve, reject) => {
+        if (this.databaseCache) return this.databaseCache.openingPromise;
+        let entry!: DatabaseCacheEntry;
+        const openingPromise = new Promise<IDBDatabase>((resolve, reject) => {
             if (typeof indexedDB === 'undefined') {
                 reject(new Error('IndexedDB is required for Household synchronization.'));
                 return;
@@ -898,10 +924,25 @@ export class HouseholdSyncRepository {
                 database.createObjectStore(syncOutboxStoreName, { keyPath: 'key' });
                 database.createObjectStore(syncCursorStoreName, { keyPath: 'key' });
             };
-            request.onsuccess = () => resolve(request.result);
+            request.onsuccess = () => {
+                entry.connection = request.result;
+                resolve(request.result);
+            };
             request.onerror = () => reject(request.error ?? new Error('Could not open Household sync storage.'));
         });
-        return this.databasePromise;
+        entry = { openingPromise, connection: null };
+        this.databaseCache = entry;
+        openingPromise.catch(() => this.forgetEntry(entry));
+        return openingPromise;
+    }
+
+    private forgetEntry(entry: DatabaseCacheEntry): void {
+        if (this.databaseCache === entry) this.databaseCache = null;
+    }
+
+    private forgetConnection(connection: IDBDatabase): void {
+        const entry = this.databaseCache;
+        if (entry?.connection === connection) this.forgetEntry(entry);
     }
 }
 

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 
 import { ErrorHandler } from '@angular/core';
 import { createStore, set } from 'idb-keyval';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
     HouseholdSyncEngine,
@@ -1462,6 +1462,175 @@ describe('HouseholdSyncEngine', () => {
                 serverRevision: 10,
             }]);
         });
+    });
+});
+
+describe('HouseholdSyncRepository connection recovery', () => {
+    function createRepository(): HouseholdSyncRepository {
+        return new HouseholdSyncRepository(`sync-recovery-${crypto.randomUUID()}`);
+    }
+
+    function syncEntity(localId: string, title = 'Recovered task'): SyncEntity {
+        return {
+            key: JSON.stringify([scope.accountId, scope.householdId, 'todo', localId]),
+            scopeKey: JSON.stringify([scope.accountId, scope.householdId]),
+            accountId: scope.accountId,
+            householdId: scope.householdId,
+            entityType: 'todo',
+            localId,
+            externalId: null,
+            serverRevision: null,
+            fields: {
+                title,
+                note: null,
+                createdAt: '2026-12-08T10:00:00.000Z',
+                completedAt: null,
+                favorite: false,
+            },
+            parentLocalId: null,
+            parentExternalId: null,
+            deletedLocally: false,
+        };
+    }
+
+    function failingOpenRequest(error: Error): IDBOpenDBRequest {
+        const request = {
+            error,
+            onsuccess: null,
+            onerror: null,
+            onupgradeneeded: null,
+        } as unknown as {
+            error: unknown;
+            onsuccess: ((event: Event) => void) | null;
+            onerror: ((event: Event) => void) | null;
+            onupgradeneeded: ((event: Event) => void) | null;
+        };
+        queueMicrotask(() => request.onerror?.(new Event('error')));
+        return request as unknown as IDBOpenDBRequest;
+    }
+
+    function spyOnDatabaseOpen() {
+        const originalOpen = indexedDB.open.bind(indexedDB);
+        let openedDatabase: IDBDatabase | undefined;
+        const openSpy = vi.spyOn(indexedDB, 'open').mockImplementation((name, version) => {
+            const request = originalOpen(name, version);
+            request.addEventListener('success', () => { openedDatabase = request.result; });
+            return request;
+        });
+        return { openSpy, openedDatabase: () => openedDatabase };
+    }
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    it('retries the open on the next operation after an open failure', async () => {
+        const { openSpy } = spyOnDatabaseOpen();
+        openSpy.mockImplementationOnce(() => failingOpenRequest(new Error('storage temporarily unavailable')));
+        const repository = createRepository();
+
+        await expect(repository.read(scope, 'todo')).rejects.toThrow('storage temporarily unavailable');
+
+        await repository.create(scope, syncEntity('todo-1', 'After failure'));
+        const entities = await repository.read(scope, 'todo');
+
+        expect(entities.map((entity) => entity.fields['title'])).toEqual(['After failure']);
+        expect(openSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('reopens after the cached connection is closed', async () => {
+        const { openSpy, openedDatabase } = spyOnDatabaseOpen();
+        const repository = createRepository();
+
+        await repository.read(scope, 'todo');
+        expect(openedDatabase()).toBeDefined();
+        openedDatabase()!.close();
+
+        await repository.create(scope, syncEntity('todo-1', 'Reopened write'));
+        await repository.patch(scope, 'todo', 'todo-1', 'title', 'Reopened patch');
+        const entities = await repository.read(scope, 'todo');
+
+        expect(entities).toMatchObject([{ localId: 'todo-1', fields: { title: 'Reopened patch' } }]);
+        expect(openSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('propagates a started transaction failure without retrying or reopening', async () => {
+        const { openSpy } = spyOnDatabaseOpen();
+        const repository = createRepository();
+        await repository.read(scope, 'todo');
+
+        const invalid = { ...syncEntity('todo-invalid') } as Record<string, unknown>;
+        delete invalid['key'];
+
+        await expect(repository.create(scope, invalid as unknown as SyncEntity))
+            .rejects.toMatchObject({ name: 'DataError' });
+
+        expect(openSpy).toHaveBeenCalledTimes(1);
+        expect(await repository.read(scope, 'todo')).toEqual([]);
+        expect(await repository.listOutbox(scope)).toEqual([]);
+        expect(openSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('shares one reopen when concurrent operations observe the same closed connection', async () => {
+        const { openSpy, openedDatabase } = spyOnDatabaseOpen();
+        const repository = createRepository();
+
+        await repository.read(scope, 'todo');
+        openedDatabase()!.close();
+
+        const [todos, steps] = await Promise.all([
+            repository.read(scope, 'todo'),
+            repository.read(scope, 'todo_step'),
+        ]);
+
+        expect(todos).toEqual([]);
+        expect(steps).toEqual([]);
+        expect(openSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('forgets a failed reopen so the following operation can open again', async () => {
+        const { openSpy, openedDatabase } = spyOnDatabaseOpen();
+        const repository = createRepository();
+        await repository.read(scope, 'todo');
+        openedDatabase()!.close();
+        openSpy.mockImplementationOnce(() => failingOpenRequest(new Error('reopen failed')));
+
+        await expect(repository.read(scope, 'todo')).rejects.toThrow('reopen failed');
+
+        await repository.create(scope, syncEntity('todo-1', 'Recovered again'));
+        await expect(repository.read(scope, 'todo')).resolves.toMatchObject([
+            { localId: 'todo-1', fields: { title: 'Recovered again' } },
+        ]);
+        expect(openSpy).toHaveBeenCalledTimes(3);
+    });
+
+    it('shares one open request between concurrent first operations', async () => {
+        const { openSpy } = spyOnDatabaseOpen();
+        const repository = createRepository();
+
+        const [todos, steps] = await Promise.all([
+            repository.read(scope, 'todo'),
+            repository.read(scope, 'todo_step'),
+        ]);
+
+        expect(todos).toEqual([]);
+        expect(steps).toEqual([]);
+        expect(openSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('recovers after IndexedDB becomes available again', async () => {
+        const repository = createRepository();
+        vi.stubGlobal('indexedDB', undefined);
+
+        await expect(repository.read(scope, 'todo'))
+            .rejects.toThrow('IndexedDB is required for Household synchronization.');
+
+        vi.unstubAllGlobals();
+        await repository.create(scope, syncEntity('todo-1', 'Back online'));
+        await expect(repository.read(scope, 'todo')).resolves.toMatchObject([
+            { localId: 'todo-1', fields: { title: 'Back online' } },
+        ]);
     });
 });
 

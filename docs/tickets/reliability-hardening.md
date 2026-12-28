@@ -60,12 +60,12 @@ Design: [Membership verification failures keep the saved Household](./membership
 
 **Blocked by:** None - can start immediately
 
-- [ ] A verification error of any shape (offline with `navigator.onLine` true, `TypeError: Load failed`, HTTP 5xx, auth error such as an expired JWT, a thrown error) keeps a saved Household active as `unverified` with the existing message, and syncs it locally.
-- [ ] A verification error with no saved selection for the signed-in account still lands on Personal with `Could not load Household memberships.`; a selection saved by a different account is never restored.
-- [ ] Only an error-free membership response that lacks the saved Household clears the saved selection and returns to Personal.
-- [ ] `isNetworkError` and its substring matching are gone.
-- [ ] A same-account session refresh does not re-run membership verification, clear `memberships`, or change `selectionStatus`; a different account or sign-out still resets the context.
-- [ ] `household-context.service.spec.ts` (updated non-network test plus new error shapes) and `auth.service.spec.ts` (same-account update does not emit `user`) cover the above; full `npm test` green.
+- [x] A verification error of any shape (offline with `navigator.onLine` true, `TypeError: Load failed`, HTTP 5xx, auth error such as an expired JWT, a thrown error) keeps a saved Household active as `unverified` with the existing message, and syncs it locally.
+- [x] A verification error with no saved selection for the signed-in account still lands on Personal with `Could not load Household memberships.`; a selection saved by a different account is never restored.
+- [x] Only an error-free membership response that lacks the saved Household clears the saved selection and returns to Personal.
+- [x] `isNetworkError` and its substring matching are gone.
+- [x] A same-account session refresh does not re-run membership verification, clear `memberships`, or change `selectionStatus`; a different account or sign-out still resets the context.
+- [x] `household-context.service.spec.ts` (updated non-network test plus new error shapes) and `auth.service.spec.ts` (same-account update does not emit `user`) cover the above; full `npm test` green.
 
 ## 2. Recover from a failed or closed sync database connection
 
@@ -81,11 +81,11 @@ Design: [Recover from a failed or closed sync database connection](./recover-fro
 
 **Blocked by:** None - can start immediately
 
-- [ ] After an `indexedDB.open` failure, the next repository operation opens again and succeeds when storage is available.
-- [ ] After the opened connection is closed (programmatic `close()` or browser close), the next read and write reopen and succeed instead of rejecting with `InvalidStateError`.
-- [ ] A failure during a started transaction (abort/quota) still propagates without retrying the transaction work.
-- [ ] Concurrent first operations share one open request.
-- [ ] Recovery tests cover the above through the `HouseholdSyncRepository` seam with fake-indexeddb; existing sync engine tests stay green.
+- [x] After an `indexedDB.open` failure, the next repository operation opens again and succeeds when storage is available.
+- [x] After the opened connection is closed (programmatic `close()` or browser close), the next read and write reopen and succeed instead of rejecting with `InvalidStateError`.
+- [x] A failure during a started transaction (abort/quota) still propagates without retrying the transaction work.
+- [x] Concurrent first operations share one open request.
+- [x] Recovery tests cover the above through the `HouseholdSyncRepository` seam with fake-indexeddb; existing sync engine tests stay green.
 
 ## 3. One scope seam for Personal and Household data
 
