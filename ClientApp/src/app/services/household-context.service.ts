@@ -347,8 +347,10 @@ export class HouseholdContextService {
         }
 
         if (error) {
+            // A verification error never proves membership was removed; only an
+            // error-free response lacking the saved Household does.
             const saved = this.readSavedHouseholdSelection();
-            if (this.isNetworkError(error) && saved?.accountId === user.id) {
+            if (saved?.accountId === user.id) {
                 this.memberships.set([]);
                 this.setActiveHousehold(saved.householdId, saved.name);
                 this.selectionStatus.set('unverified');
@@ -656,18 +658,5 @@ export class HouseholdContextService {
         const active = this.activeContext();
         if (active.kind !== 'household' || active.id !== householdId) return;
         this.refreshVersion.update((version) => version + 1);
-    }
-
-    private isNetworkError(error: unknown): boolean {
-        if (!error || typeof error !== 'object') return false;
-        if (!navigator.onLine) return true;
-        const record = error as Record<string, unknown>;
-        const message = typeof record['message'] === 'string' ? record['message'].toLowerCase() : '';
-        const status = record['status'];
-        return status === 0
-            || message.includes('offline')
-            || message.includes('network')
-            || message.includes('fetch')
-            || message.includes('connection');
     }
 }

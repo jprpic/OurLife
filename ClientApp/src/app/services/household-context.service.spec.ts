@@ -419,7 +419,7 @@ describe('HouseholdContextService', () => {
             });
         });
 
-        it('falls back to Personal without synchronization on a non-network verification failure', async () => {
+        it('keeps the saved Household unverified on a non-network verification failure', async () => {
             const processHousehold = vi.fn(async () => undefined);
             TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
             localStorage.setItem(
@@ -434,11 +434,119 @@ describe('HouseholdContextService', () => {
             TestBed.tick();
             await service.refreshMemberships();
 
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+            expect(service.selectionStatus()).toBe('unverified');
+            expect(service.memberships()).toEqual([]);
+            expect(service.error()).toBe('Could not verify Household membership. Showing saved data only.');
+            expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY)).not.toBeNull();
+            expect(processHousehold).toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-1',
+            });
+        });
+
+        it.each([
+            ['a WebKit load failure while navigator reports online', 'TypeError: Load failed', true],
+            ['an HTTP 5xx server error', 'Internal server error', false],
+            ['an expired access token error', 'JWT expired', false],
+        ])('keeps the saved Household unverified for %s', async (_label, message, online) => {
+            const processHousehold = vi.fn(async () => undefined);
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Family'),
+            );
+            membershipResult = { data: null, error: { message } };
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await service.refreshMemberships();
+
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+            expect(service.selectionStatus()).toBe('unverified');
+            expect(service.memberships()).toEqual([]);
+            expect(service.error()).toBe('Could not verify Household membership. Showing saved data only.');
+            expect(processHousehold).toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-1',
+            });
+            onLine.mockRestore();
+        });
+
+        it('keeps the saved Household unverified when the verification query throws', async () => {
+            const processHousehold = vi.fn(async () => undefined);
+            TestBed.overrideProvider(HouseholdSyncEngine, { useValue: { processHousehold } });
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-1', 'household-1', 'Family'),
+            );
+            eq.mockImplementation(() => Promise.reject(new Error('unexpected transport failure')));
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await service.refreshMemberships();
+
+            expect(service.activeContext()).toEqual({
+                kind: 'household',
+                id: 'household-1',
+                name: 'Family',
+            });
+            expect(service.selectionStatus()).toBe('unverified');
+            expect(service.memberships()).toEqual([]);
+            expect(service.error()).toBe('Could not verify Household membership. Showing saved data only.');
+            expect(processHousehold).toHaveBeenCalledWith({
+                accountId: 'user-1',
+                householdId: 'household-1',
+            });
+        });
+
+        it('falls back to Personal when verification fails with no saved selection', async () => {
+            membershipResult = { data: null, error: { message: 'TypeError: Load failed' } };
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await service.refreshMemberships();
+
             expect(service.activeContext()).toEqual({ kind: 'personal' });
             expect(service.selectionStatus()).toBe('verified');
+            expect(service.memberships()).toEqual([]);
             expect(service.error()).toBe('Could not load Household memberships.');
-            expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY)).not.toBeNull();
-            expect(processHousehold).not.toHaveBeenCalled();
+        });
+
+        it('never restores a selection saved by another account on verification failure', async () => {
+            localStorage.setItem(
+                HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY,
+                savedSelection('user-2', 'household-9', 'Other account'),
+            );
+            membershipResult = { data: null, error: { message: 'offline' } };
+            user.set(testUser);
+            initialized.set(true);
+
+            const service = TestBed.inject(HouseholdContextService);
+            TestBed.tick();
+            await service.refreshMemberships();
+
+            expect(service.activeContext()).toEqual({ kind: 'personal' });
+            expect(service.selectionStatus()).toBe('verified');
+            expect(service.memberships()).toEqual([]);
+            expect(service.error()).toBe('Could not load Household memberships.');
+            expect(localStorage.getItem(HOUSEHOLD_SELECTION_STATUS_STORAGE_KEY))
+                .toBe(savedSelection('user-2', 'household-9', 'Other account'));
         });
 
         it('drops the restored context when signing out during verification', async () => {

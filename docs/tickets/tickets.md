@@ -81,3 +81,5 @@ Design: [Calendar-to-detail round trip](./calendar-to-detail-round-trip-implemen
 ## Next ticket set
 
 The calendar-view tickets above are complete. The next set is [Context readiness, refresh, and app updates](./readiness-refresh-and-updates.md), written from a review of the context-readiness, resume-refresh, and app-update change set. Work its frontier the same way, one ticket per fresh session.
+
+That set is complete too. The current set is [Reliability hardening](./reliability-hardening.md), written from the 2026-12-28 architecture review: membership-verification error classification and session-refresh identity, sync database connection recovery, and the duplicated Personal/Household data seam. All three tickets are unblocked and have implementation designs.

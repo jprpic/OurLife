@@ -17,7 +17,13 @@ export class AuthService {
     });
     private readonly destroyRef = inject(DestroyRef);
     readonly initialized = signal(false);
-    readonly user = signal<User | null>(null);
+    /**
+     * Account identity is the account id: a same-account session update (token refresh,
+     * metadata update) must not re-emit the user and re-run context verification.
+     */
+    readonly user = signal<User | null>(null, {
+        equal: (left, right) => left?.id === right?.id,
+    });
 
     constructor() {
         const { data: { subscription } } = this.client.auth.onAuthStateChange((_event, session) => {
