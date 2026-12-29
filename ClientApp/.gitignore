@@ -42,3 +42,6 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Generated app version file (see scripts/write-version.mjs)
+/public/version.json

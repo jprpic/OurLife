@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
 import { routes } from './app.routes';
+import { APP_VERSION_LOADER } from './services/app-version.service';
 import { AuthService } from './services/auth.service';
 import {
   HouseholdContextService,
@@ -54,6 +55,7 @@ describe('App', () => {
                   user: signal(null),
               },
           },
+          { provide: APP_VERSION_LOADER, useValue: vi.fn(async () => null) },
           {
               provide: HouseholdContextService,
               useValue: {
@@ -229,6 +231,7 @@ describe('App readiness gate invariant', () => {
             user: signal(null),
           },
         },
+        { provide: APP_VERSION_LOADER, useValue: vi.fn(async () => null) },
         {
           provide: HouseholdContextService,
           useValue: {

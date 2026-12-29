@@ -6,6 +6,7 @@ import type { User } from '@supabase/supabase-js';
 
 import { environment } from '../../../environments/environment';
 import { AppUpdateService } from '../../services/app-update.service';
+import { APP_VERSION_LOADER } from '../../services/app-version.service';
 import { AuthService } from '../../services/auth.service';
 import { HouseholdContextService } from '../../services/household-context.service';
 import { AccountMenuComponent } from './account-menu';
@@ -57,6 +58,7 @@ describe('AccountMenuComponent', () => {
             providers: [
                 { provide: AuthService, useValue: authService },
                 { provide: AppUpdateService, useValue: updateService },
+                { provide: APP_VERSION_LOADER, useValue: vi.fn(async () => null) },
                 { provide: HouseholdContextService, useValue: contextService },
             ],
         }).compileComponents();

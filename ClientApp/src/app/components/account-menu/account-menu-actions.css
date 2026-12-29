@@ -57,6 +57,14 @@
     line-height: 1.45;
 }
 
+.menu-version {
+    margin: 6px 10px 0;
+    color: var(--text-subtle);
+    font-size: .75rem;
+    line-height: 1.4;
+    opacity: .75;
+}
+
 button:focus-visible {
     outline: 3px solid var(--focus-ring);
     outline-offset: 3px;

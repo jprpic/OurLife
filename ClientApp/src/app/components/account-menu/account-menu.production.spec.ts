@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@supabase/supabase-js';
 
 import { AppUpdateService } from '../../services/app-update.service';
+import { APP_VERSION_LOADER } from '../../services/app-version.service';
 import { AuthService } from '../../services/auth.service';
 import { HouseholdContextService } from '../../services/household-context.service';
 import { AccountMenuComponent } from './account-menu.production';
@@ -52,6 +53,7 @@ describe('Production AccountMenuComponent', () => {
             providers: [
                 { provide: AuthService, useValue: authService },
                 { provide: AppUpdateService, useValue: updateService },
+                { provide: APP_VERSION_LOADER, useValue: vi.fn(async () => null) },
                 { provide: HouseholdContextService, useValue: contextService },
             ],
         }).compileComponents();

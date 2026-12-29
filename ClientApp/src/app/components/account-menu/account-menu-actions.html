@@ -20,4 +20,7 @@
     @if (refreshError(); as message) {
         <p class="menu-error" role="alert">{{ message }}</p>
     }
+    @if (versionLabel(); as label) {
+        <p class="menu-version">{{ label }}</p>
+    }
 </div>

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const clientRoot = dirname(fileURLToPath(import.meta.url));
 const cliPath = resolve(clientRoot, 'node_modules/@angular/cli/bin/ng.js');
+const versionScript = resolve(clientRoot, 'scripts/write-version.mjs');
 const outputRoot = mkdtempSync(join(tmpdir(), 'ourlife-build-config-'));
 const hostedUrl = 'https://mpywthnrnpuaiircjayd.supabase.co';
 const hostedKey = 'sb_publishable_U9UvW8HGB6Zg67naPjpsWA_vIaaPiY1';
@@ -98,6 +99,18 @@ function containsServiceRoleJwt(bundle) {
     });
 }
 
+function verifyVersionStamp(outputPath, configuration) {
+    const versionPath = findEmittedFile(outputPath, 'version.json');
+    assert.ok(versionPath, `${configuration} build emitted no version.json`);
+    const versionInfo = JSON.parse(readFileSync(versionPath, 'utf8'));
+    const packageVersion = JSON.parse(readFileSync(join(clientRoot, 'package.json'), 'utf8')).version;
+    assert.deepEqual(
+        versionInfo,
+        { version: packageVersion },
+        `${configuration} version.json does not match the package.json version`,
+    );
+}
+
 function verifyBuild(configuration, expectedValues, excludedValues) {
     const outputPath = join(outputRoot, configuration);
     const result = spawnSync(process.execPath, [
@@ -114,6 +127,7 @@ function verifyBuild(configuration, expectedValues, excludedValues) {
 
     const assets = collectBrowserAssets(outputPath);
     assert.ok(assets.length > 0, `Angular ${configuration} build emitted no browser assets`);
+    verifyVersionStamp(outputPath, configuration);
     const bundle = assets.map((asset) => readFileSync(asset, 'utf8')).join('\n');
 
     for (const value of expectedValues) {
@@ -128,6 +142,10 @@ function verifyBuild(configuration, expectedValues, excludedValues) {
     verifyInstalledIosHead(outputPath, configuration);
     console.log(`Verified ${configuration} Supabase configuration and browser assets.`);
 }
+
+const versionResult = spawnSync(process.execPath, [versionScript], { cwd: clientRoot, stdio: 'inherit' });
+if (versionResult.error) throw versionResult.error;
+assert.equal(versionResult.status, 0, 'version stamp generation failed');
 
 try {
     verifyBuild('development', [localUrl, localKey, 'Sign in with email', 'current-password'], [hostedUrl, hostedKey]);
